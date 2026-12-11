@@ -429,3 +429,17 @@ test("void: kasir mengajukan dengan alasan dan PIN, pemilik menolak lalu menyetu
   // server: transaksi tetap ada (tidak pernah dihapus)
   await expect.poll(async () => (await stats()).transactions).toBeGreaterThan(0);
 });
+
+test("audit: pemilik melihat log hari ini, terbaru di atas, dan kasir tidak punya menu Audit", async ({ page }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await expect(page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Audit" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await login(page, "Hendra Wijaya", "9999");
+  await page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Audit" }).click();
+  await expect(page.getByText("Login, shift, kas, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.")).toBeVisible();
+  const lines = page.locator("div.grid-cols-\\[64px_160px_minmax\\(0\\,1fr\\)\\]");
+  await expect(lines.first()).toContainText("Hendra Wijaya");
+  await expect(lines.first()).toContainText("Login berhasil");
+  await expect(page.getByText("Shift dibuka dengan modal awal Rp200.000")).toBeVisible();
+  await expect(page.getByText("Logout").first()).toBeVisible();
+});

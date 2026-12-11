@@ -4,6 +4,7 @@ import { db, type ShiftRow } from "../db/schema";
 import { LoginScreen } from "../features/login/LoginScreen";
 import { logout } from "../features/login/auth";
 import { JualScreen } from "../features/jual/JualScreen";
+import { AuditScreen } from "../features/audit/AuditScreen";
 import { RiwayatScreen } from "../features/riwayat/RiwayatScreen";
 import { ShiftScreen } from "../features/shift/ShiftScreen";
 import { cashierShiftLine } from "../features/shift/shift";
@@ -59,6 +60,7 @@ function Root() {
   if (cashierOnPhone) body = <p className="p-6 text-muted">{WIDE_ONLY}</p>;
   else if (screen === "jual" && user.role === "cashier") body = <JualScreen shift={myShift} tenantName={tenantName} timeZone={timeZone} registerCode={meta.register?.code ?? ""} registerCount={registerCount} />;
   else if (screen === "riwayat") body = <RiwayatScreen timeZone={timeZone} tenantName={tenantName} registerCode={meta.register?.code ?? ""} registerCount={registerCount} />;
+  else if (screen === "audit" && user.role !== "cashier") body = <AuditScreen timeZone={timeZone} />;
   else if (screen === "shift") body = <ShiftScreen user={user} registerId={meta.register?.id ?? null} myShift={myShift} otherShift={otherShift} timeZone={timeZone} />;
 
   return (
