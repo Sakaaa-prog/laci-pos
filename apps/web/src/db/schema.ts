@@ -56,6 +56,18 @@ export interface TxRow {
   items: SaleItem[];
   sync: SyncState;
 }
+export interface VoidRequestRow {
+  id: string;
+  transactionId: string;
+  reason: string;
+  requestedBy: string;
+  requestedByName: string;
+  requestedAt: number;
+  status: "pending" | "approved" | "rejected";
+  decidedBy?: string;
+  decidedByName?: string;
+  decidedAt?: number;
+}
 export interface OutboxRow {
   /** Nomor urut perangkat (auto-increment, tidak dipakai ulang). */
   seq?: number;
@@ -100,6 +112,7 @@ export class LaciDB extends Dexie {
   outbox!: Table<OutboxRow, number>;
   rejected!: Table<RejectedRow, string>;
   cashMovements!: Table<CashMovementRow, string>;
+  voidRequests!: Table<VoidRequestRow, string>;
 
   constructor(name = "laci") {
     super(name);
@@ -115,6 +128,7 @@ export class LaciDB extends Dexie {
     this.version(2).stores({ audit: "id, at", pinState: "userId" });
     this.version(3).stores({ shifts: "id, userId, closedAt", transactions: "id, shiftId, createdAt, receiptNo, sync", outbox: "++seq", rejected: "mutationId" });
     this.version(4).stores({ cashMovements: "id, shiftId" });
+    this.version(5).stores({ voidRequests: "id, transactionId, status" });
   }
 }
 

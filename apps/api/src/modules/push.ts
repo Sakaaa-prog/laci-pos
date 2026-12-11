@@ -8,6 +8,8 @@ import {
   cashMovementPayloadSchema,
   shiftClosePayloadSchema,
   shiftOpenPayloadSchema,
+  voidDecidePayloadSchema,
+  voidRequestPayloadSchema,
   shiftSummary,
   type PayMethod,
   type MutationEnvelope,
@@ -99,6 +101,29 @@ const HANDLERS: Record<string, Handler> = {
     await tx.query("INSERT INTO payments (tenant_id, transaction_id, method, amount, tendered, reference, provider_ref) VALUES ($1,$2,$3,$4,$5,$6,$7)", [
       ctx.tenantId, p.id, p.payment.method, p.payment.amount, p.payment.tendered, p.payment.reference, p.payment.providerRef ?? null,
     ]);
+  },
+
+  "void.request": async (tx, ctx, m) => {
+    const p = parse(voidRequestPayloadSchema, m.payload);
+    const t = await tx.query("SELECT 1 FROM transactions WHERE id = $1", [p.transactionId]);
+    if (!t.rows.length) throw new Reject("transaction_not_found");
+    // Void ganda (sudah menunggu atau sudah disetujui) tidak berefek: indeks unik parsial menahannya.
+    await tx.query(
+      "INSERT INTO void_requests (id, tenant_id, transaction_id, reason, requested_by, requested_by_name, requested_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",
+      [p.id, ctx.tenantId, p.transactionId, p.reason, p.requestedBy, p.requestedByName, ts(p.at)],
+    );
+  },
+
+  "void.decide": async (tx, ctx, m) => {
+    const p = parse(voidDecidePayloadSchema, m.payload);
+    const decider = (await tx.query<{ role: string }>("SELECT role FROM users WHERE id = $1", [p.decidedBy])).rows[0];
+    if (!decider || decider.role === "cashier") throw new Reject("not_authorized");
+    const req = (await tx.query<{ status: string; transaction_id: string }>("SELECT status, transaction_id FROM void_requests WHERE id = $1", [p.requestId])).rows[0];
+    if (!req) throw new Reject("void_request_not_found");
+    if (req.status !== "pending") return; // keputusan ganda tidak berefek
+    const status = p.decision === "approve" ? "approved" : "rejected";
+    await tx.query("UPDATE void_requests SET status = $2, decided_by = $3, decided_by_name = $4, decided_at = $5 WHERE id = $1", [p.requestId, status, p.decidedBy, p.decidedByName, ts(p.at)]);
+    if (status === "approved") await tx.query("UPDATE transactions SET status = 'void', voided_at = $2 WHERE id = $1 AND status <> 'void'", [req.transaction_id, ts(p.at)]);
   },
 
   "audit.log": async (tx, ctx, m) => {

@@ -73,6 +73,25 @@ export const shiftClosePayloadSchema = z.object({
 });
 export type ShiftClosePayload = z.infer<typeof shiftClosePayloadSchema>;
 
+export const voidRequestPayloadSchema = z.object({
+  id,
+  transactionId: id,
+  reason: z.string().trim().min(1),
+  requestedBy: id,
+  requestedByName: z.string(),
+  at: z.number(),
+});
+export type VoidRequestPayload = z.infer<typeof voidRequestPayloadSchema>;
+
+export const voidDecidePayloadSchema = z.object({
+  requestId: id,
+  decision: z.enum(["approve", "reject"]),
+  decidedBy: id,
+  decidedByName: z.string(),
+  at: z.number(),
+});
+export type VoidDecidePayload = z.infer<typeof voidDecidePayloadSchema>;
+
 export const auditPayloadSchema = z.object({
   id,
   actorId: id,

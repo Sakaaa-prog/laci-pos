@@ -50,4 +50,7 @@
 .num { font-variant-numeric: tabular-nums; }
 
 .ghost:hover { background: #F2F5F3; }
+.void { color: #A3231B !important; border-color: #E3B4B0 !important; }
+.void:hover:not(:disabled) { background: #FBE3E1 !important; border-color: #A3231B !important; }
+.void:active:not(:disabled) { background: #A3231B !important; color: #fff !important; }
 .tile:hover { border-color: var(--color-accent) !important; }

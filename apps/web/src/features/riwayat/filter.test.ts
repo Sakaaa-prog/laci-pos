@@ -31,3 +31,12 @@ describe("riwayat", () => {
     expect(itemSummary({ items: [{ qty: 2, name: "Es Teh" }, { qty: 1, name: "Kopi" }] } as TxRow)).toBe("2× Es Teh, 1× Kopi");
   });
 });
+
+describe("filter Void dengan permintaan menunggu", () => {
+  it("transaksi yang menunggu persetujuan ikut filter Void tetapi tetap di Tunai", () => {
+    const owner = { id: "h", role: "owner" };
+    const pending = new Set(["t1"]);
+    expect(ids(visibleTransactions(all, owner, "void", TZ, NOW, pending))).toEqual(["t1", "t4"]);
+    expect(ids(visibleTransactions(all, owner, "tunai", TZ, NOW, pending))).toEqual(["t1"]);
+  });
+});

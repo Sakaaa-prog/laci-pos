@@ -358,3 +358,74 @@ test("cetak struk: label berubah, kegagalan printer tidak menghalangi transaksi,
   await page.getByRole("dialog", { name: "Struk transaksi" }).getByRole("button", { name: "Cetak struk" }).click();
   await expect(page.getByRole("dialog", { name: "Struk transaksi" }).getByRole("button", { name: "Struk dicetak" })).toBeVisible();
 });
+
+async function pressPin(dialog: ReturnType<Page["getByRole"]>, pin: string) {
+  for (const d of pin) await dialog.getByRole("button", { name: d, exact: true }).click();
+}
+
+test("void: kasir mengajukan dengan alasan dan PIN, pemilik menolak lalu menyetujui; transaksi tidak hilang", async ({ page }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await toPay(page, /Es Teh Manis/, "Rp8.000");
+  await page.getByRole("button", { name: "Uang pas" }).click();
+  await page.getByRole("button", { name: "Terima tunai" }).click();
+  await page.getByRole("button", { name: "Transaksi baru" }).click();
+  const nav = page.getByRole("navigation", { name: "Menu utama" });
+  await nav.getByRole("button", { name: "Riwayat" }).click();
+  const row = page.locator("div.min-h-\\[52px\\]").first();
+
+  const ajukan = async (reasonButton: string) => {
+    await row.getByRole("button", { name: "Void transaksi" }).click();
+    const dlg = page.getByRole("dialog", { name: "Void transaksi" });
+    await expect(dlg).toContainText("Nilai transaksi Rp8.000. Transaksi tidak dihapus; statusnya menjadi Void dan tercatat di log audit.");
+    // alasan wajib
+    await pressPin(dlg, "1111");
+    await dlg.getByRole("button", { name: "Enter" }).click();
+    await expect(dlg).toContainText("Pilih atau tulis alasan terlebih dahulu.");
+    // PIN salah
+    await dlg.getByRole("button", { name: reasonButton }).click();
+    await dlg.getByRole("button", { name: "Kosongkan" }).click();
+    await pressPin(dlg, "0000");
+    await dlg.getByRole("button", { name: "Enter" }).click();
+    await expect(dlg).toContainText("PIN tidak sesuai. Silakan coba kembali.");
+    // PIN benar
+    await pressPin(dlg, "1111");
+    await dlg.getByRole("button", { name: "Enter" }).click();
+    const sent = page.getByRole("dialog", { name: "Permintaan terkirim" });
+    await expect(sent).toContainText("Permintaan telah dikirim");
+    await sent.getByRole("button", { name: "Mengerti" }).click();
+  };
+  await ajukan("Salah input");
+  await expect(row).toContainText("Void menunggu persetujuan (Salah input) · 1× Es Teh Manis");
+  await expect(row.getByRole("button", { name: "Void transaksi" })).toBeDisabled();
+  await page.getByRole("button", { name: "Void", exact: true }).click();
+  await expect(row).toBeVisible();
+  await page.getByRole("button", { name: "Keluar" }).click();
+
+  // pemilik menolak
+  await login(page, "Hendra Wijaya", "9999");
+  await page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Riwayat" }).click();
+  const orow = page.locator("div.min-h-\\[52px\\]").first();
+  await expect(orow.getByRole("button", { name: "Void transaksi" })).toHaveCount(0);
+  await orow.getByRole("button", { name: "Tolak" }).click();
+  await expect(page.getByRole("status")).toContainText("ditolak.");
+  await expect(orow.getByRole("button", { name: "Setujui" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Keluar" }).click();
+
+  // kasir mengajukan lagi, pemilik menyetujui
+  await login(page, "Dimas Pratama", "1111");
+  await page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Riwayat" }).click();
+  await ajukan("Retur barang");
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await login(page, "Hendra Wijaya", "9999");
+  await page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Riwayat" }).click();
+  await page.locator("div.min-h-\\[52px\\]").first().getByRole("button", { name: "Setujui" }).click();
+  await expect(page.getByRole("status")).toContainText("disetujui.");
+  await page.getByRole("button", { name: "Void", exact: true }).click();
+  const vrow = page.locator("div.min-h-\\[52px\\]").first();
+  await expect(vrow).toContainText("Void disetujui · 1× Es Teh Manis");
+  await page.getByRole("button", { name: "Tunai", exact: true }).click();
+  await expect(page.getByText("Tidak ada transaksi untuk filter ini.")).toBeVisible();
+
+  // server: transaksi tetap ada (tidak pernah dihapus)
+  await expect.poll(async () => (await stats()).transactions).toBeGreaterThan(0);
+});
