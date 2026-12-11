@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { formatRupiah } from "@laci/shared";
+import { businessDate, formatRupiah } from "@laci/shared";
 import { db, type TxRow } from "../../db/schema";
 import { useNow } from "../../ui/useNow";
 import { METHOD_LABEL } from "../riwayat/filter";
@@ -75,7 +75,7 @@ export function RingkasanScreen({ timeZone }: { timeZone: string }) {
               </div>
             ))}
           </section>
-          <MonthlyCard year={now.getFullYear()} />
+          <MonthlyCard year={Number(businessDate(now, timeZone).slice(0, 4))} month={Number(businessDate(now, timeZone).slice(5, 7))} />
         </div>
       </div>
     </div>

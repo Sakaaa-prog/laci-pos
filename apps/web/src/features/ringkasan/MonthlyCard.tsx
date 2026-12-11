@@ -5,7 +5,7 @@ import { apiFor } from "../../sync/device";
 import { cachedMonthly, monthBars, monthTotalLabel, saveMonthly } from "./monthly";
 
 /** Omzet bulanan 12 bulan tahun berjalan (Main.dc.html). Dihitung server; laporan terakhir dipakai saat offline. */
-export function MonthlyCard({ year }: { year: number }) {
+export function MonthlyCard({ year, month }: { year: number; month: number }) {
   const [report, setReport] = useState<MonthlyReport | null>(null);
   useEffect(() => {
     let alive = true;
@@ -26,7 +26,7 @@ export function MonthlyCard({ year }: { year: number }) {
       clearInterval(id);
     };
   }, []);
-  const r = report ?? { year, currentMonth: new Date().getMonth() + 1, months: Array<number>(12).fill(0) };
+  const r = report ?? { year, currentMonth: month, months: Array<number>(12).fill(0) };
   const bars = monthBars(r);
   return (
     <section aria-label="Omzet bulanan" className="flex flex-col gap-2 rounded-xl border border-line bg-white p-5">

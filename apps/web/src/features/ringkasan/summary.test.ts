@@ -60,3 +60,38 @@ describe("ringkasan pemilik", () => {
     expect(shortRupiah(1_500_000)).toBe("1,5 jt");
   });
 });
+
+describe("ringkasan di batas hari WITA", () => {
+  const wita = (h: number, m: number, day = 11) => Date.UTC(2026, 11, day, h - 8, m); // jam dinding WITA
+  const mk = (n: number, createdAt: number, total: number) => tx(n, { createdAt, total, items: [item("Kopi", total, 1)] });
+  it("transaksi 23:30 WITA dihitung hari itu; 00:30 WITA masuk hari berikutnya, tidak tercampur dengan UTC", () => {
+    const rows2 = [mk(1, wita(23, 30), 10_000), mk(2, wita(0, 30, 12), 7_000), mk(3, wita(0, 30), 3_000)];
+    const malam = summarize(rows2, TZ, new Date(wita(23, 45)));
+    expect(malam.omzet).toBe(10_000 + 3_000); // 00:30 tanggal 11 dan 23:30 tanggal 11
+    expect(malam.count).toBe(2);
+    const besok = summarize(rows2, TZ, new Date(wita(0, 45, 12)));
+    expect(besok.omzet).toBe(7_000);
+    expect(besok.count).toBe(1);
+  });
+  it("omzet per jam: 23:30 di kolom 23, 00:30 di kolom 0 (bukan jam UTC 15 dan 16)", () => {
+    const s2 = summarize([mk(1, wita(23, 30), 10_000), mk(2, wita(0, 30), 3_000)], TZ, new Date(wita(23, 45)));
+    expect(s2.hours.find((h) => h.hour === 23)?.total).toBe(10_000);
+    expect(s2.hours.find((h) => h.hour === 0)?.total).toBe(3_000);
+    expect(s2.hours.some((h) => h.hour === 15 || h.hour === 16)).toBe(true); // rentang kolom 0..23 memuat semuanya
+    expect(s2.hours.find((h) => h.hour === 15)?.total).toBe(0);
+    expect(s2.hours.find((h) => h.hour === 16)?.total).toBe(0);
+  });
+  it("jumlah omzet per jam sama dengan omzet; metode pembayaran sama dengan omzet (properti acak, void tidak dihitung)", () => {
+    let a = 12345;
+    const rnd = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let run = 0; run < 20; run++) {
+      const list = Array.from({ length: 40 }, (_, i) => tx(i, { createdAt: wita(0, 0) + Math.floor(rnd() * 24 * 3600_000), total: (1 + Math.floor(rnd() * 100)) * 500, status: rnd() < 0.2 ? "void" : "completed", method: (["tunai", "qris", "debit", "transfer"] as const)[Math.floor(rnd() * 4)]! }));
+      const s3 = summarize(list, TZ, new Date(wita(23, 59)));
+      const live = list.filter((t) => t.status !== "void");
+      expect(s3.omzet).toBe(live.reduce((x, t) => x + t.total, 0));
+      expect(s3.count).toBe(live.length);
+      expect(s3.hours.reduce((x, h) => x + h.total, 0)).toBe(s3.omzet);
+      expect(s3.methods.reduce((x, m) => x + m.amount, 0)).toBe(s3.omzet);
+    }
+  });
+});

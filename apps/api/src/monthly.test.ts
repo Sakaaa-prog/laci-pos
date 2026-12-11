@@ -97,3 +97,27 @@ describe("GET /reports/monthly", () => {
     expect((await monthly(regToken, hpAuth)).status).toBe(401);
   });
 });
+
+describe("batas bulan dan tahun di zona WITA (transaksi 23:30 dan 00:30)", () => {
+  it("23:30 WITA masuk bulan itu, 00:30 WITA masuk bulan berikutnya; 00:30 WITA 1 Januari milik tahun baru; jumlah = transaksi non-void", async () => {
+    const before = monthlyReportSchema.parse((await monthly(regToken)).body);
+    const sid = uid();
+    const rows = [
+      [1, 31, 15, 30, 1_000], // 23:30 WITA 31 Jan -> Januari
+      [1, 31, 16, 30, 2_000], // 00:30 WITA 1 Feb -> Februari
+      [2, 28, 15, 30, 4_000], // 23:30 WITA 28 Feb -> Februari
+      [2, 28, 16, 30, 8_000], // 00:30 WITA 1 Mar -> Maret
+      [12, 31, 15, 30, 16_000], // 23:30 WITA 31 Des -> Desember
+    ] as const;
+    const sales = rows.map(([m, d, hh, mm, total], i) => sale(sid, seed.registerId, seed.users.rina, 200 + i, total, Date.UTC(year, m - 1, d, hh, mm)));
+    sales.push(sale(sid, seed.registerId, seed.users.rina, 300, 32_000, Date.UTC(year - 1, 11, 31, 16, 30))); // 00:30 WITA 1 Jan tahun ini -> Januari
+    sales.push(sale(sid, seed.registerId, seed.users.rina, 301, 64_000, Date.UTC(year, 11, 31, 16, 30))); // 00:30 WITA 1 Jan tahun depan -> tidak dihitung
+    await push(regToken, [mut("shift.open", { shiftId: sid, registerId: seed.registerId, cashierId: seed.users.rina, cashierName: "Rina", label: "Siang", openedAt: Date.now(), openingCash: 0 }), ...sales.map((x) => mut("sale.create", x))]);
+    const after = monthlyReportSchema.parse((await monthly(regToken)).body);
+    const delta = after.months.map((v, i) => v - before.months[i]!);
+    expect(delta).toEqual([1_000 + 32_000, 2_000 + 4_000, 8_000, 0, 0, 0, 0, 0, 0, 0, 0, 16_000]);
+    // jumlah laporan = jumlah transaksi non-void tahun ini di basis data (tanggal bisnis WITA)
+    const total = (await db.query<{ s: string }>("SELECT COALESCE(sum(total),0) AS s FROM transactions WHERE status <> 'void' AND outlet_id = $1 AND extract(year FROM business_date) = $2", [seed.outletId, year])).rows[0]!.s;
+    expect(after.months.reduce((a, b) => a + b, 0)).toBe(Number(total));
+  });
+});
