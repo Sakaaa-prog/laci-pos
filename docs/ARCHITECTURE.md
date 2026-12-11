@@ -390,7 +390,7 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 | --- | --- | --- |
 | Pemberitahuan lebar layar | "Gunakan tablet atau layar yang lebih lebar untuk kasir." pada lebar < 768 px untuk kasir | Kasir v1 hanya tablet |
 | Penguncian PIN | 5 salah berturut-turut mengunci akun 5 menit; teks "Terlalu banyak percobaan. Coba lagi dalam 5 menit."; pemilik dapat membuka kunci (sementara lewat CLI) | PIN 4 digit mudah ditebak |
-| Masuk pemilik hanya online (disetujui pemilik produk) | "Masuk sebagai pemilik memerlukan koneksi internet." di area galat layar masuk bila server tidak terjangkau; teks yang sama muncul sebagai toast bila keputusan void dikirim tanpa koneksi (perlu ditinjau) | PIN pemilik diverifikasi server |
+| Masuk pemilik hanya online (disetujui pemilik produk) | "Masuk sebagai pemilik memerlukan koneksi internet." di area galat layar masuk bila server tidak terjangkau; teks yang sama dipakai sebagai toast bila Setujui/Tolak void dikirim tanpa koneksi (disetujui pemilik produk) | PIN pemilik diverifikasi server |
 | Sesi pemilik berakhir (disetujui pemilik produk) | "Sesi pemilik berakhir. Masuk kembali dengan PIN." di layar masuk setelah bukti PIN kedaluwarsa atau ditolak server | Token bukti PIN berumur pendek |
 | Tautan aktivasi perangkat | Satu rute teknis sekali pakai yang membuka layar masuk, tanpa layar baru | Perangkat harus terikat sebelum layar masuk muncul |
 | Font dihosting sendiri | Tampilan tidak berubah | Desain memuat font dari CDN; aplikasi harus jalan offline |
