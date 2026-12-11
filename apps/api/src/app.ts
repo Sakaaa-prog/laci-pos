@@ -10,6 +10,7 @@ import { pullChanges } from "./modules/pull";
 import { authenticateUser, revokeToken, verifyUserPin, type AuthUser } from "./modules/auth";
 import { decideVoid, VoidError } from "./modules/void";
 import { listMenu, MenuError, saveMenu } from "./modules/menu";
+import { createCashier, unlockUser, updateUser, UserError } from "./modules/users";
 import { MemoryObjectStorage, type ObjectStorage } from "./storage/objectStorage";
 import { AUTH_HEADER, pinLoginRequestSchema, pushSubscribeRequestSchema } from "@laci/shared";
 import { createLimiter, rateLimit } from "./lib/rateLimit";
@@ -191,6 +192,38 @@ export function createApp(deps: AppDeps) {
     } catch (e) {
       if (e instanceof VoidError) return c.json({ error: e.code }, e.status);
       throw e;
+    }
+  });
+  // Kelola pengguna: hanya pemilik (bukan manajer) dengan bukti PIN; PIN tidak pernah dikirim balik.
+  const userFailure = (c: Context, e: unknown) => {
+    if (e instanceof UserError) return c.json({ error: e.code }, e.status);
+    throw e;
+  };
+  authed.post("/users", async (c) => {
+    const g = await gate(c, ["owner"]);
+    if (g.res) return g.res;
+    try {
+      return c.json(await createCashier(deps.db, c.get("device"), g.user, await c.req.json().catch(() => null)));
+    } catch (e) {
+      return userFailure(c, e);
+    }
+  });
+  authed.put("/users/:id", async (c) => {
+    const g = await gate(c, ["owner"]);
+    if (g.res) return g.res;
+    try {
+      return c.json(await updateUser(deps.db, c.get("device"), g.user, c.req.param("id"), await c.req.json().catch(() => null)));
+    } catch (e) {
+      return userFailure(c, e);
+    }
+  });
+  authed.post("/users/:id/unlock", async (c) => {
+    const g = await gate(c, ["owner"]);
+    if (g.res) return g.res;
+    try {
+      return c.json(await unlockUser(deps.db, c.get("device"), g.user, c.req.param("id")));
+    } catch (e) {
+      return userFailure(c, e);
     }
   });
   const menuFailure = (c: Context, e: unknown) => {

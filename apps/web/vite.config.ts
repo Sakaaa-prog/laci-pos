@@ -20,7 +20,7 @@ export default defineConfig({
         importScripts: ["sw-notif.js"],
         // Foto menu: kuncinya acak dan isinya tak pernah berubah, jadi cukup disimpan sekali agar tampil juga saat offline.
         runtimeCaching: [{ urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/media/"), handler: "CacheFirst", options: { cacheName: "foto-menu", expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } } }],
-        navigateFallbackDenylist: [/^\/media\//, /^\/menu/, /^\/reports/, /^\/sync/, /^\/auth/, /^\/void/, /^\/push/],
+        navigateFallbackDenylist: [/^\/media\//, /^\/menu/, /^\/reports/, /^\/sync/, /^\/auth/, /^\/void/, /^\/push/, /^\/users/],
       },
       manifest: {
         name: "Laci",

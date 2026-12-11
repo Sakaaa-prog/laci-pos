@@ -8,7 +8,7 @@ describe("proksi Vite", () => {
     expect(API_PROXY_PATHS.some((p) => p.startsWith("/__dev"))).toBe(false);
   });
   it("rute push, auth, dan void diteruskan", () => {
-    for (const p of ["/push", "/auth", "/void", "/sync", "/reports"]) expect(API_PROXY_PATHS).toContain(p);
+    for (const p of ["/push", "/auth", "/void", "/sync", "/reports", "/users"]) expect(API_PROXY_PATHS).toContain(p);
   });
   it("tidak ada berkas statis (public/) yang namanya diawali rute API: proksi akan menangkapnya (mis. /push-sw.js)", () => {
     const files = readdirSync(join(import.meta.dirname, "../public"));

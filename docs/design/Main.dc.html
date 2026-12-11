@@ -73,6 +73,8 @@ input::placeholder{color:#55625C}
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"></path></svg>Ringkasan</button>
 <button onClick="{{goMenu}}" style="width:72px;height:72px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;background:{{nMenu.bg}};color:{{nMenu.fg}}">
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14M5 10h14M5 15h9M5 20h6"></path></svg>Menu</button>
+<button onClick="{{goUsers}}" style="width:72px;height:72px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;background:{{nUsers.bg}};color:{{nUsers.fg}}">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M17 14c2.8 0 4.5 1.8 4.5 4.5"></path></svg>Pengguna</button>
 <button onClick="{{goAudit}}" style="width:72px;height:72px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;background:{{nAud.bg}};color:{{nAud.fg}}">
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l1 2h3v14H5V6h3l1-2zM9 12h6M9 16h4"></path></svg>Audit</button>
 </sc-if>
@@ -374,9 +376,35 @@ input::placeholder{color:#55625C}
 </div>
 </sc-if>
 
+<sc-if value="{{isUsers}}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;padding:24px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px">
+<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Kelola pengguna</div><div style="font-size:14px;color:#55625C">Hanya pemilik yang dapat menambah kasir, mengatur jadwal shift, mengganti PIN, dan membuka kunci PIN. Setiap perubahan tercatat di log audit.</div></div>
+<button onClick="{{userNew}}" style="height:48px;padding:0 20px;border-radius:12px;background:#0B6E4F;color:#fff;font-weight:700;white-space:nowrap">Tambah pengguna</button>
+</div>
+<div style="flex:1;min-height:0;background:#fff;border:1px solid #D5DBD7;border-radius:12px;display:flex;flex-direction:column;overflow:hidden">
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 190px 170px 220px;gap:12px;padding:12px 20px;font-size:13px;font-weight:600;color:#55625C;border-bottom:1px solid #E3E8E5"><span>Nama</span><span>Jadwal</span><span>Status</span><span></span></div>
+<div style="flex:1;min-height:0;overflow:auto">
+<sc-for list="{{userRows}}" as="u" hint-placeholder-count="3">
+<div class="row" style="display:grid;grid-template-columns:minmax(0,1fr) 190px 170px 220px;gap:12px;padding:8px 20px;align-items:center;min-height:68px;border-bottom:1px solid #EEF0EE">
+<span><span style="display:block;font-weight:600;overflow-wrap:anywhere">{{u.name}}</span><span style="display:block;font-size:13px;color:#55625C">{{u.sub}}</span></span>
+<span style="overflow-wrap:anywhere">{{u.jadwal}}</span>
+<span style="justify-self:start;font-size:12px;font-weight:600;border-radius:6px;padding:3px 8px;background:{{u.sbg}};color:{{u.sfg}}">{{u.status}}</span>
+<span style="display:flex;gap:8px;justify-content:flex-end">
+<sc-if value="{{u.locked}}" hint-placeholder-val="{{ false }}"><button onClick="{{u.unlock}}" aria-label="Buka kunci PIN" style="height:44px;padding:0 14px;border-radius:10px;background:#0B6E4F;color:#fff;font-weight:600;font-size:14px">Buka kunci</button></sc-if>
+<button class="ghost" onClick="{{u.edit}}" aria-label="Ubah pengguna" style="height:44px;width:88px;border:1px solid #C3CBC6;border-radius:10px;font-weight:600;font-size:14px">Ubah</button>
+</span>
+</div>
+</sc-for>
+</div>
+<div style="padding:12px 20px;border-top:1px solid #E3E8E5;font-size:13px;color:#55625C">Pengguna tidak dihapus, hanya dinonaktifkan. Pengguna nonaktif tidak muncul di layar masuk, tetapi riwayat transaksi dan log audit mereka tetap tersimpan.</div>
+</div>
+</div>
+</sc-if>
+
 <sc-if value="{{isAudit}}" hint-placeholder-val="{{ false }}">
 <div style="flex:1;min-height:0;padding:24px;display:flex;flex-direction:column;gap:14px">
-<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Log audit</div><div style="font-size:14px;color:#55625C">Login, shift, kas, perubahan menu, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.</div></div>
+<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Log audit</div><div style="font-size:14px;color:#55625C">Login, shift, kas, perubahan menu dan pengguna, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.</div></div>
 <div style="flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid #D5DBD7;border-radius:12px">
 <sc-for list="{{auditRows}}" as="a" hint-placeholder-count="5">
 <div style="display:grid;grid-template-columns:64px 160px minmax(0,1fr);gap:12px;padding:12px 20px;border-bottom:1px solid #EEF0EE;font-size:14px"><span class="num" style="color:#55625C">{{a.t}}</span><span style="font-weight:600">{{a.who}}</span><span>{{a.text}}</span></div>
@@ -411,6 +439,45 @@ input::placeholder{color:#55625C}
 <div style="display:flex;gap:10px">
 <button class="ghost" onClick="{{menuCancel}}" style="width:120px;height:52px;border:1px solid #C3CBC6;border-radius:12px;font-weight:600">Batal</button>
 <button onClick="{{menuSave}}" style="flex:1;height:52px;border-radius:12px;background:#0B6E4F;color:#fff;font-weight:700;font-size:16px">Simpan menu</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{userFormOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center">
+<button aria-label="Tutup formulir pengguna" onClick="{{userCancel}}" style="position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(27,36,33,.5)"></button>
+<div role="dialog" aria-label="Formulir pengguna" style="position:relative;width:560px;max-height:740px;overflow:auto;background:#fff;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px">
+<div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">{{ufTitle}}</div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="uname" style="font-size:14px;font-weight:600">Nama lengkap</label><input id="uname" placeholder="Contoh: Sari Dewi" value="{{ufName}}" onInput="{{onUfName}}" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421"></div>
+<sc-if value="{{ufIsOwner}}" hint-placeholder-val="{{ false }}"><div style="border-radius:10px;padding:12px 14px;background:#E3E8E5;color:#1B2421;font-size:14px">Pemilik selalu memiliki akses penuh. Jadwal shift tidak berlaku.</div></sc-if>
+<sc-if value="{{ufShowSched}}" hint-placeholder-val="{{ true }}">
+<div><div style="font-size:14px;font-weight:600;margin-bottom:6px">Jadwal shift</div><div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{ufScheds}}" as="o" hint-placeholder-count="3"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="height:44px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid {{o.bd}};background:{{o.bg}};color:{{o.fg}}">{{o.label}}</button></sc-for></div></div>
+<sc-if value="{{ufCustom}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;gap:16px">
+<div style="flex:1;display:flex;flex-direction:column;gap:6px"><label for="ufrom" style="font-size:14px;font-weight:600">Jam mulai</label><input id="ufrom" inputmode="numeric" placeholder="07:00" value="{{ufFrom}}" onInput="{{onUfFrom}}" class="num" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421"></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:6px"><label for="uto" style="font-size:14px;font-weight:600">Jam selesai</label><input id="uto" inputmode="numeric" placeholder="15:00" value="{{ufTo}}" onInput="{{onUfTo}}" class="num" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421"></div>
+</div>
+</sc-if>
+<div style="font-size:13px;color:#55625C">Kasir masih dapat masuk di luar jadwal, tetapi kejadian itu tercatat di log audit.</div>
+</sc-if>
+<sc-if value="{{ufPinKept}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #D5DBD7;border-radius:10px;padding:10px 14px"><div><div style="font-size:14px;font-weight:600">PIN</div><div style="font-size:13px;color:#55625C">PIN tidak dapat dilihat lagi. Jika lupa, atur ulang PIN baru.</div></div><button class="ghost" onClick="{{ufResetPin}}" style="height:44px;padding:0 16px;border:1px solid #C3CBC6;border-radius:10px;font-weight:600;font-size:14px;white-space:nowrap">Atur ulang PIN</button></div>
+</sc-if>
+<sc-if value="{{ufPinFields}}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;gap:16px">
+<div style="flex:1;display:flex;flex-direction:column;gap:6px"><label for="upin" style="font-size:14px;font-weight:600">{{ufPinLabel}}</label><input id="upin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digit" value="{{ufPin}}" onInput="{{onUfPin}}" class="num" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421"></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:6px"><label for="upin2" style="font-size:14px;font-weight:600">Ulangi PIN</label><input id="upin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digit" value="{{ufPin2}}" onInput="{{onUfPin2}}" class="num" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421"></div>
+</div>
+<div style="font-size:13px;color:#55625C">Berikan PIN langsung kepada yang bersangkutan. PIN disimpan dalam bentuk acak dan tidak dapat dilihat lagi, termasuk oleh pemilik.</div>
+</sc-if>
+<sc-if value="{{ufShowActive}}" hint-placeholder-val="{{ false }}">
+<div><div style="font-size:14px;font-weight:600;margin-bottom:6px">Boleh masuk</div><div style="display:flex;gap:8px"><sc-for list="{{ufActive}}" as="o" hint-placeholder-count="2"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="flex:1;height:44px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid {{o.bd}};background:{{o.bg}};color:{{o.fg}}">{{o.label}}</button></sc-for></div></div>
+</sc-if>
+<div style="min-height:18px;font-size:13px;font-weight:600;color:#A3231B">{{uErr}}</div>
+<div style="display:flex;gap:10px">
+<button class="ghost" onClick="{{userCancel}}" style="width:120px;height:52px;border:1px solid #C3CBC6;border-radius:12px;font-weight:600">Batal</button>
+<button onClick="{{userSave}}" style="flex:1;height:52px;border-radius:12px;background:#0B6E4F;color:#fff;font-weight:700;font-size:16px">Simpan pengguna</button>
 </div>
 </div>
 </div>
@@ -589,9 +656,9 @@ class Component extends DCLogic {
     const byId = {}; P.forEach(p => { byId[p.id] = p; });
     this.P = P; this.byId = byId;
     this.U = [
-      {id:"dimas", name:"Dimas Pratama", role:"Kasir", pin:"1111", jadwal:"Pagi 07:00–15:00", s:420, e:900},
-      {id:"rina", name:"Rina Lestari", role:"Kasir", pin:"2222", jadwal:"Siang 15:00–23:00", s:900, e:1380},
-      {id:"hendra", name:"Hendra Wijaya", role:"Pemilik", pin:"9999", jadwal:"Akses penuh", s:0, e:1440}
+      {id:"dimas", name:"Dimas Pratama", role:"Kasir", pin:"1111", jadwal:"Pagi 07:00–15:00", sched:"pagi", sname:"Pagi", from:"", to:"", s:420, e:900, active:true},
+      {id:"rina", name:"Rina Lestari", role:"Kasir", pin:"2222", jadwal:"Siang 15:00–23:00", sched:"siang", sname:"Siang", from:"", to:"", s:900, e:1380, active:true},
+      {id:"hendra", name:"Hendra Wijaya", role:"Pemilik", pin:"9999", jadwal:"Akses penuh", sched:"penuh", sname:"", from:"", to:"", s:0, e:1440, active:true}
     ];
     const mk = (no, t, m, pairs, cust, ref) => {
       const lines = pairs.map(a => ({pid:a[0], name:byId[a[0]].name, qty:a[1], unit:byId[a[0]].price}));
@@ -613,7 +680,7 @@ class Component extends DCLogic {
         {t:"07:30", who:"Dimas Pratama", text:"Shift dibuka dengan modal awal Rp200.000"},
         {t:"09:10", who:"Dimas Pratama", text:"Kas keluar Rp15.000: Pembelian es batu"}
       ],
-      cfAmt:"", cfWhy:"", counted:"", modalIn:"200000", mq:"", mcat:"Semua", mf:null, mErr:"", rev:0, pinTries:0, pinLock:false, lockLeft:0
+      cfAmt:"", cfWhy:"", counted:"", modalIn:"200000", mq:"", mcat:"Semua", mf:null, mErr:"", rev:0, tries:{}, pinLock:false, lockLeft:0, lockUid:null, uf:null, uErr:"", uSeq:1
     };
   }
   rp(n) { return (n < 0 ? "-" : "") + "Rp" + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
@@ -632,37 +699,38 @@ class Component extends DCLogic {
     const s = this.state;
     if (k === "Hapus") { this.setState({pin:s.pin.slice(0, -1), pinErr:""}); return; }
     if (k === "Kosongkan") { this.setState({pin:"", pinErr:""}); return; }
-    if (s.pinLock) return;
+    if (this.lockedFor(s.loginSel)) return;
     if (s.pin.length >= 4) return;
     const pin = s.pin + k;
     if (pin.length < 4) { this.setState({pin:pin, pinErr:""}); return; }
     if (ctx === "login") this.tryLogin(pin); else this.setState({pin:pin, pinErr:""});
   }
-  startLock() {
-    this.setState({pinLock:true, lockLeft:300, pin:"", pinErr:""});
+  lockedFor(uid) { const s = this.state; return !!uid && s.pinLock && s.lockUid === uid; }
+  startLock(uid) {
+    this.setState({pinLock:true, lockLeft:300, lockUid:uid, pin:"", pinErr:""});
     clearInterval(this.lk); this.lk = setInterval(() => this.tickLock(), 1000);
   }
   tickLock() {
     const l = this.state.lockLeft - 1;
-    if (l <= 0) { clearInterval(this.lk); this.setState({pinLock:false, lockLeft:0, pinTries:0, pinErr:"", pin:""}); }
+    if (l <= 0) { clearInterval(this.lk); const uid = this.state.lockUid; this.setState({pinLock:false, lockLeft:0, lockUid:null, tries:Object.assign({}, this.state.tries, {[uid]:0}), pinErr:"", pin:""}); }
     else this.setState({lockLeft:l});
   }
   tryLogin(pin) {
     const s = this.state; const u = this.U.filter(x => x.id === s.loginSel)[0];
     if (!u) return;
-    if (s.pinLock) return;
+    if (this.lockedFor(u.id)) return;
     if (u.role === "Pemilik" && s.offline) { this.setState({pin:"", pinErr:"Masuk sebagai pemilik memerlukan koneksi internet."}); return; }
     if (pin !== u.pin) {
-      const tries = s.pinTries + 1;
-      if (tries >= 5) { this.setState({pinTries:tries}); this.startLock(); }
-      else this.setState({pin:"", pinTries:tries, pinErr:"PIN tidak sesuai. Silakan coba kembali."});
+      const tries = (s.tries[u.id] || 0) + 1;
+      if (tries >= 5) { this.setState({tries:Object.assign({}, s.tries, {[u.id]:tries})}); this.startLock(u.id); }
+      else this.setState({pin:"", tries:Object.assign({}, s.tries, {[u.id]:tries}), pinErr:"PIN tidak sesuai. Silakan coba kembali."});
       return;
     }
     const inWin = s.clock >= u.s - 30 && s.clock <= u.e;
     let audit = this.A(s, u.name, "Login berhasil");
     if (!inWin) audit = audit.concat([{t:this.timeStr(s.clock), who:u.name, text:"Login di luar jadwal (" + u.jadwal + ")"}]);
     const has = this.openShiftOf(s, u.id);
-    this.setState({user:u, pin:"", pinErr:"", pinTries:0, loginSel:null, loginNotice:"", audit:audit, cart:[], held:[], done:null,
+    this.setState({user:u, pin:"", pinErr:"", tries:Object.assign({}, s.tries, {[u.id]:0}), loginSel:null, loginNotice:"", audit:audit, cart:[], held:[], done:null,
       screen:u.role === "Pemilik" ? "beranda" : has ? "jual" : "shift"});
     this.toast("Selamat bertugas, " + u.name.split(" ")[0] + ".");
   }
@@ -756,7 +824,7 @@ class Component extends DCLogic {
 
     // login
     const keysFor = (ctx) => ["1","2","3","4","5","6","7","8","9","Hapus","0","Kosongkan"].map(k => ({label:k, fs:k.length > 1 ? 12 : 20, press:() => this.pressKey(ctx, k)}));
-    const userCards = this.U.map(u => {
+    const userCards = this.U.filter(u => u.active).map(u => {
       const open = this.openShiftOf(s, u.id); const inWin = s.clock >= u.s - 30 && s.clock <= u.e; const on = s.loginSel === u.id;
       const st = open ? ["Shift berjalan", "#DCEFE8", "#0B5B42"] : u.role === "Pemilik" ? ["Pemilik", "#E3E8E5", "#1B2421"] : inWin ? ["Jadwal sekarang", "#DCEFE8", "#0B5B42"] : ["Di luar jadwal", "#FBEBD0", "#7A4300"];
       return {name:u.name, role:u.role, jadwal:u.jadwal, on:on, bg:on ? "#DCEFE8" : "#fff", bd:on ? "#0B6E4F" : "#C3CBC6", status:st[0], sbg:st[1], sfg:st[2], pick:() => this.setState({loginSel:u.id, pin:"", pinErr:""})};
@@ -859,6 +927,26 @@ class Component extends DCLogic {
     const mfMod = [["Ya", true], ["Tidak", false]].map(a => opt(a[0], !!mf && mf.mod === a[1], () => setMf({mod:a[1]})));
     const mfActive = [["Ya", true], ["Tidak", false]].map(a => opt(a[0], !!mf && mf.active === a[1], () => setMf({active:a[1]})));
 
+    // pengguna (pemilik)
+    const uf = s.uf;
+    const setUf = (patch) => this.setState({uf:Object.assign({}, this.state.uf, patch), uErr:""});
+    const mmss = (n) => this.pad(Math.floor(n / 60)) + ":" + this.pad(n % 60);
+    const userRows = this.U.map(u => {
+      const locked = this.lockedFor(u.id); const open = u.role === "Kasir" && !!this.openShiftOf(s, u.id);
+      const st = locked ? ["PIN terkunci · " + mmss(s.lockLeft), "#FBEBD0", "#7A4300"] : u.active ? ["Aktif", "#DCEFE8", "#0B5B42"] : ["Nonaktif", "#E3E8E5", "#1B2421"];
+      return {name:u.name, sub:open ? u.role + " · Shift berjalan" : u.role, jadwal:u.jadwal, status:st[0], sbg:st[1], sfg:st[2], locked:locked,
+        unlock:() => { const st2 = this.state;
+          if (st2.offline) { this.toast("PIN belum dibuka. Pastikan perangkat online, lalu coba lagi."); return; }
+          clearInterval(this.lk);
+          this.setState({pinLock:false, lockLeft:0, lockUid:null, tries:Object.assign({}, st2.tries, {[u.id]:0}), audit:this.A(st2, st2.user.name, "PIN " + u.name + " dibuka kuncinya")});
+          this.toast("PIN " + u.name + " dibuka. Silakan masuk kembali."); },
+        edit:() => this.setState({uf:{id:u.id, name:u.name, role:u.role, sched:u.sched, from:u.from, to:u.to, pin:"", pin2:"", resetPin:false, active:u.active}, uErr:""})};
+    });
+    const ufOwner = !!uf && uf.role === "Pemilik";
+    const ufScheds = [["Pagi 07:00–15:00", "pagi"], ["Siang 15:00–23:00", "siang"], ["Atur sendiri", "khusus"]].map(a => opt(a[0], !!uf && uf.sched === a[1], () => setUf({sched:a[1]})));
+    const ufActive = [["Ya", true], ["Tidak", false]].map(a => opt(a[0], !!uf && uf.active === a[1], () => setUf({active:a[1]})));
+    const hhmm = (v) => { const d = String(v).replace(/\D/g, "").slice(0, 4); return d.length > 2 ? d.slice(0, 2) + ":" + d.slice(2) : d; };
+
     // shift (kasir)
     const stx = ms ? s.txs.filter(t => t.sid === ms.id && t.status !== "void") : [];
     const sumBy = (m) => stx.filter(t => t.m === m).reduce((a, t) => a + t.total, 0);
@@ -903,13 +991,13 @@ class Component extends DCLogic {
 
     return {
       isLogin:s.screen === "login" || !user, inApp:!!user && s.screen !== "login",
-      userCards:userCards, dots:dots, loginKeys:keysFor("login"), voidKeys:keysFor("void"), noSel:!sel, keysOff:!sel || s.pinLock, pinErr:s.pinLock ? "Terlalu banyak percobaan. Coba lagi dalam " + this.pad(Math.floor(s.lockLeft / 60)) + ":" + this.pad(s.lockLeft % 60) + "." : s.pinErr,
+      userCards:userCards, dots:dots, loginKeys:keysFor("login"), voidKeys:keysFor("void"), noSel:!sel, keysOff:!sel || this.lockedFor(s.loginSel), pinErr:this.lockedFor(s.loginSel) ? "Terlalu banyak percobaan. Coba lagi dalam " + this.pad(Math.floor(s.lockLeft / 60)) + ":" + this.pad(s.lockLeft % 60) + "." : s.pinErr,
       pinTitle:sel ? "PIN untuk " + sel.name : "Pilih nama terlebih dahulu", hasNotice:s.loginNotice !== "", loginNotice:s.loginNotice,
       isKasir:isKasir, isOwner:isOwner, lastCol:isOwner ? 150 : 76,
-      nJual:nav("jual"), nRiw:nav("riwayat"), nShift:nav("shift"), nBer:nav("beranda"), nAud:nav("audit"), nMenu:nav("menu"),
-      goJual:() => this.setState({screen:"jual"}), goRiwayat:() => this.setState({screen:"riwayat"}), goShift:() => this.setState({screen:"shift"}), goBeranda:() => this.setState({screen:"beranda"}), goAudit:() => this.setState({screen:"audit"}), goMenu:() => this.setState({screen:"menu"}),
-      isJual:s.screen === "jual", isRiwayat:s.screen === "riwayat", isShift:s.screen === "shift", isBeranda:s.screen === "beranda", isAudit:s.screen === "audit", isMenu:s.screen === "menu",
-      shiftLine:user ? (isOwner ? "Pemilik: " + user.name : "Kasir: " + user.name + (ms ? " · Shift " + (user.id === "dimas" ? "Pagi" : "Siang") + " sejak " + ms.start : " · Shift belum dibuka")) : "",
+      nJual:nav("jual"), nRiw:nav("riwayat"), nShift:nav("shift"), nBer:nav("beranda"), nAud:nav("audit"), nMenu:nav("menu"), nUsers:nav("pengguna"),
+      goJual:() => this.setState({screen:"jual"}), goRiwayat:() => this.setState({screen:"riwayat"}), goShift:() => this.setState({screen:"shift"}), goBeranda:() => this.setState({screen:"beranda"}), goAudit:() => this.setState({screen:"audit"}), goMenu:() => this.setState({screen:"menu"}), goUsers:() => this.setState({screen:"pengguna"}),
+      isJual:s.screen === "jual", isRiwayat:s.screen === "riwayat", isShift:s.screen === "shift", isBeranda:s.screen === "beranda", isAudit:s.screen === "audit", isMenu:s.screen === "menu", isUsers:s.screen === "pengguna",
+      shiftLine:user ? (isOwner ? "Pemilik: " + user.name : "Kasir: " + user.name + (ms ? " · Shift " + user.sname + " sejak " + ms.start : " · Shift belum dibuka")) : "",
       clockLabel:"Jum 11 Des 2026 · " + this.timeStr(s.clock), net:net, toggleNet:() => this.toggleNet(), logout:() => this.logout(),
       q:s.q, onQ:(e) => this.setState({q:e.target.value}), cats:cats, products:products, noResult:shown.length === 0,
       photos:s.photos, photoBtn:photoBtn, togglePhotos:() => this.setState({photos:!s.photos}),
@@ -992,6 +1080,54 @@ class Component extends DCLogic {
         }
         this.setState({mf:null, mErr:"", rev:st.rev + 1, audit:this.A(st, st.user.name, text)});
         this.toast("Menu disimpan."); },
+      userRows:userRows,
+      userNew:() => this.setState({uf:{id:null, name:"", role:"Kasir", sched:"pagi", from:"", to:"", pin:"", pin2:"", resetPin:true, active:true}, uErr:""}),
+      userFormOpen:!!uf, ufTitle:uf && uf.id ? "Ubah pengguna" : "Tambah pengguna", uErr:s.uErr,
+      ufName:uf ? uf.name : "", ufIsOwner:ufOwner, ufShowSched:!!uf && !ufOwner, ufScheds:ufScheds, ufCustom:!!uf && !ufOwner && uf.sched === "khusus",
+      ufFrom:uf ? uf.from : "", ufTo:uf ? uf.to : "",
+      ufPinKept:!!uf && !!uf.id && !uf.resetPin, ufPinFields:!!uf && (!uf.id || uf.resetPin), ufPinLabel:uf && uf.id ? "PIN baru" : "PIN (4 digit)",
+      ufPin:uf ? uf.pin : "", ufPin2:uf ? uf.pin2 : "", ufShowActive:!!uf && !!uf.id && !ufOwner, ufActive:ufActive,
+      onUfName:(e) => setUf({name:e.target.value}), onUfFrom:(e) => setUf({from:hhmm(e.target.value)}), onUfTo:(e) => setUf({to:hhmm(e.target.value)}),
+      onUfPin:(e) => setUf({pin:String(e.target.value).replace(/\D/g, "").slice(0, 4)}), onUfPin2:(e) => setUf({pin2:String(e.target.value).replace(/\D/g, "").slice(0, 4)}),
+      ufResetPin:() => setUf({resetPin:true, pin:"", pin2:""}),
+      userCancel:() => this.setState({uf:null, uErr:""}),
+      userSave:() => { const st = this.state; const f = st.uf; const name = f.name.trim(); const isOwnerF = f.role === "Pemilik"; const err = (m) => this.setState({uErr:m});
+        if (!name) { err("Isi nama pengguna."); return; }
+        if (this.U.some(x => x.id !== f.id && x.name.toLowerCase() === name.toLowerCase())) { err("Nama pengguna sudah dipakai."); return; }
+        const tOk = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v); const toMin = (v) => parseInt(v.slice(0, 2), 10) * 60 + parseInt(v.slice(3), 10);
+        let sch = null;
+        if (!isOwnerF) {
+          if (f.sched === "pagi") sch = {jadwal:"Pagi 07:00–15:00", sname:"Pagi", s:420, e:900};
+          else if (f.sched === "siang") sch = {jadwal:"Siang 15:00–23:00", sname:"Siang", s:900, e:1380};
+          else {
+            if (!tOk(f.from) || !tOk(f.to)) { err("Isi jam dengan format JJ:MM, misalnya 07:00."); return; }
+            if (toMin(f.to) <= toMin(f.from)) { err("Jam selesai harus setelah jam mulai."); return; }
+            sch = {jadwal:"Khusus " + f.from + "–" + f.to, sname:"Khusus", s:toMin(f.from), e:toMin(f.to)};
+          }
+        }
+        if (f.resetPin) {
+          if (f.pin.length !== 4) { err("PIN harus 4 digit."); return; }
+          if (f.pin !== f.pin2) { err("PIN dan pengulangannya tidak sama."); return; }
+          if (/^(\d)\1{3}$/.test(f.pin) || f.pin === "1234" || f.pin === "4321") { err("PIN terlalu mudah ditebak. Hindari 1234 atau empat angka yang sama."); return; }
+        }
+        if (f.id && !isOwnerF && !f.active && this.openShiftOf(st, f.id)) { err("Tutup shift " + name + " terlebih dahulu sebelum menonaktifkan."); return; }
+        if (st.offline) { err("Pengguna belum tersimpan. Pastikan perangkat online, lalu coba lagi."); return; }
+        let text;
+        if (f.id) {
+          const x = this.U.filter(y => y.id === f.id)[0]; const parts = [];
+          if (x.name !== name) parts.push("nama " + x.name + " menjadi " + name);
+          if (sch && x.jadwal !== sch.jadwal) parts.push("jadwal " + x.jadwal + " menjadi " + sch.jadwal);
+          if (f.resetPin) parts.push("PIN diatur ulang");
+          if (!isOwnerF && x.active !== f.active) parts.push(f.active ? "diaktifkan kembali" : "dinonaktifkan");
+          text = "Pengguna " + x.name + " diubah: " + (parts.length ? parts.join(", ") : "tanpa perubahan");
+          Object.assign(x, {name:name, active:isOwnerF ? true : f.active}, sch ? {jadwal:sch.jadwal, sname:sch.sname, s:sch.s, e:sch.e, sched:f.sched, from:f.sched === "khusus" ? f.from : "", to:f.sched === "khusus" ? f.to : ""} : {}, f.resetPin ? {pin:f.pin} : {});
+        } else {
+          const id = "u" + st.uSeq;
+          this.U.push({id:id, name:name, role:"Kasir", pin:f.pin, jadwal:sch.jadwal, sched:f.sched, sname:sch.sname, from:f.sched === "khusus" ? f.from : "", to:f.sched === "khusus" ? f.to : "", s:sch.s, e:sch.e, active:true});
+          text = "Pengguna ditambah: " + name + " (Kasir, " + sch.jadwal + ")";
+        }
+        this.setState({uf:null, uErr:"", uSeq:st.uSeq + 1, audit:this.A(st, st.user.name, text)});
+        this.toast("Pengguna disimpan."); },
       hours:hours, top:top, byMethod:byMethod, months:months, monthTotal:rp(mVals[11]),
       auditRows:s.audit.slice().reverse()
     };

@@ -6,6 +6,7 @@ import { logout } from "../features/login/auth";
 import { JualScreen } from "../features/jual/JualScreen";
 import { AuditScreen } from "../features/audit/AuditScreen";
 import { MenuScreen } from "../features/menu/MenuScreen";
+import { UsersScreen } from "../features/users/UsersScreen";
 import { OwnerScreen } from "../features/owner/OwnerScreen";
 import { RingkasanScreen } from "../features/ringkasan/RingkasanScreen";
 import { RiwayatScreen } from "../features/riwayat/RiwayatScreen";
@@ -71,6 +72,7 @@ function Root() {
   else if (screen === "riwayat") body = <RiwayatScreen timeZone={timeZone} tenantName={tenantName} registerCode={meta.register?.code ?? ""} registerCount={registerCount} />;
   else if (screen === "ringkasan" && user.role !== "cashier") body = <RingkasanScreen timeZone={timeZone} />;
   else if (screen === "menu" && user.role === "owner") body = <MenuScreen user={user} />;
+  else if (screen === "pengguna" && user.role === "owner") body = <UsersScreen user={user} />;
   else if (screen === "audit" && user.role !== "cashier") body = <AuditScreen timeZone={timeZone} />;
   else if (screen === "shift") body = <ShiftScreen user={user} registerId={meta.register?.id ?? null} myShift={myShift} otherShift={otherShift} timeZone={timeZone} />;
 

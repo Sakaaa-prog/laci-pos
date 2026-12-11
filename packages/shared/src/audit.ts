@@ -13,7 +13,10 @@ export type AuditAction =
   | "void_approve"
   | "void_reject"
   | "menu_create"
-  | "menu_update";
+  | "menu_update"
+  | "user_create"
+  | "user_update"
+  | "pin_unlock";
 
 export type AuditMeta = Record<string, string | number | null | undefined>;
 
@@ -43,5 +46,11 @@ export function auditText(action: AuditAction, m: AuditMeta = {}): string {
       return `Menu ditambah: ${m.name}, ${formatRupiah(Number(m.price))}, kategori ${m.category}`;
     case "menu_update":
       return `Menu ${m.name} diubah: ${m.changes ? m.changes : "tanpa perubahan"}`;
+    case "user_create":
+      return `Pengguna ditambah: ${m.name} (${m.role}, ${m.schedule})`;
+    case "user_update":
+      return `Pengguna ${m.name} diubah: ${m.changes ? m.changes : "tanpa perubahan"}`;
+    case "pin_unlock":
+      return `PIN ${m.name} dibuka kuncinya`;
   }
 }

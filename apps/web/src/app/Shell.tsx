@@ -10,12 +10,13 @@ const ICONS: Record<Screen, ReactNode> = {
   shift: (<><rect x="3" y="7" width="18" height="12" rx="2" /><path d="M3 11h18M7 15h3" /></>),
   ringkasan: <path d="M5 20V11M12 20V4M19 20v-6" />,
   menu: <path d="M5 5h14M5 10h14M5 15h9M5 20h6" />,
+  pengguna: (<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><circle cx="17" cy="9" r="2.5" /><path d="M17 14c2.8 0 4.5 1.8 4.5 4.5" /></>),
   audit: <path d="M9 4h6l1 2h3v14H5V6h3l1-2zM9 12h6M9 16h4" />,
 };
-const LABEL: Record<Screen, string> = { jual: "Jual", riwayat: "Riwayat", shift: "Shift", ringkasan: "Ringkasan", menu: "Menu", audit: "Audit" };
+const LABEL: Record<Screen, string> = { jual: "Jual", riwayat: "Riwayat", shift: "Shift", ringkasan: "Ringkasan", menu: "Menu", pengguna: "Pengguna", audit: "Audit" };
 
-/** Navigasi per peran (desain): kasir = Jual, Riwayat, Shift; pemilik = Riwayat, Shift, Ringkasan, Menu, Audit (Menu hanya untuk peran pemilik). */
-export const navFor = (role: "owner" | "manager" | "cashier"): Screen[] => (role === "cashier" ? ["jual", "riwayat", "shift"] : role === "owner" ? ["riwayat", "shift", "ringkasan", "menu", "audit"] : ["riwayat", "shift", "ringkasan", "audit"]);
+/** Navigasi per peran (desain): kasir = Jual, Riwayat, Shift; pemilik = Riwayat, Shift, Ringkasan, Menu, Pengguna, Audit (Menu dan Pengguna hanya untuk peran pemilik). */
+export const navFor = (role: "owner" | "manager" | "cashier"): Screen[] => (role === "cashier" ? ["jual", "riwayat", "shift"] : role === "owner" ? ["riwayat", "shift", "ringkasan", "menu", "pengguna", "audit"] : ["riwayat", "shift", "ringkasan", "audit"]);
 
 export function Shell({ tenantName, timeZone, shiftLine, pending, onLogout, showNav = true, children }: { tenantName: string; timeZone: string; shiftLine: string; pending?: number; onLogout: () => void; showNav?: boolean; children: ReactNode }) {
   const { user, screen, go } = useSession();

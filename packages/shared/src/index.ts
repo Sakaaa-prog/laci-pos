@@ -12,3 +12,4 @@ export * from "./menu";
 export * from "./pull";
 export * from "./auth";
 export * from "./push";
+export * from "./users";

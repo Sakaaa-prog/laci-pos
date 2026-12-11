@@ -79,9 +79,9 @@ test("lima kali salah mengunci 5 menit", async ({ page }) => {
   await expect(page.getByRole("navigation")).toHaveCount(0);
 });
 
-test("pemilik melihat Riwayat, Shift, Ringkasan, Menu, Audit tanpa Jual", async ({ page }) => {
+test("pemilik melihat Riwayat, Shift, Ringkasan, Menu, Pengguna, Audit tanpa Jual", async ({ page }) => {
   await login(page, "Hendra Wijaya", "9999");
-  await expect(page.getByRole("navigation", { name: "Menu utama" }).getByRole("button")).toHaveText(["Riwayat", "Shift", "Ringkasan", "Menu", "Audit"]);
+  await expect(page.getByRole("navigation", { name: "Menu utama" }).getByRole("button")).toHaveText(["Riwayat", "Shift", "Ringkasan", "Menu", "Pengguna", "Audit"]);
   await expect(page.getByText("Pemilik: Hendra Wijaya")).toBeVisible();
 });
 

@@ -173,6 +173,23 @@ Rencana disetujui pengguna (teks, penerima pemilik dan manajer, uji manual lewat
 - **Tes**: API `notify.test.ts` (9: validasi alamat, otorisasi, isi minim, tanpa ganda, anti-banjir, perangkat dicabut, nonaktif, keluar, tenant lain, 410, galat pengirim, tanpa konfigurasi), `devRoutes.test.ts` (6), klien `pushClient.test.ts` dan `proxyPaths.test.ts`, e2e `push.spec.ts` (4, termasuk service worker nyata lewat CDP) dan `devroutes.spec.ts` (3). Pengiriman nyata lewat FCM tidak dapat diuji otomatis: lihat UJI-MANUAL "Uji notifikasi push (kabel USB)".
 - Batasan: iPhone hanya jika PWA dipasang ke layar utama (iOS 16.4+); `pnpm dev:api:mem` membuat kunci VAPID baru tiap mulai (langganan lama diganti otomatis saat HP membuka aplikasi lagi).
 
+## Irisan 24: Kelola pengguna (pemilik)
+
+Rencana (ditulis sebelum pengerjaan; dikerjakan tanpa menunggu persetujuan atas permintaan pengguna):
+1. Shared: `users.ts` (skema permintaan/balasan, teks desain `USER_TEXT`, jadwal Pagi/Siang/Khusus, PIN lemah, `userChanges`), aksi audit `user_create`, `user_update`, `pin_unlock`.
+2. Server: `POST /users`, `PUT /users/:id`, `POST /users/:id/unlock`, hanya pemilik dengan bukti PIN (irisan 21). PIN di-hash argon2id (`pin_secret`) dan PBKDF2 (login offline kasir), tidak pernah dikirim balik. Pengguna tidak dihapus; nonaktif ditolak bila shift berjalan; nama unik; PIN lemah ditolak; audit tanpa PIN dalam satu transaksi.
+3. Klien: layar "Pengguna" (nav hanya pemilik), daftar dari data lokal (Aktif, Nonaktif, PIN terkunci dengan hitung mundur), dialog tambah/ubah, "Buka kunci". Tulis hanya online; perubahan sampai ke perangkat lain lewat refresh snapshot tiap putaran sinkron.
+4. Tes: unit (validasi, jadwal, perubahan), API, e2e. Teks baru di luar desain masuk ARCHITECTURE 9.3 sebagai menunggu persetujuan.
+
+Hasil: selesai. `pnpm check` hijau (shared 27, web 121, api 114 lulus/1 dilewati), lint bersih, e2e 56 lulus (satu worker, port 8801/4801/5801); `e2e/pengguna.spec.ts` 5 uji baru, `apps/api/src/users.test.ts` 11 uji (otorisasi, argon2id, tanpa PIN di balasan dan audit, PIN lemah, nama ganda, shift berjalan, snapshot, tenant lain).
+
+Keputusan yang perlu dilaporkan (tidak diubah diam-diam):
+1. Kunci PIN kasir tetap lokal per perangkat. Status "PIN terkunci · MM:SS" dan tombol "Buka kunci" hanya menunjukkan kunci di perangkat yang sedang dipakai pemilik. Buka kunci mencatat `pin_unlocked_at` di server (jam server) dan perangkat lain menerimanya lewat snapshot tiap putaran sinkron (maks. sekitar 15 detik bila online); perangkat yang offline tetap terkunci sampai tersambung. Kunci di tablet lain tidak terlihat dari tablet pemilik.
+2. Selisih jam: kunci lokal dibatalkan bila `pin_unlocked_at` (jam server) lebih baru dari `lockedAt` (jam perangkat). Jam perangkat yang tertinggal jauh dari server bisa membuat kunci baru tampak lebih baru dari buka kunci.
+3. Kunci pemilik dan manajer berada di server; "Buka kunci" juga membersihkannya, tetapi daftar tidak menampilkannya karena perangkat tidak mengetahuinya.
+4. Baris manajer (peran dicadangkan tanpa UI) diberi keterangan "Manajer" dan jadwal "-"; tercatat sebagai usulan di ARCHITECTURE 9.3.
+5. Penyimpanan hanya online: kegagalan apa pun (offline, 5xx, kode tak dikenal) memakai teks desain "Pengguna belum tersimpan. Pastikan perangkat online, lalu coba lagi.".
+
 ## Menunggu pengguna
 - Dua teks formulir menu ("Foto harus berformat JPG atau PNG." dan "Menu belum tersimpan. Pastikan perangkat online, lalu coba lagi.") sudah disetujui pemilik produk; tidak ada tambahan di luar desain yang menunggu persetujuan.
 - Perbedaan desain yang perlu dilaporkan: catatan kaki "Data contoh untuk prototipe." tidak ditampilkan di Owner (irisan 13); prototipe menu menyimpan foto sebagai data URL di memori dan data bulanan contoh tetap (implementasi memakai penyimpanan objek dan data server); peran manajer tidak melihat menu Menu (permintaan: hanya pemilik) padahal navigasi Ringkasan dan Audit tetap untuk manajer. Titik ganda catatan tutup shift dan teks dialog void sudah diperbaiki di desain dan diterapkan.

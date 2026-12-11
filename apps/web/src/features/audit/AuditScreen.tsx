@@ -13,7 +13,7 @@ export function AuditScreen({ timeZone }: { timeZone: string }) {
     <div className="flex min-h-0 flex-1 flex-col gap-3.5 p-6">
       <div>
         <div className="font-display text-[22px] font-bold">Log audit</div>
-        <div className="text-sm text-muted">Login, shift, kas, perubahan menu, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.</div>
+        <div className="text-sm text-muted">Login, shift, kas, perubahan menu dan pengguna, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.</div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-line bg-white">
         {lines.map((a) => (
