@@ -443,3 +443,25 @@ test("audit: pemilik melihat log hari ini, terbaru di atas, dan kasir tidak puny
   await expect(page.getByText("Shift dibuka dengan modal awal Rp200.000")).toBeVisible();
   await expect(page.getByText("Logout").first()).toBeVisible();
 });
+
+test("ringkasan pemilik: angka hari ini, void tidak dihitung", async ({ page }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await toPay(page, /Es Teh Manis/, "Rp8.000");
+  await page.getByRole("button", { name: "Uang pas" }).click();
+  await page.getByRole("button", { name: "Terima tunai" }).click();
+  await page.getByRole("button", { name: "Transaksi baru" }).click();
+  await toPay(page, /Air Mineral/, "Rp5.000");
+  await page.getByRole("button", { name: "Debit", exact: true }).click();
+  await page.getByLabel("Nomor referensi atau 4 digit akhir kartu").fill("4821");
+  await page.getByRole("button", { name: "Pembayaran debit disetujui" }).click();
+  await page.getByRole("button", { name: "Transaksi baru" }).click();
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await login(page, "Hendra Wijaya", "9999");
+  await page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Ringkasan" }).click();
+  const kpi = (label: string) => page.getByText(label, { exact: true }).locator("xpath=following-sibling::div");
+  await expect(kpi("Omzet hari ini")).toHaveText("Rp13.000");
+  await expect(kpi("Jumlah transaksi")).toHaveText("2");
+  await expect(kpi("Rata-rata per transaksi")).toHaveText("Rp6.500");
+  await expect(kpi("Laba kotor")).toHaveText("Rp8.500"); // (8.000−2.000) + (5.000−2.500)
+  await expect(page.getByText("1 terjual")).toHaveCount(2);
+});

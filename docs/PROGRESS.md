@@ -65,3 +65,8 @@ Berhenti dan lapor bila: irisan berikutnya "menunggu desain"; keputusan tak bisa
 - Selesai: layar "Log audit" (kolom jam, nama, teks; hanya hari ini; terbaru di atas) untuk pemilik dan manajer, dari tabel `audit` lokal; teks baris dirender dari `auditText` dan diuji untuk semua jenis peristiwa. Trigger hanya-tambah di server sudah diuji sejak irisan 3 (UPDATE/DELETE ditolak). Uji unit + e2e.
 - Keputusan kecil: urutan seri pada milidetik yang sama diatur (login lalu "di luar jadwal"); log tampil dari perangkat ini saja (pull lintas perangkat belum ada, sama seperti irisan 8 dan 10).
 - Untuk irisan 12: Ringkasan pemilik di tablet (omzet, transaksi, rata-rata, laba kotor, omzet per jam, terlaris, metode bayar); void tidak dihitung; laba memakai `cost` di item transaksi.
+
+### Irisan 12: Ringkasan pemilik di tablet (selesai)
+- Selesai: layar Ringkasan (omzet, jumlah transaksi, rata-rata, laba kotor, omzet per jam 07–14 dengan jam berjalan lebih tua, produk terlaris top 5, metode pembayaran dengan persen) dari transaksi lokal hari ini. Void dan hari lain tidak dihitung. Uji unit dengan hitungan tangan (omzet 116.000, laba 75.000, dsb.) dan e2e.
+- Keputusan kecil: laba kotor = omzet setelah diskon − (harga modal tersimpan di baris × kuantitas); prototipe desain mengabaikan diskon, ARCHITECTURE 5 menyebut "setelah diskon", jadi mengikuti ARCHITECTURE; grafik jam diperluas bila ada penjualan di luar 07–14 (desain tetap 07–14); angka hanya dari perangkat ini.
+- Untuk irisan 13: layar Owner (HP) dihitung server lintas gerai, jadi butuh endpoint laporan di API untuk perangkat pemilik (`kind: owner`); baca `docs/design/Owner.dc.html` dulu.
