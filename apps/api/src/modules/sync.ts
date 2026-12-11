@@ -1,0 +1,44 @@
+import { snapshotSchema, type Snapshot } from "@laci/shared";
+import { withTenant, type SqlRunner } from "../db/sql";
+import type { DeviceContext } from "./devices";
+
+type Row = Record<string, unknown>;
+
+/** Snapshot master data untuk satu perangkat: katalog, pengguna outlet, dan kursor jurnal perubahan. */
+export async function buildSnapshot(db: SqlRunner, ctx: DeviceContext): Promise<Snapshot> {
+  return withTenant(db, ctx.tenantId, async (tx) => {
+    const q = async (sql: string, p: unknown[] = []) => (await tx.query<Row>(sql, p)).rows;
+    const tenant = (await q("SELECT id, name FROM tenants"))[0]!;
+    const outlet = (await q("SELECT id, name, timezone FROM outlets WHERE id = $1", [ctx.outletId]))[0]!;
+    const register = ctx.registerId ? ((await q("SELECT id, name, code FROM registers WHERE id = $1", [ctx.registerId]))[0] ?? null) : null;
+    const users = await q(
+      `SELECT u.id, u.name, u.role, u.pin_salt, u.pin_hash, u.active, s.label, s.start_minute, s.end_minute
+         FROM users u JOIN user_outlets uo ON uo.user_id = u.id AND uo.outlet_id = $1
+         LEFT JOIN work_schedules s ON s.user_id = u.id
+        ORDER BY (u.role = 'owner'), u.name`,
+      [ctx.outletId],
+    );
+    const categories = await q("SELECT id, name, sort FROM categories ORDER BY sort, name");
+    const products = await q("SELECT id, category_id, name, price, cost, barcode, sku, sort FROM products WHERE active ORDER BY sort, name");
+    const groups = await q("SELECT id, name, selection, required, sort FROM modifier_groups ORDER BY sort");
+    const options = await q("SELECT id, group_id, name, price_delta, is_default, sort FROM modifier_options ORDER BY sort");
+    const pmg = await q("SELECT product_id, group_id FROM product_modifier_groups");
+    const cursor = Number((await q("SELECT COALESCE(max(seq), 0)::int AS seq FROM change_log"))[0]!.seq);
+    const n = (v: unknown) => Number(v);
+    return snapshotSchema.parse({
+      cursor,
+      tenant,
+      outlet,
+      register,
+      users: users.map((u) => ({
+        id: u.id, name: u.name, role: u.role, pinSalt: u.pin_salt, pinHash: u.pin_hash, active: u.active,
+        schedule: u.label == null ? null : { label: u.label, startMinute: n(u.start_minute), endMinute: n(u.end_minute) },
+      })),
+      categories: categories.map((c) => ({ id: c.id, name: c.name, sort: n(c.sort) })),
+      products: products.map((p) => ({ id: p.id, categoryId: p.category_id, name: p.name, price: n(p.price), cost: n(p.cost), barcode: p.barcode, sku: p.sku, sort: n(p.sort) })),
+      modifierGroups: groups.map((g) => ({ id: g.id, name: g.name, selection: g.selection, required: g.required, sort: n(g.sort) })),
+      modifierOptions: options.map((o) => ({ id: o.id, groupId: o.group_id, name: o.name, priceDelta: n(o.price_delta), isDefault: o.is_default, sort: n(o.sort) })),
+      productModifierGroups: pmg.map((m) => ({ productId: m.product_id, groupId: m.group_id })),
+    });
+  });
+}

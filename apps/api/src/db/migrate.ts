@@ -14,13 +14,12 @@ export async function migrate(db: SqlRunner, dir: string = MIGRATIONS_DIR): Prom
   const applied: string[] = [];
   for (const f of files) {
     if (done.has(f)) continue;
-    await db.exec("BEGIN");
     try {
-      await db.exec(readFileSync(join(dir, f), "utf8"));
-      await db.query("INSERT INTO schema_migrations (name) VALUES ($1)", [f]);
-      await db.exec("COMMIT");
+      await db.transaction(async (tx) => {
+        await tx.exec(readFileSync(join(dir, f), "utf8"));
+        await tx.query("INSERT INTO schema_migrations (name) VALUES ($1)", [f]);
+      });
     } catch (e) {
-      await db.exec("ROLLBACK");
       throw new Error(`Migrasi ${f} gagal: ${(e as Error).message}`);
     }
     applied.push(f);

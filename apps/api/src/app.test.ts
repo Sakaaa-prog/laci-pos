@@ -17,7 +17,7 @@ describe("GET /health", () => {
     expect(await res.json()).toEqual({ status: "ok", db: true });
   });
   it("melapor 503 bila basis data gagal", async () => {
-    const broken = { query: () => Promise.reject(new Error("putus")), exec: () => Promise.resolve() };
+    const broken = { query: () => Promise.reject(new Error("putus")), exec: () => Promise.resolve(), transaction: () => Promise.reject(new Error("putus")) };
     const res = await createApp({ db: broken }).request("/health");
     expect(res.status).toBe(503);
   });

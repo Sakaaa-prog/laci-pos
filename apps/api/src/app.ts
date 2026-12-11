@@ -1,12 +1,19 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import type { SqlRunner } from "./db/sql";
+import { activateDevice, authenticateDevice, type DeviceContext } from "./modules/devices";
+import { buildSnapshot } from "./modules/sync";
 
 export interface AppDeps {
   db: SqlRunner;
 }
 
+type Env = { Variables: { device: DeviceContext } };
+
 export function createApp(deps: AppDeps) {
-  const app = new Hono();
+  const app = new Hono<Env>();
+  // Autentikasi memakai token perangkat di header Authorization (bukan cookie), jadi CORS terbuka aman.
+  app.use("*", cors({ origin: process.env.CORS_ORIGIN ?? "*", allowHeaders: ["Authorization", "Content-Type"] }));
 
   app.get("/health", async (c) => {
     try {
@@ -16,6 +23,24 @@ export function createApp(deps: AppDeps) {
       return c.json({ status: "degraded", db: false }, 503);
     }
   });
+
+  app.post("/devices/activate", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const r = await activateDevice(deps.db, body);
+    if (!r.ok) return c.json({ error: r.reason }, r.reason === "invalid" ? 400 : 410);
+    return c.json(r.value);
+  });
+
+  const authed = new Hono<Env>();
+  authed.use("*", async (c, next) => {
+    const token = c.req.header("Authorization")?.replace(/^Bearer /, "");
+    const device = await authenticateDevice(deps.db, token);
+    if (!device) return c.json({ error: "unauthorized" }, 401);
+    c.set("device", device);
+    await next();
+  });
+  authed.get("/sync/snapshot", async (c) => c.json(await buildSnapshot(deps.db, c.get("device"))));
+  app.route("/", authed);
 
   return app;
 }

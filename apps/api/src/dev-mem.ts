@@ -1,0 +1,28 @@
+/**
+ * Server pengembangan tanpa Docker: PostgreSQL WASM (PGlite) dalam memori, dimigrasi dan diisi data contoh "Kedai Pelita".
+ * Dipakai `pnpm dev:api:mem` dan uji e2e. Rute /__dev/* hanya ada di server ini, tidak di server produksi.
+ */
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
+import { createApp } from "./app";
+import { migrate } from "./db/migrate";
+import { linkDevice, seedKedaiPelita } from "./provisioning";
+import { createTestDb } from "./test-db";
+
+const db = await createTestDb();
+await migrate(db);
+const seed = await seedKedaiPelita(db);
+
+const dev = new Hono();
+// Buat tautan aktivasi baru. Perangkat laci lama dicabut dulu agar batas paket tidak menghalangi uji berulang.
+dev.post("/__dev/link", async (c) => {
+  const kind = (c.req.query("kind") ?? "register") as "register" | "owner";
+  if (kind === "register") await db.query("UPDATE devices SET revoked_at = now() WHERE kind = 'register' AND revoked_at IS NULL");
+  const l = await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind, registerId: kind === "register" ? seed.registerId : undefined, name: kind === "register" ? "Tablet kasir" : "HP pemilik" });
+  return c.json({ token: l.token, deviceId: l.deviceId });
+});
+dev.route("/", createApp({ db }));
+
+const port = Number(process.env.PORT ?? 8787);
+serve({ fetch: dev.fetch, port });
+console.log(`API dev (memori) di http://localhost:${port}`);

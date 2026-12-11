@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+const apiProxy = Object.fromEntries(["/devices", "/sync", "/health", "/__dev"].map((p) => [p, "http://localhost:8787"]));
+
 export default defineConfig({
   plugins: [
     react(),
@@ -30,5 +32,7 @@ export default defineConfig({
       },
     }),
   ],
+  server: { proxy: apiProxy },
+  preview: { proxy: apiProxy },
   test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });
