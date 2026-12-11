@@ -1,4 +1,4 @@
-import { formatRupiah, type OwnerPeriod, type OwnerReport } from "@laci/shared";
+import { formatClock, formatRupiah, type OwnerPeriod, type OwnerReport, type OwnerVoid } from "@laci/shared";
 
 export type Period = "today" | "week";
 
@@ -18,12 +18,38 @@ export interface Alert {
   text: string;
 }
 
-/** "Perlu tindak lanjut": selisih kas kurang dulu, lalu void yang menunggu (urutan desain). */
+/** "Perlu tindak lanjut": selisih kas kurang (void menunggu kini punya bagian sendiri, sesuai desain terbaru). */
 export function alerts(r: OwnerReport): Alert[] {
-  return [
-    ...r.shortfalls.map((s): Alert => ({ tone: "danger", text: `${s.outlet}: selisih kas kurang ${formatRupiah(s.amount)} pada shift ${s.cashier}. Tinjau laporan shift untuk rinciannya.` })),
-    ...r.pendingVoids.map((v): Alert => ({ tone: "warn", text: `${v.outlet}: ${v.count} permintaan void hari ini menunggu tinjauan di log audit.` })),
-  ];
+  return r.shortfalls.map((s): Alert => ({ tone: "danger", text: `${s.outlet}: selisih kas kurang ${formatRupiah(s.amount)} pada shift ${s.cashier}. Tinjau laporan shift untuk rinciannya.` }));
+}
+
+/** Teks bagian "Void menunggu persetujuan" dan lembar PIN pemilik (Owner.dc.html). */
+export const VOID_TEXT = {
+  title: "Void menunggu persetujuan",
+  none: "Tidak ada permintaan void.",
+  approve: "Setujui",
+  reject: "Tolak",
+  reasonLabel: "Alasan: ",
+  sheetTitle: "Masukkan PIN pemilik",
+  cancel: "Batal",
+  sheetInfo: (decision: "approve" | "reject", v: OwnerVoid) => `${decision === "approve" ? "Setujui void " : "Tolak void "}${v.receipt} (${formatRupiah(v.total)}) di ${v.outlet}.`,
+  badPin: (left: number) => `PIN salah. Sisa percobaan ${left}.`,
+  approved: (receipt: string) => `Void ${receipt} disetujui.`,
+  rejected: (receipt: string) => `Permintaan void ${receipt} ditolak. Transaksi tetap aktif.`,
+} as const;
+
+export const pendingCount = (r: OwnerReport) => r.voids.filter((v) => v.status === "pending").length;
+
+export const METHOD_NAME = { tunai: "Tunai", qris: "QRIS", debit: "Debit", transfer: "Transfer" } as const;
+
+/** "#2041 · Tamalanrea" dan "12:12 · Kasir Bima Saputra · Tunai". */
+export const voidHead = (v: OwnerVoid) => `${v.receipt} · ${v.outlet}`;
+export const voidMeta = (v: OwnerVoid) => `${formatClock(new Date(v.requestedAt), v.timeZone)} · Kasir ${v.cashier} · ${METHOD_NAME[v.method]}`;
+/** Status kartu yang sudah diputuskan; null bila masih menunggu. */
+export function voidStatus(v: OwnerVoid): string | null {
+  if (v.status === "pending") return null;
+  const at = v.decidedAt == null ? "" : formatClock(new Date(v.decidedAt), v.timeZone);
+  return v.status === "approved" ? `Void disetujui · ${at}` : `Ditolak · ${at} · transaksi tetap aktif`;
 }
 
 export function totals(r: OwnerReport, period: Period) {

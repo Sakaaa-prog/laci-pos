@@ -16,6 +16,8 @@ let outlet2: string;
 let seq = 0;
 let hpAuth = "";
 let cashierAuth = "";
+let regOwnerAuth = "";
+let reg2Token = "";
 const uid = () => crypto.randomUUID();
 
 const activate = async (token: string) => ((await (await app.request("/devices/activate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })).json()) as { deviceToken: string }).deviceToken;
@@ -38,10 +40,10 @@ beforeAll(async () => {
   outlet2 = await createOutlet(db, { tenantId: seed.tenantId, name: "Antang", code: "ANT", timezone: "Asia/Makassar" });
   const reg2 = await createRegister(db, { tenantId: seed.tenantId, outletId: outlet2, name: "Laci Antang", code: "A1" });
   regToken = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "register", registerId: seed.registerId, name: "Tablet" })).token);
-  const reg2Token = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: outlet2, kind: "register", registerId: reg2 as string, name: "Tablet 2" })).token);
+  reg2Token = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: outlet2, kind: "register", registerId: reg2 as string, name: "Tablet 2" })).token);
   ownerToken = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "owner", name: "HP" })).token);
   hpAuth = await userToken(app, ownerToken, seed.users.hendra, "9999");
-  const regOwnerAuth = await userToken(app, regToken, seed.users.hendra, "9999");
+  regOwnerAuth = await userToken(app, regToken, seed.users.hendra, "9999");
   cashierAuth = await userToken(app, ownerToken, seed.users.dimas, "1111");
 
   // Kedai Pelita: 2 Kopi Susu (44.000 tunai) + 3 Es Teh (24.000 debit); satu penjualan void (tidak dihitung); shift ditutup kurang 15.000
@@ -84,7 +86,29 @@ describe("GET /reports/owner", () => {
   it("peringatan: selisih kas kurang dan permintaan void menunggu", async () => {
     const r = ownerReportSchema.parse(await (await get(ownerToken)).json());
     expect(r.shortfalls).toEqual([{ outlet: "Kedai Pelita", cashier: "Dimas Pratama", amount: 15000 }]);
-    expect(r.pendingVoids).toEqual([{ outlet: "Kedai Pelita", count: 1 }]);
+    expect(r.voids.filter((v) => v.status === "pending")).toHaveLength(1);
+  });
+
+  it("daftar void lintas gerai: item, metode, label struk, status; pemilik memutuskan void gerai lain dari HP", async () => {
+    const r1 = ownerReportSchema.parse(await (await get(ownerToken)).json());
+    const approved = r1.voids.find((v) => v.status === "approved")!;
+    expect(approved).toMatchObject({ receipt: "#3", outlet: "Kedai Pelita", cashier: "Kasir", method: "tunai", total: 252000, items: "9× Nasi Goreng", reason: "Salah input" });
+    expect(approved.decidedAt).not.toBeNull();
+    const pending = r1.voids.find((v) => v.status === "pending")!;
+    expect(pending).toMatchObject({ receipt: "#4", method: "tunai", items: "1× Air Mineral", reason: "Retur barang", decidedAt: null });
+
+    // void di gerai Antang (perangkat laci Antang), diputuskan dari HP pemilik yang terikat ke Kedai Pelita
+    const antangRow = (await q<{ id: string }>("SELECT t.id FROM transactions t WHERE t.outlet_id = $1 LIMIT 1", [outlet2]))[0]!;
+    const vr = { id: uid(), transactionId: antangRow.id, reason: "Pesanan ganda", requestedBy: seed.users.rina, requestedByName: "Rina Lestari", at: Date.now() };
+    await push(reg2Token, [mut("void.request", vr)]);
+    const r2 = ownerReportSchema.parse(await (await get(ownerToken)).json());
+    expect(r2.voids.find((v) => v.id === vr.id)).toMatchObject({ outlet: "Antang", status: "pending", items: "1× Latte" });
+
+    const decide = (token: string, auth: string) => app.request("/void/decide", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", [AUTH]: auth }, body: JSON.stringify({ requestId: vr.id, decision: "reject", auditId: uid(), receipt: "#1" }) });
+    expect((await decide(ownerToken, hpAuth)).status).toBe(200);
+    const r3 = ownerReportSchema.parse(await (await get(ownerToken)).json());
+    expect(r3.voids.find((v) => v.id === vr.id)).toMatchObject({ status: "rejected" });
+    expect((await decide(regToken, regOwnerAuth)).status).toBe(404); // perangkat laci hanya memutuskan void gerainya sendiri
   });
 
   it("hanya perangkat pemilik; tanpa token ditolak", async () => {

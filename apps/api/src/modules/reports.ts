@@ -32,14 +32,30 @@ export async function buildOwnerReport(db: SqlRunner, ctx: DeviceContext): Promi
       return { omzet: Number(t.omzet), trx: Number(t.trx), best: best ? { name: best.name, qty: Number(best.qty) } : null, cash: { count: Number(cash.count), short: Number(cash.short), over: Number(cash.over) } };
     };
 
-    const result: OwnerReport = { outlets: [], shortfalls: [], pendingVoids: [] };
+    const result: OwnerReport = { outlets: [], shortfalls: [], voids: [] };
     for (const o of outlets) {
       result.outlets.push({ id: o.id, name: o.name, today: await period(o, 1), week: await period(o, 7) });
       for (const s of await q<{ cashier_name: string; variance: string }>("SELECT cashier_name, variance FROM shifts WHERE outlet_id = $1 AND closed_at IS NOT NULL AND variance < 0 AND (closed_at AT TIME ZONE $2)::date = (now() AT TIME ZONE $2)::date ORDER BY closed_at", [o.id, o.timezone])) {
         result.shortfalls.push({ outlet: o.name, cashier: s.cashier_name, amount: -Number(s.variance) });
       }
-      const pv = (await q<{ n: string }>("SELECT count(*) AS n FROM void_requests v JOIN transactions t ON t.id = v.transaction_id WHERE t.outlet_id = $1 AND v.status = 'pending' AND (v.requested_at AT TIME ZONE $2)::date = (now() AT TIME ZONE $2)::date", [o.id, o.timezone]))[0]!;
-      if (Number(pv.n) > 0) result.pendingVoids.push({ outlet: o.name, count: Number(pv.n) });
+    }
+    const regCount = new Map<string, number>();
+    for (const r of await q<{ outlet_id: string; n: string }>("SELECT outlet_id, count(*) AS n FROM registers GROUP BY outlet_id")) regCount.set(r.outlet_id, Number(r.n));
+    const voidRows = await q<{ id: string; outlet_id: string; receipt_no: number; code: string; cashier_name: string; method: string | null; total: string; items: string | null; reason: string; status: "pending" | "approved" | "rejected"; requested_ms: number; decided_ms: number | null }>(
+      `SELECT v.id, t.outlet_id, t.receipt_no, r.code, t.cashier_name, v.reason, v.status, t.total,
+              (SELECT p.method FROM payments p WHERE p.transaction_id = t.id ORDER BY p.id LIMIT 1) AS method,
+              (SELECT string_agg(i.qty || '× ' || i.name, ', ' ORDER BY i.name, i.id) FROM transaction_items i WHERE i.transaction_id = t.id) AS items,
+              (extract(epoch FROM v.requested_at) * 1000)::float8 AS requested_ms, (extract(epoch FROM v.decided_at) * 1000)::float8 AS decided_ms
+         FROM void_requests v JOIN transactions t ON t.id = v.transaction_id JOIN registers r ON r.id = t.register_id
+        WHERE v.status = 'pending' OR v.decided_at > now() - interval '24 hours' ORDER BY v.requested_at, v.id`,
+    );
+    const byId = new Map(outlets.map((o) => [o.id, o]));
+    for (const v of voidRows) {
+      const o = byId.get(v.outlet_id)!;
+      result.voids.push({
+        id: v.id, receipt: (regCount.get(v.outlet_id) ?? 1) > 1 ? `${v.code}-#${v.receipt_no}` : `#${v.receipt_no}`, outlet: o.name, timeZone: o.timezone, requestedAt: Math.round(Number(v.requested_ms)), cashier: v.cashier_name,
+        method: (v.method ?? "tunai") as "tunai", total: Number(v.total), items: v.items ?? "", reason: v.reason, status: v.status, decidedAt: v.decided_ms == null ? null : Math.round(Number(v.decided_ms)),
+      });
     }
     result.outlets.sort((a, b) => b.today.omzet - a.today.omzet || a.name.localeCompare(b.name));
     return ownerReportSchema.parse(result);

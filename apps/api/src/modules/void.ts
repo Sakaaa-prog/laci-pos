@@ -24,8 +24,8 @@ export async function decideVoid(db: SqlRunner, ctx: DeviceContext, user: AuthUs
     const req = (
       await tx.query<{ status: "pending" | "approved" | "rejected"; transaction_id: string; reason: string; total: string; decided_by_name: string | null; decided_ms: number | null }>(
         `SELECT v.status, v.transaction_id, v.reason, t.total, v.decided_by_name, (extract(epoch FROM v.decided_at) * 1000)::float8 AS decided_ms
-           FROM void_requests v JOIN transactions t ON t.id = v.transaction_id WHERE v.id = $1 AND t.outlet_id = $2 FOR UPDATE OF v`,
-        [b.requestId, ctx.outletId],
+           FROM void_requests v JOIN transactions t ON t.id = v.transaction_id WHERE v.id = $1 AND ($3 OR t.outlet_id = $2) FOR UPDATE OF v`,
+        [b.requestId, ctx.outletId, ctx.kind === "owner"],
       )
     ).rows[0];
     if (!req) throw new VoidError(404, "void_request_not_found");

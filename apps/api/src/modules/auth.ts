@@ -18,7 +18,7 @@ export interface AuthUser {
   role: "owner" | "manager" | "cashier";
 }
 
-export type PinResult = { ok: true; token: string; user: AuthUser; expiresAt: number } | { ok: false; reason: "bad_pin" | "unknown_user" } | { ok: false; reason: "locked"; retryAfterSec: number };
+export type PinResult = { ok: true; token: string; user: AuthUser; expiresAt: number } | { ok: false; reason: "unknown_user" } | { ok: false; reason: "bad_pin"; triesLeft: number } | { ok: false; reason: "locked"; retryAfterSec: number };
 
 /**
  * Verifikasi PIN di server dan terbitkan token bukti. Lima salah berturut-turut mengunci pengguna 5 menit (di server, jadi
@@ -55,7 +55,7 @@ export async function verifyUserPin(db: SqlRunner, ctx: DeviceContext, userId: s
         return { ok: false, reason: "locked", retryAfterSec: LOCK_MINUTES * 60 } as const;
       }
       await tx.query("UPDATE users SET pin_failed_count = $2 WHERE id = $1", [u.id, failed]);
-      return { ok: false, reason: "bad_pin" } as const;
+      return { ok: false, reason: "bad_pin", triesLeft: MAX_FAILED - failed } as const;
     }
     await tx.query("UPDATE users SET pin_failed_count = 0, locked_until = NULL WHERE id = $1", [u.id]);
 

@@ -54,7 +54,11 @@ describe("PIN di server", () => {
   });
 
   it("lima salah berturut-turut mengunci 5 menit di server (juga untuk PIN benar dan perangkat lain), lalu terbuka sendiri", async () => {
-    for (let i = 1; i <= 4; i++) expect((await pinLogin(app, dev, seed.users.rina, "0000")).status).toBe(401);
+    for (let i = 1; i <= 4; i++) {
+      const r = await pinLogin(app, dev, seed.users.rina, "0000");
+      expect(r.status).toBe(401);
+      expect(r.body).toMatchObject({ error: "bad_pin", triesLeft: 5 - i }); // sisa percobaan dari server untuk lembar PIN pemilik
+    }
     const first = await pinLogin(app, dev, seed.users.rina, "0000");
     expect(first.status).toBe(423);
     expect(first.body).toMatchObject({ error: "locked", retryAfterSec: 300 });

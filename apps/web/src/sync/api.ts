@@ -10,6 +10,8 @@ export class ApiError extends Error {
     readonly detail?: string,
     /** Sisa waktu kunci PIN dari server (detik), bila ada. */
     readonly retryAfterSec?: number,
+    /** Sisa percobaan PIN sebelum terkunci (dari server pada 401 bad_pin). */
+    readonly triesLeft?: number,
   ) {
     super(`API ${status}: ${code}`);
   }
@@ -52,7 +54,7 @@ export function createApi(opts: { baseUrl?: string; getToken: () => Promise<stri
     setOnline(true);
     const body = await res.json().catch(() => ({}));
     if (res.status === 401 && (body as { error?: string }).error === "session_expired") opts.onSessionExpired?.();
-    if (!res.ok) throw new ApiError(res.status, String((body as { error?: string }).error ?? "error"), (body as { message?: string }).message, (body as { retryAfterSec?: number }).retryAfterSec);
+    if (!res.ok) throw new ApiError(res.status, String((body as { error?: string }).error ?? "error"), (body as { message?: string }).message, (body as { retryAfterSec?: number }).retryAfterSec, (body as { triesLeft?: number }).triesLeft);
     return body;
   }
   return {

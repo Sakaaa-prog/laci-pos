@@ -50,3 +50,35 @@ export async function waitForServiceWorker(page: Page) {
     }
   });
 }
+
+/**
+ * Siapkan permintaan void yang menunggu di server dev lewat perangkat laci (tanpa UI): satu shift, lalu tiap elemen `voids`
+ * menjadi satu penjualan tunai dengan permintaan void. Mengosongkan data fakta lebih dulu.
+ */
+export async function seedVoids(voids: { items: { name: string; price: number; qty: number }[]; reason: string }[]) {
+  await fetch(`${API}/__dev/reset`, { method: "POST" });
+  const call = async (path: string, token: string | null, body?: unknown) => {
+    const res = await fetch(API + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return (await res.json()) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
+  const device = (await call("/devices/activate", null, { token: await linkToken("register") })).deviceToken as string;
+  const snap = await call("/sync/snapshot", device);
+  const cashier = snap.users.find((u: { role: string }) => u.role === "cashier");
+  const reg = snap.register.id as string;
+  const shiftId = crypto.randomUUID();
+  const base = Date.now() - 200_000;
+  let seq = 0;
+  const env = (type: string, payload: unknown) => ({ id: crypto.randomUUID(), seq: seq++, type, clientTs: Date.now(), schemaVersion: 1, payload });
+  const mutations = [env("shift.open", { shiftId, registerId: reg, cashierId: cashier.id, cashierName: cashier.name, label: null, openedAt: Date.now() - 600_000, openingCash: 0 })];
+  voids.forEach((v, i) => {
+    const items = v.items.map((it) => ({ id: crypto.randomUUID(), productId: null, name: it.name, detail: "", unitPrice: it.price, qty: it.qty, lineTotal: it.price * it.qty, modifiers: [] }));
+    const total = items.reduce((a, it) => a + it.lineTotal, 0);
+    const id = crypto.randomUUID();
+    mutations.push(
+      env("sale.create", { id, shiftId, registerId: reg, receiptNo: i + 1, cashierId: cashier.id, cashierName: cashier.name, createdAt: base - 100_000, discountPercent: 0, subtotal: total, discount: 0, total, items, payment: { method: "tunai", amount: total, tendered: total, reference: null } }),
+      env("void.request", { id: crypto.randomUUID(), transactionId: id, reason: v.reason, requestedBy: cashier.id, requestedByName: cashier.name, at: base + i * 1000 }),
+    );
+  });
+  const r = await call("/sync/push", device, { mutations });
+  if (r.results.some((x: { status: string }) => x.status === "rejected")) throw new Error(`seedVoids ditolak: ${JSON.stringify(r)}`);
+}
