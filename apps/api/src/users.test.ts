@@ -185,6 +185,7 @@ describe("buka kunci PIN", () => {
     expect((await pinLogin(app, regDev, seed.users.rina, "2222")).status).toBe(200);
     const snap = await json<{ users: { id: string; pinUnlockedAt: number | null }[] }>(await app.request("/sync/snapshot", { headers: { Authorization: `Bearer ${regDev}` } }));
     expect(snap.users.find((u) => u.id === seed.users.rina)!.pinUnlockedAt).toBe(res.user.pinUnlockedAt);
+    expect(Math.abs((snap as unknown as { serverNow: number }).serverNow - Date.now())).toBeLessThan(10_000); // jam server untuk membandingkan kunci lokal
     expect((await call("POST", `/users/${uid()}/unlock`, regDev, ownerAuth)).status).toBe(404);
   });
 });

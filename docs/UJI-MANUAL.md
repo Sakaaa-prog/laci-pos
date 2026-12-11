@@ -221,6 +221,27 @@ Jangan lupa membuka kunci (`__dev/unlock`) sebelum uji lain dengan Hendra.
 
 Temuan di luar desain atau menyimpang dari daftar ini dicatat sebagai temuan.
 
+## Uji layar Pengguna (irisan 24)
+
+Layar "Pengguna" hanya untuk pemilik di tablet (lebar minimal 768 px). Jalankan seperti bagian "A. Menjalankan dari nol" di atas, aktifkan tautan laci (`kind=register`), lalu masuk sebagai Hendra Wijaya (PIN 9999) dan buka menu **Pengguna**.
+
+1. **Tambah pengguna.** "Tambah pengguna", isi nama "Sari Dewi", jadwal Pagi, PIN 2468 dua kali, "Simpan pengguna".
+   - [ ] Toast "Pengguna disimpan." dan baris Sari Dewi (Kasir, Pagi 07:00–15:00, Aktif) muncul.
+   - [ ] Coba galat: nama kosong, nama sama (huruf besar/kecil berbeda), PIN 3 digit, PIN beda, PIN 1234, 4321, 7777: tiap kali teks galat desain muncul dan tidak ada yang tersimpan.
+   - [ ] "Atur sendiri": ketik 0730 menjadi 07:30; jam selesai lebih awal dari mulai ditolak.
+   - [ ] Menu **Audit**: "Pengguna ditambah: Sari Dewi (Kasir, Pagi 07:00–15:00)"; PIN tidak tampil di mana pun.
+   - [ ] Keluar, masuk sebagai Sari Dewi dengan 2468 berhasil.
+2. **Ubah jadwal.** Ubah Sari Dewi ke Siang. Audit: "Pengguna Sari Dewi diubah: jadwal Pagi 07:00–15:00 menjadi Siang 15:00–23:00". Kartu masuk menampilkan jadwal baru.
+3. **Atur ulang PIN.** "Ubah" lalu "Atur ulang PIN", isi PIN baru dua kali. Audit mencatat "PIN diatur ulang" tanpa angka. PIN lama gagal, PIN baru berhasil.
+4. **Nonaktifkan.** "Boleh masuk" lalu "Tidak". Baris menjadi "Nonaktif", kartu pengguna itu hilang dari layar masuk. Atur kembali "Ya" untuk mengaktifkannya.
+5. **Nonaktif saat shift berjalan.** Masuk sebagai Dimas, "Buka shift", keluar (shift tetap berjalan). Sebagai pemilik, baris Dimas bertuliskan "Kasir · Shift berjalan"; menonaktifkannya ditolak dengan "Tutup shift Dimas Pratama terlebih dahulu sebelum menonaktifkan." Tutup shift Dimas, lalu ulangi: berhasil.
+6. **Kunci PIN kasir lalu "Buka kunci".** Di layar masuk, pilih Rina dan masukkan PIN salah 5 kali (terkunci 5 menit). Masuk sebagai pemilik: baris Rina "PIN terkunci · MM:SS" dan tombol hijau "Buka kunci". Ketuk: toast "PIN Rina Lestari dibuka. Silakan masuk kembali."; Rina bisa masuk dengan PIN benar. Audit: "PIN Rina Lestari dibuka kuncinya".
+   - Kunci kasir bersifat lokal per perangkat: di tablet lain kunci baru terbuka setelah tablet itu menarik data (sekitar 15 detik bila online).
+7. **Offline.** Matikan jaringan (DevTools > Network > Offline atau mode pesawat).
+   - [ ] "Simpan pengguna" menampilkan "Pengguna belum tersimpan. Pastikan perangkat online, lalu coba lagi." dan tidak ada yang berubah.
+   - [ ] "Buka kunci" menampilkan toast "PIN belum dibuka. Pastikan perangkat online, lalu coba lagi."
+   - [ ] Kasir yang sudah ada (dan yang baru ditambah saat online) tetap bisa masuk offline.
+
 ## Uji notifikasi push (kabel USB, Linux Mint)
 
 Notifikasi sungguhan lewat layanan push Google (FCM). HP membuka aplikasi lewat kabel USB (`adb reverse`), jadi server **tidak dibuka ke jaringan atau internet** dan tidak perlu tunnel. HP tetap perlu internet (Wi-Fi atau data seluler) hanya agar notifikasi dari FCM dapat diterima. Alamat `localhost` dianggap aman oleh Chrome sehingga service worker dan push bisa jalan tanpa HTTPS.

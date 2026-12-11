@@ -197,3 +197,14 @@ Keputusan yang perlu dilaporkan (tidak diubah diam-diam):
 - Produksi: proxy/reverse proxy harus meneruskan `/menu`, `/media`, `/reports`, `/sync`, `/auth`, `/void` ke API; penyimpanan objek lokal (`OBJECT_DIR`) perlu diganti S3/R2 atau volume persisten sebelum pilot.
 - Akun hosting staging; printer thermal 58 mm; HP RAM 3 GB; tangkapan layar desain untuk verifikasi visual (uji tampilan baris Riwayat memakai jsdom, belum mengukur tata letak nyata).
 - Server dev lama (sejak 12:01) sudah dihentikan atas persetujuan pengguna; `pnpm e2e` di port bawaan kini memakai server baru. Port alternatif tetap tersedia lewat `E2E_API_PORT`, `E2E_WEB_PORT`, `E2E_DEV_PORT`.
+
+## Tindak lanjut irisan 24 (keputusan pemilik produk)
+
+Keputusan disetujui: (1) kunci PIN kasir tetap lokal per perangkat, (2) selisih jam diperbaiki bila mudah, (3) kunci pemilik dan manajer tetap di server, (4) baris Manajer dengan jadwal "-" tercatat sebagai usulan di 9.3.
+
+- Selisih jam: snapshot kini memuat `serverNow`; `applySnapshot` menyimpan selisih (jam server dikurangi jam perangkat) di `features/login/clock.ts` dan `isLocked` membandingkan waktu buka kunci server dengan `lockedAt` yang digeser selisih itu. Utang kecil: selisih hanya di memori, jadi setelah muat ulang tanpa koneksi sampai snapshot pertama selisih dianggap nol (perilaku lama).
+- Panduan uji manual layar Pengguna ditambahkan di `docs/UJI-MANUAL.md`.
+
+## Keputusan otomatis
+
+(Dicatat selama pengerjaan tanpa pemilik produk di tempat; tiap butir: keputusan dan alasan.)

@@ -23,10 +23,12 @@ export async function buildSnapshot(db: SqlRunner, ctx: DeviceContext): Promise<
     const groups = await q("SELECT id, name, selection, required, sort FROM modifier_groups ORDER BY sort");
     const options = await q("SELECT id, group_id, name, price_delta, is_default, sort FROM modifier_options ORDER BY sort");
     const pmg = await q("SELECT product_id, group_id FROM product_modifier_groups");
+    const serverNow = Math.round(Number((await q("SELECT extract(epoch from now()) * 1000 AS ms"))[0]!.ms));
     const cursor = Number((await q("SELECT COALESCE(max(seq), 0)::int AS seq FROM change_log"))[0]!.seq);
     const n = (v: unknown) => Number(v);
     return snapshotSchema.parse({
       cursor,
+      serverNow,
       tenant,
       outlet: { id: outlet.id, name: outlet.name, timezone: outlet.timezone, registerCount: n(outlet.register_count) },
       register: register && { id: register.id, name: register.name, code: register.code, lastReceiptNo: n(register.last_receipt_no) },

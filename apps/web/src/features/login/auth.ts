@@ -2,6 +2,7 @@ import { auditText, inLoginWindow, minuteOfDay, verifyPin, type AuditAction, typ
 import type { LaciDB, PinState } from "../../db/schema";
 import { ApiError, type Api } from "../../sync/api";
 import { enqueue } from "../../sync/outbox";
+import { getClockOffset } from "./clock";
 import { setOwnerAuth } from "../../sync/ownerSession";
 
 export const MAX_FAILED_PINS = 5;
@@ -30,7 +31,8 @@ export const needsServerPin = (u: Pick<UserSnapshot, "role">) => u.role !== "cas
 /** Kunci berlaku bila belum lewat dan pemilik belum membukanya setelah kunci dipasang. */
 export function isLocked(state: PinState | undefined, user: Pick<UserSnapshot, "pinUnlockedAt">, now: number): boolean {
   if (!state?.lockedUntil || state.lockedUntil <= now) return false;
-  if (user.pinUnlockedAt != null && state.lockedAt != null && user.pinUnlockedAt > state.lockedAt) return false;
+  // pinUnlockedAt memakai jam server; lockedAt jam perangkat, jadi digeser dengan selisih jam dari snapshot.
+  if (user.pinUnlockedAt != null && state.lockedAt != null && user.pinUnlockedAt > state.lockedAt + getClockOffset()) return false;
   return true;
 }
 

@@ -17,6 +17,8 @@ export const userSnapshotSchema = z.object({
 /** Isi snapshot master data yang ditarik perangkat pada aktivasi dan saat online. */
 export const snapshotSchema = z.object({
   cursor: z.number().int(),
+  /** Jam server (ms epoch) saat snapshot dibuat; perangkat memakainya untuk membandingkan kunci PIN lokal dengan waktu buka kunci dari server. */
+  serverNow: z.number().optional(),
   tenant: z.object({ id, name: z.string() }),
   outlet: z.object({ id, name: z.string(), timezone: z.string(), registerCount: z.number().int() }),
   register: z.object({ id, name: z.string(), code: z.string(), lastReceiptNo: z.number().int() }).nullable(),

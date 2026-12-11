@@ -4,6 +4,7 @@ import { hashPin, randomSalt, type UserSnapshot } from "@laci/shared";
 import { LaciDB } from "../../db/schema";
 import { ApiError, type Api } from "../../sync/api";
 import { clearOwnerAuth, getOwnerAuth } from "../../sync/ownerSession";
+import { setClockOffset } from "./clock";
 import { attemptLogin, countdown, attemptOwnerLogin, isLocked, LOCK_MS, logout, needsServerPin, TEXT, userChip } from "./auth";
 
 const TZ = "Asia/Makassar";
@@ -126,6 +127,19 @@ describe("attemptLogin", () => {
 describe("isLocked", () => {
   it("kunci yang sudah lewat tidak berlaku", () => {
     expect(isLocked({ userId: "x", failed: 0, lockedUntil: 100, lockedAt: 0 }, { pinUnlockedAt: null }, 200)).toBe(false);
+  });
+  it("buka kunci dari jam server dibandingkan setelah digeser selisih jam", () => {
+    const st = { userId: "x", failed: 5, lockedUntil: 10_000, lockedAt: 5_000 };
+    try {
+      // Jam perangkat tertinggal 3 dtk dari server: buka kunci server di 7.000 sebenarnya sebelum kunci (5.000 + 3.000 = 8.000 jam server).
+      setClockOffset(3_000);
+      expect(isLocked(st, { pinUnlockedAt: 7_000 }, 6_000)).toBe(true);
+      expect(isLocked(st, { pinUnlockedAt: 9_000 }, 6_000)).toBe(false);
+      setClockOffset(0);
+      expect(isLocked(st, { pinUnlockedAt: 7_000 }, 6_000)).toBe(false);
+    } finally {
+      setClockOffset(0);
+    }
   });
 });
 
