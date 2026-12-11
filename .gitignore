@@ -4,3 +4,9 @@ node_modules/
 .next/
 dist/
 *.log
+coverage/
+dev-dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+.DS_Store

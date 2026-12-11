@@ -40,8 +40,15 @@ Semua teks antarmuka, dokumen, dan pesan commit memakai Bahasa Indonesia.
 ## Git
 
 - Jangan pernah menambahkan trailer `Co-Authored-By: Claude ...` di pesan commit, dan jangan menambahkan "Generated with Claude Code" atau atribusi Claude lain di deskripsi PR. Commit hanya atas nama identitas git pengguna.
-- Commit dan push hanya bila diminta.
+- Commit dan push hanya bila diminta. Dalam mode autopilot yang diperintahkan pengguna, satu commit dan push per irisan ke `origin/main`.
 
 ## Perintah build dan uji
 
-Belum ada (belum ada kode). Bagian ini diisi pada irisan 0.
+Prasyarat: Node 22, pnpm (`corepack enable`). Basis data lokal opsional: `docker compose -f infra/docker-compose.yml up -d` lalu `DATABASE_URL=postgres://laci:laci@localhost:5432/laci pnpm --filter @laci/api migrate`.
+
+- `pnpm install`
+- `pnpm check`: lint, typecheck, tes unit, dan build sekaligus (jalankan sebelum commit).
+- `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` secara terpisah.
+- `pnpm e2e`: Playwright memakai Chrome terpasang; membangun dan menyajikan PWA, mengukur performa, menguji offline.
+- `pnpm dev:web` (Vite) dan `pnpm dev:api` (butuh `DATABASE_URL`).
+- Uji API memakai PGlite (Postgres WASM) sehingga tidak butuh Docker.

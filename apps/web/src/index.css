@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/700.css";
+
+@theme {
+  --color-ink: #1B2421;
+  --color-muted: #55625C;
+  --color-bg: #EEF0EE;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #F6F8F7;
+  --color-chip: #F2F5F3;
+  --color-line: #D5DBD7;
+  --color-line-soft: #E3E8E5;
+  --color-line-faint: #EEF0EE;
+  --color-control: #C3CBC6;
+  --color-accent: #0B6E4F;
+  --color-accent-soft: #DCEFE8;
+  --color-accent-ink: #0B5B42;
+  --color-danger: #A3231B;
+  --color-danger-soft: #FBE3E1;
+  --color-warn: #7A4300;
+  --color-warn-soft: #FBEBD0;
+  --color-warn-dot: #B45309;
+  --color-nav-muted: #C9D3CE;
+  --color-chart-bar: #5F8F7E;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+}
+
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.35; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+button:disabled { cursor: not-allowed; opacity: .45; }
+.num { font-variant-numeric: tabular-nums; }

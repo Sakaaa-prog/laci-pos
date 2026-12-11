@@ -1,0 +1,12 @@
+# PostgreSQL lokal untuk pengembangan API. Uji otomatis memakai PGlite (tanpa Docker).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: laci
+      POSTGRES_PASSWORD: laci
+      POSTGRES_DB: laci
+    ports: ["5432:5432"]
+    volumes: ["laci-db:/var/lib/postgresql/data"]
+volumes:
+  laci-db:
