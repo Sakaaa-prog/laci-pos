@@ -10,6 +10,8 @@ export async function linkToken(kind: "register" | "owner" = "register"): Promis
 
 /** Aktifkan perangkat lewat tautan sekali pakai dan tunggu snapshot tersimpan. */
 export async function activateDevice(page: Page, kind: "register" | "owner" = "register") {
+  // Perangkat laci yang baru diaktifkan menarik data gerai dari server, jadi server dikosongkan dulu agar uji tidak saling memengaruhi.
+  if (kind === "register") await fetch(`${API}/__dev/reset`, { method: "POST" });
   await page.goto(`/aktivasi?t=${await linkToken(kind)}`);
   await page.waitForURL((u) => u.pathname === "/");
   await expect

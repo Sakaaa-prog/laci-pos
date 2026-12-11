@@ -21,6 +21,11 @@ dev.post("/__dev/link", async (c) => {
   const l = await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind, registerId: kind === "register" ? seed.registerId : undefined, name: kind === "register" ? "Tablet kasir" : "HP pemilik" });
   return c.json({ token: l.token, deviceId: l.deviceId });
 });
+// Kosongkan data fakta (penjualan, shift, kas, void, audit) agar tiap uji e2e mulai dari server bersih; katalog dan pengguna tetap.
+dev.post("/__dev/reset", async (c) => {
+  await db.query("TRUNCATE audit_log, applied_mutations, void_requests, payments, transaction_item_modifiers, transaction_items, transactions, cash_movements, shifts");
+  return c.json({ ok: true });
+});
 dev.get("/__dev/stats", async (c) => {
   const n = async (t: string) => Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${t}`)).rows[0]!.n);
   return c.json({ transactions: await n("transactions"), shifts: await n("shifts"), audit: await n("audit_log"), payments: await n("payments"), closedShifts: Number((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM shifts WHERE closed_at IS NOT NULL")).rows[0]!.n), lastClosed: (await db.query<{ expected_cash: string; counted_cash: string }>("SELECT expected_cash, counted_cash FROM shifts WHERE closed_at IS NOT NULL ORDER BY closed_at DESC LIMIT 1")).rows[0] ?? null, lastPayments: (await db.query<{ method: string; reference: string | null; provider_ref: string | null }>("SELECT p.method, p.reference, p.provider_ref FROM payments p JOIN transactions t ON t.id = p.transaction_id ORDER BY t.client_created_at DESC, t.receipt_no DESC LIMIT 5")).rows });

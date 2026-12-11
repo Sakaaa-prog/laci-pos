@@ -6,6 +6,7 @@ import { MockPaymentProvider, type PaymentProvider } from "./payments/provider";
 import { processPush } from "./modules/push";
 import { buildSnapshot } from "./modules/sync";
 import { buildMonthlyReport, buildOwnerReport } from "./modules/reports";
+import { pullChanges } from "./modules/pull";
 import { listMenu, MenuError, saveMenu } from "./modules/menu";
 import { MemoryObjectStorage, type ObjectStorage } from "./storage/objectStorage";
 import { createLimiter, rateLimit } from "./lib/rateLimit";
@@ -86,6 +87,13 @@ export function createApp(deps: AppDeps) {
   });
   authed.use("*", limited(rateLimit(deviceLimiter, (c) => (c.get("device") as DeviceContext).deviceId)));
   authed.get("/sync/snapshot", async (c) => c.json(await buildSnapshot(deps.db, c.get("device"))));
+  authed.get("/sync/pull", async (c) => {
+    const device = c.get("device");
+    if (device.kind !== "register") return c.json({ error: "forbidden" }, 403);
+    const since = Number(c.req.query("since") ?? 0);
+    if (!Number.isFinite(since) || since < 0) return c.json({ error: "invalid" }, 400);
+    return c.json(await pullChanges(deps.db, device, since));
+  });
   authed.post("/sync/push", async (c) => {
     let r;
     try {

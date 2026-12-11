@@ -1,4 +1,4 @@
-import { activateResponseSchema, menuListSchema, menuSaveResponseSchema, monthlyReportSchema, ownerReportSchema, pushResultSchema, qrisChargeSchema, snapshotSchema, type ActivateResponse, type MenuInput, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type QrisCharge, type Snapshot } from "@laci/shared";
+import { activateResponseSchema, pullResponseSchema, menuListSchema, menuSaveResponseSchema, monthlyReportSchema, ownerReportSchema, pushResultSchema, qrisChargeSchema, snapshotSchema, type ActivateResponse, type MenuInput, type PullResponse, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type QrisCharge, type Snapshot } from "@laci/shared";
 
 import { setOnline } from "./connectivity";
 
@@ -21,6 +21,8 @@ export interface Api {
   createQris(amount: number): Promise<QrisCharge>;
   ownerReport(): Promise<OwnerReport>;
   monthlyReport(): Promise<MonthlyReport>;
+  /** Perubahan fakta gerai sejak `since` (ms jam server); hanya perangkat laci. */
+  pull(since: number): Promise<PullResponse>;
   /** Daftar kelola menu (hanya pemilik; `actorId` = pengguna yang sedang masuk). */
   menuList(actorId: string): Promise<MenuList>;
   /** Simpan menu (tambah atau ubah) beserta foto baru bila ada. Hanya online. */
@@ -54,6 +56,7 @@ export function createApi(opts: { baseUrl?: string; getToken: () => Promise<stri
       if (photo) form.set("photo", photo, photo.name);
       return menuSaveResponseSchema.parse(await call("/menu", { method: "POST", body: form }));
     },
+    pull: async (since) => pullResponseSchema.parse(await call(`/sync/pull?since=${Math.floor(since)}`)),
     monthlyReport: async () => monthlyReportSchema.parse(await call("/reports/monthly")),
     ownerReport: async () => ownerReportSchema.parse(await call("/reports/owner")),
     push: async (mutations) => pushResultSchema.parse(await call("/sync/push", { method: "POST", body: JSON.stringify({ mutations }) })).results,

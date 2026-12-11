@@ -216,7 +216,7 @@ Mutasi: `{ mutation_id (UUIDv7), device_id, device_seq, type, payload, schema_ve
 
 ### 5.3 Pull (server ke klien)
 
-`GET /sync/pull?since=<seq>` mengembalikan baris `change_log` milik tenant dan outlet perangkat. Pada aktivasi atau bila kursor kedaluwarsa, klien mengambil snapshot: katalog, pengguna gerai, shift terbuka, dan transaksi 30 hari terakhir. Transaksi lokal yang sudah tersinkron dan lebih tua dari 30 hari dipangkas. Tablet membaca Riwayat dari data lokal. Layar Owner di HP memakai API laporan (online saja).
+Master data (katalog, pengguna) ditarik lewat snapshot (`GET /sync/snapshot`, diulang tiap putaran sinkron). Fakta (transaksi, status void, permintaan dan keputusan void, shift, kas, audit) ditarik lewat `GET /sync/pull?since=<ms jam server>`: baris gerai perangkat yang `updated_at`-nya (trigger server) sejak kursor, maksimal 1000 per jenis per halaman (`more`), idempoten per ID, dengan tumpang tindih 2 menit. Hanya perangkat laci; tarikan pertama 30 hari. (Rancangan awal memakai `change_log` bernomor urut; kursor waktu dipilih agar penulisan penjualan tidak berebut satu baris penghitung.) Pada aktivasi atau bila kursor kedaluwarsa, klien mengambil snapshot: katalog, pengguna gerai, shift terbuka, dan transaksi 30 hari terakhir. Transaksi lokal yang sudah tersinkron dan lebih tua dari 30 hari dipangkas. Tablet membaca Riwayat dari data lokal. Layar Owner di HP memakai API laporan (online saja).
 
 ### 5.4 Aturan konflik dan invarian
 

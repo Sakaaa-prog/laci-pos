@@ -2,6 +2,7 @@ import type { LaciDB } from "../db/schema";
 import type { Api } from "./api";
 import { flush } from "./engine";
 import { getDevice, refreshSnapshot } from "./device";
+import { pullChanges } from "./pull";
 
 let kickFn: () => void = () => {};
 /** Minta pengiriman segera (dipanggil setelah mutasi baru masuk outbox). */
@@ -33,6 +34,7 @@ export function startSync(db: LaciDB, api: Api, normalMs = 15_000): () => void {
         else {
           failures = 0;
           await refreshSnapshot(db, api);
+          await pullChanges(db, api);
         }
       }
     } finally {
