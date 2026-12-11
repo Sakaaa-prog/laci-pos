@@ -13,7 +13,7 @@ Salin `.env.example` ke `.env` (sudah diabaikan git; jangan di-commit).
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | ya | Pembuat basis data di wadah `db`. Sandi kuat dan acak. |
 | `DATABASE_URL` | ya | Contoh `postgres://laci:<sandi>@db:5432/laci`. Peran ini harus pemilik skema dan boleh `CREATE ROLE` serta `SET ROLE laci_app` (migrasi membuat `laci_app` untuk RLS per tenant). Sandi dengan karakter khusus harus di-URL-encode. |
 | `PORT` | tidak | Bawaan 8787 (di dalam wadah). |
-| `CORS_ORIGIN` | disarankan | Asal PWA, mis. `https://laci.contoh.id`. Bila kosong API memakai `*` (hanya untuk pengembangan). |
+| `CORS_ORIGIN` | disarankan | Asal PWA, mis. `https://laci.contoh.id`. Bila kosong di produksi API tidak mengizinkan asal lain (PWA satu domain lewat Caddy tidak butuh CORS); di luar produksi terbuka (`*`). |
 | `APP_URL` | untuk CLI | Alamat publik PWA, dipakai tautan aktivasi dari CLI provisioning. |
 | `OPS_TOKEN` | opsional | Mengaktifkan `/ops/metrics` (`Authorization: Bearer`). Rute ini tidak diteruskan Caddy; akses dari dalam server. `openssl rand -hex 32`. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | opsional | Notifikasi push void. Ketiganya harus terisi, kalau tidak push mati. Buat: `docker compose -f infra/docker-compose.prod.yml run --rm api pnpm vapid`. Kunci privat hanya di `.env`. `VAPID_SUBJECT` berupa `mailto:` kontak operator. Mengganti kunci membuat semua langganan lama tidak berlaku (pengguna mengaktifkan ulang). |
@@ -34,7 +34,7 @@ cp .env.example .env      # isi nilai, terutama sandi dan SITE_ADDRESS
 docker compose -f infra/docker-compose.prod.yml --env-file .env up -d --build
 ```
 
-Compose menjalankan: `db` sehat, lalu `migrate` (`pnpm migrate`, menerapkan migrasi 0000 dan seterusnya sekali dan dicatat; aman diulang), lalu `api`, lalu `web`. Cek: `curl -s https://<domain>/health`.
+Compose menjalankan: `db` sehat, lalu `migrate` (`pnpm migrate`, menerapkan migrasi 0000 dan seterusnya sekali dan dicatat; aman diulang), lalu `api`, lalu `web`. Cek: `curl -s https://<domain>/health` (dari dalam server juga `/health/live` dan `/health/ready`, lihat `docs/RUNBOOK.md`).
 
 Membuat tenant pertama (tanpa layar; pengganti sementara yang tercatat):
 

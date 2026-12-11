@@ -89,7 +89,7 @@ Dua mode layar mengikuti desain: tablet (kasir dan pemilik di meja kasir) dan HP
 | Basis data lokal | IndexedDB lewat Dexie | Stabil di Chrome Android kelas bawah, tanpa syarat cross-origin isolation. SQLite-WASM/OPFS lebih ekspresif tetapi lebih berat dan lebih rapuh di perangkat target. Laporan dihitung di server, jadi klien tidak butuh SQL agregat. Dievaluasi ulang di spike irisan 0. |
 | Offline | Service worker (Workbox), `navigator.storage.persist()`, Background Sync bila tersedia | Antrean harus tahan aplikasi ditutup paksa. |
 | Font | Inter dan Space Grotesk dihosting sendiri dan di-precache | Desain memuat font dari CDN; aplikasi harus jalan offline. Tampilan tidak berubah. |
-| API | Hono di Node, zod, Drizzle ORM | Ringan dan bertipe; skema zod dibagi dengan klien. |
+| API | Hono di Node, zod, SQL langsung lewat `SqlRunner` (pg di produksi, PGlite di uji; tanpa ORM) | Ringan dan bertipe; skema zod dibagi dengan klien. |
 | Basis data server | PostgreSQL | Transaksi ACID, Row-Level Security untuk multi-tenant, indeks parsial untuk aturan "satu shift aktif per laci" dan "satu void aktif per transaksi", jsonb untuk metadata audit. |
 | Job latar | pg-boss, hanya bila dibutuhkan | Tanpa Redis. Dipakai untuk notifikasi push dan cadangan bila perlu. |
 | Pembayaran | Antarmuka `PaymentProvider` (`createQris`, `getStatus`, `parseWebhook`) dengan implementasi mock | Penyedia belum dipilih. Ganti penyedia berarti ganti implementasi, bukan ubah alur. |
@@ -323,6 +323,14 @@ Tiap irisan berjalan dari UI sampai basis data dan bisa didemokan.
 | 19 | **Omzet bulanan.** 12 bulan tahun berjalan dihitung server; void tidak dihitung. | Main: Ringkasan | Satuan juta rupiah, satu desimal, koma; bulan berjalan ikut bertambah. |
 | 20 | **Kelola menu pemilik.** Daftar, cari, filter, tambah, ubah, Ya/Tidak, foto (JPG/PNG, 2 MB), nonaktifkan; audit; penyimpanan objek. | Main: Menu | Hanya pemilik; harga lama di transaksi lama tidak berubah; katalog kasir diperbarui lewat snapshot. |
 | 21 | **Otentikasi sisi server untuk tindakan pemilik.** PIN pemilik/manajer argon2id di server, kunci 5×/5 menit di server, token bukti 30 menit, `void.decide`, menu, dan laporan pemilik wajib token; hanya online. | (tanpa perubahan tampilan) | Tanpa token 401; token kasir 403; kunci dan kedaluwarsa teruji; hash pemilik tidak ada di perangkat. |
+| 22 | **HP pemilik: persetujuan void.** Kartu "Void menunggu persetujuan" (lencana, daftar, alasan), lembar "Masukkan PIN pemilik" dengan penguncian 5×/5 menit dari server, perilaku offline. | Owner | Setujui/Tolak lewat PIN di HP; PIN salah menghitung sisa percobaan; offline menolak dengan teks yang disetujui. |
+| 23 | **Notifikasi push void baru.** Langganan Web Push (VAPID) untuk pemilik/manajer, anti-banjir 10 dtk per gerai, tanpa data sensitif; batal saat keluar. | Owner (baris pengaturan, 9.3) | Notifikasi sampai ke HP lewat kabel USB tanpa membuka server ke internet; payload minim. |
+| 24 | **Kelola pengguna (pemilik).** Tambah kasir, jadwal (Pagi/Siang/Atur sendiri), atur ulang PIN, aktif/nonaktif, buka kunci PIN; server mencatat audit tanpa PIN; kunci PIN kasir dibatalkan memakai jam server (`serverNow` pada snapshot). | Main: Kelola pengguna | Kasir baru bisa masuk (juga offline); nonaktif saat shift berjalan ditolak; semua teks di 9.3. |
+| 25 | **Penerapan produksi.** Dockerfile api dan web, Caddy (HSTS, CSP), docker-compose pengembangan dan produksi, `.env.example`, `docs/DEPLOY.md`, CI hanya `pnpm check`. | — | Belum diuji di server nyata (tanpa Docker di laptop pengembangan). |
+| 26 | **Penyimpanan foto S3/R2.** `S3ObjectStorage` (SigV4 tulis tangan) dipilih lewat `STORAGE_DRIVER`; bawaan lokal. | — | Cocok dengan vektor resmi AWS; diuji dengan S3 tiruan. |
+| 27 | **Pengerasan keamanan.** Header keamanan, CORS sempit, batas isi 3 MB, batas laju tulis pemilik, galat generik, `audit_log` hanya-tambah di tingkat hak akses, `SECURITY.md`. | — | `hardening.test.ts` (11 tes). |
+| 28 | **Stabilisasi tes.** Batas waktu dan paralelisme tes dibatasi, tes acak diperbaiki. | — | `pnpm check` stabil. |
+| 29 | **Kualitas lintas bidang (sesi otomatis 2).** Uji malam (`docs/UJI-MALAM.md`), tes zona waktu WITA dan tes properti uang, ketahanan sinkronisasi (2.000 transaksi, kekacauan), uji migrasi dari tiap versi (kunci penasihat), skrip kesesuaian teks desain (`docs/DESIGN-PARITY.md`), aksesibilitas axe-core (`docs/AKSESIBILITAS.md`), tes golden struk 58/80 mm, pemisahan kode dan anggaran ukuran (`docs/PERFORMA.md`), kenaikan dependensi mayor (node-server 2, vite 6, vitest 4, zod 4), operasional (`/health/ready`, ID permintaan, penutupan rapi, `docs/RUNBOOK.md`). | tanpa layar baru | Semua tes hijau; e2e penuh 62 lulus. Detail dan batas di `docs/PROGRESS.md`. |
 
 ### Menunggu desain (tidak dijadwalkan)
 
@@ -332,14 +340,14 @@ Irisan ini tetap berstatus "menunggu desain" sampai pemilik produk menyediakan d
 | --- | --- | --- |
 | Pendaftaran dan onboarding | Daftar, percobaan 14 hari, nama usaha dan satu produk | CLI membuat tenant, gerai, dan pengguna |
 | Produk | Impor CSV/Excel, kelola kategori (kelola menu, foto, nonaktifkan sudah ada: irisan 20) | CLI atau seed |
-| Pengguna dan jadwal | Kelola kasir, jadwal, pembatasan jadwal ketat | CLI |
+| Pengguna dan jadwal | Kelola kasir, jadwal (dibangun di irisan 24 dari desain "Kelola pengguna"); pembatasan jadwal ketat tetap menunggu desain | Layar Pengguna; CLI untuk pemilik awal |
 | Perangkat | Aktivasi dan pencabutan | Tautan aktivasi lewat CLI; pencabutan lewat CLI |
 | Tagihan | Langganan, pembayaran, pemulihan akun | Belum ada |
-| Kunci PIN | Pemilik membuka kunci | CLI |
+| Kunci PIN | Pemilik membuka kunci | Layar Pengguna ("Buka kunci", irisan 24); CLI `pin:unlock` tetap ada |
 | Privasi | Ekspor dan hapus data akun | Prosedur manual |
 | Riwayat dan Audit | Filter tanggal | Hanya hari ini |
 | Peran Manajer | Hak akses menengah | Ada di enum skema; tanpa UI dan tanpa logika izin |
-| Persetujuan void di Owner HP | Pemilik yang hanya memegang HP menyetujui atau menolak void | Belum ada; kartu Owner hanya peringatan. Persetujuan hanya lewat Riwayat di tablet |
+| Persetujuan void di Owner HP | Pemilik yang hanya memegang HP menyetujui atau menolak void | Dibangun di irisan 22 (desain Owner terbaru) |
 | Fase 3 | Multi-outlet (pembuatan), pecah bayar, refund parsial | Belum ada |
 
 ## 9. Perbedaan PRD dan desain
@@ -385,6 +393,25 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 | Bahasa void di dialog PIN | "Konfirmasi PIN kasir" | Teks dialog direvisi pemilik produk menjadi "Masukkan PIN untuk mengajukan pembatalan (void) transaksi." |
 
 ### 9.3 Tambahan di luar desain (harus dilaporkan)
+
+#### Ringkasan: teks menunggu persetujuan pemilik
+
+Satu tabel bersih untuk keputusan pemilik produk. "Menunggu" berarti sudah ada di aplikasi tetapi belum disetujui; "Usulan/Perbedaan" berarti belum dibangun atau hanya dilaporkan. Rincian teks ada di tabel di bawahnya.
+
+| # | Butir | Status | Di mana | Tindakan yang dimohon |
+| --- | --- | --- | --- | --- |
+| 1 | Kelola pengguna: teks validasi formulir | Menunggu persetujuan | Layar Pengguna | Setujui atau ubah teks |
+| 2 | Kelola pengguna: toast dan galat simpan | Menunggu persetujuan | Layar Pengguna | Setujui atau ubah teks |
+| 3 | Kelola pengguna: teks audit ("Pengguna ditambah…", "Pengguna … diubah…", "PIN … dibuka kuncinya") dan subjudul Log audit | Menunggu persetujuan | Audit | Setujui atau ubah teks |
+| 4 | Kelola pengguna: catatan dan label di formulir | Menunggu persetujuan | Layar Pengguna | Setujui atau ubah teks |
+| 5 | Baris peran Manajer dengan jadwal "-" | Usulan, menunggu persetujuan | Layar Pengguna | Setujui; tidak ada UI untuk menambah manajer |
+| 6 | Aksesibilitas papan ketik (Escape menutup formulir, `<main>`, `<h1>`, fokus wilayah gulir, `aria-modal`); tanpa teks baru | Menunggu persetujuan | Menu, Pengguna, semua layar | Setujui |
+| 7 | Catatan "Data contoh untuk prototipe." tidak ditampilkan di Owner | Dilaporkan | Owner HP | Konfirmasi |
+| 8 | Toast saat jaringan berganti ("Mode offline: transaksi disimpan…", "N transaksi berhasil disinkronkan ke server.", "Koneksi kembali online.") ada di desain (tombol simulasi) tetapi tidak di aplikasi nyata | Perbedaan desain, belum dibangun | Bilah atas | Putuskan apakah muncul pada perubahan jaringan nyata |
+| 9 | Baris merah rincian Riwayat "Void: {alasan} · disetujui {nama}" ada di desain, belum ditampilkan aplikasi | Perbedaan desain, belum dibangun | Riwayat | Putuskan; data tersedia |
+| 10 | Pilihan lebar kertas struk 58/80 mm: kode siap (`cols`), belum ada pengaturan di layar | Usulan, belum dibangun | Pengaturan printer | Putuskan perlu pengaturan atau tidak |
+| 11 | Nama pelanggan di struk/rincian ("· Pelanggan: …") ada di prototipe desain padahal fitur pelanggan ditiadakan | Perbedaan desain, tidak dibangun | Riwayat | Konfirmasi tetap ditiadakan |
+
 
 | Tambahan | Teks atau perilaku | Alasan |
 | --- | --- | --- |
