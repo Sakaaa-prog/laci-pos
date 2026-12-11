@@ -82,7 +82,7 @@ describe("kas dan tutup shift", () => {
     await addCashMovement(db, { shift, user, direction: "out", amount: 20000, note: "Beli es batu" });
     const { summary, movements } = await summarizeShift(db, shift);
     expect(summary).toMatchObject({ tunai: 16000, cashIn: 50000, cashOut: -20000, expected: 246000 });
-    expect(movements.map((m) => m.note)).toEqual(["Kas masuk", "Beli es batu"]);
+    expect(movements.map((m) => m.note).sort()).toEqual(["Beli es batu", "Kas masuk"]); // dua gerakan dalam milidetik yang sama: urutan antarpasangan tidak ditentukan
     const text = await closeShift(db, user, shift, 240000);
     expect(text).toBe("Selisih kurang Rp6.000 dari saldo seharusnya");
     const closed = await db.shifts.get(shift.id);

@@ -223,6 +223,10 @@ Tinjauan semua rute (/users, /push, /auth, /void, /menu, /media, /reports, /sync
 - Log audit hanya-tambah: sudah ada pemicu UPDATE/DELETE; migrasi 0010 mencabut hak UPDATE/DELETE/TRUNCATE dari peran aplikasi dan menambah pemicu TRUNCATE. Tes: peran aplikasi ditolak (permission denied), pemilik skema ditolak pemicu.
 - `pnpm audit` (21 temuan, semuanya butuh lompatan versi mayor, dan versi dalam rentang sudah terbaru): (a) vitest/vite/esbuild/tinypool/glob/minimatch hanya alat uji dan build, tidak berjalan di produksi; (b) `@hono/node-server` serveStatic (tidak dipakai di sini); (c) zod 3.25 "memori habis pada koleksi besar" (perbaikan di zod 4): dimitigasi batas isi 3 MB dan `max(100)` pada mutasi. Tidak diperbarui otomatis karena semua mayor dan berisiko merusak tanpa pengawasan; utang: naikkan vitest 4 / vite 6+ / zod 4 / node-server 2 pada irisan tersendiri.
 
+## Irisan 28: Stabilisasi dan penghematan sumber daya tes
+
+Penyebab dua tes web yang kehabisan waktu: hash PIN (PBKDF2 120.000 putaran) dan PGlite lambat saat `pnpm test` menjalankan tiga paket paralel di CPU yang sedang sibuk, dengan batas bawaan 5 detik. Perbaikan tanpa mengurangi cakupan: batas waktu tes 20-60 dtk (web, api, shared), proses uji dibatasi 3 per paket (`apps/web/vite.config.ts`, `apps/api/vitest.config.ts`), dan `pnpm test`/`build` dijalankan berurutan antarpaket, typecheck 2 paralel. Hasil: `pnpm test` 13,7 dtk menjadi 19,4 dtk (sedikit lebih lama, puncak memori lebih rendah dan tidak lagi gagal karena beban); semua 278 tes tetap berjalan. Cara tes hemat dicatat di `docs/UJI-MANUAL.md`. Ditemukan dan diperbaiki satu tes lain yang acak (`engine.test.ts`: dua gerakan kas pada milidetik yang sama urutannya tidak tentu; kini tidak bergantung urutan). E2E tidak diubah (sudah satu worker); karena irisan ini hanya konfigurasi tes, e2e penuh tidak diulang.
+
 ## Keputusan otomatis
 
 - E2E dikeluarkan dari CI GitHub (sesuai permintaan: hanya lint, `pnpm check`, tes unit). Alasan: tanpa rahasia dan hemat menit; e2e tetap dijalankan lokal tiap irisan.

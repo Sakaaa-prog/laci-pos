@@ -221,6 +221,19 @@ Jangan lupa membuka kunci (`__dev/unlock`) sebelum uji lain dengan Hendra.
 
 Temuan di luar desain atau menyimpang dari daftar ini dicatat sebagai temuan.
 
+## Menjalankan tes secara hemat (irisan 28)
+
+Laptop pernah membeku bila banyak proses berat berjalan bersamaan. Aturan praktis:
+
+- Jangan jalankan e2e, `pnpm check`, dan server dev sekaligus. Satu per satu.
+- `pnpm test` kini menjalankan paket berurutan dan membatasi proses uji (maks. 3 per paket); sekitar 20 detik, puncak memori jauh lebih rendah. Batas waktu tes dilonggarkan (hash PIN lambat saat CPU sibuk), jadi kegagalan "timed out" tidak lagi muncul karena beban saja.
+- Saat mengerjakan satu fitur, jalankan tes terkait saja:
+  - `pnpm --filter @laci/api exec vitest run src/users.test.ts`
+  - `pnpm --filter @laci/web exec vitest run src/features/users`
+  - `pnpm --filter @laci/shared test`
+- E2E satu berkas: `E2E_API_PORT=8801 E2E_WEB_PORT=4801 E2E_DEV_PORT=5801 pnpm e2e --workers=1 pengguna.spec.ts`; semua: tanpa nama berkas (sekitar 1,5 menit).
+- Setelah e2e, pastikan tidak ada sisa proses: `ss -ltn | grep -E ':(8801|4801|5801) '` harus kosong.
+
 ## Uji layar Pengguna (irisan 24)
 
 Layar "Pengguna" hanya untuk pemilik di tablet (lebar minimal 768 px). Jalankan seperti bagian "A. Menjalankan dari nol" di atas, aktifkan tautan laci (`kind=register`), lalu masuk sebagai Hendra Wijaya (PIN 9999) dan buka menu **Pengguna**.

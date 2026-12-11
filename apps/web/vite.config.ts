@@ -40,5 +40,13 @@ export default defineConfig({
   ],
   server: { proxy: apiProxy },
   preview: { proxy: apiProxy },
-  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"],
+    // Hash PIN (PBKDF2 120.000 putaran) lambat saat CPU sibuk; batas bawaan 5 dtk membuat tes kadang gagal karena beban, bukan logika.
+    testTimeout: 20_000,
+    hookTimeout: 30_000,
+    pool: "forks",
+    poolOptions: { forks: { minForks: 1, maxForks: 3 } },
+  },
 });
