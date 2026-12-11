@@ -71,6 +71,8 @@ input::placeholder{color:#55625C}
 <sc-if value="{{isOwner}}" hint-placeholder-val="{{ false }}">
 <button onClick="{{goBeranda}}" style="width:72px;height:72px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;background:{{nBer.bg}};color:{{nBer.fg}}">
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"></path></svg>Ringkasan</button>
+<button onClick="{{goMenu}}" style="width:72px;height:72px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;background:{{nMenu.bg}};color:{{nMenu.fg}}">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14M5 10h14M5 15h9M5 20h6"></path></svg>Menu</button>
 <button onClick="{{goAudit}}" style="width:72px;height:72px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;background:{{nAud.bg}};color:{{nAud.fg}}">
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l1 2h3v14H5V6h3l1-2zM9 12h6M9 16h4"></path></svg>Audit</button>
 </sc-if>
@@ -106,11 +108,12 @@ input::placeholder{color:#55625C}
 <sc-for list="{{products}}" as="p" hint-placeholder-count="8">
 <button class="tile" onClick="{{p.tap}}" style="height:{{p.h}}px;box-sizing:border-box;border:1px solid {{p.bd}};background:#fff;border-radius:12px;padding:0;text-align:left;display:flex;flex-direction:column;position:relative;overflow:hidden">
 <sc-if value="{{p.showPhoto}}" hint-placeholder-val="{{ true }}">
-<span style="display:flex;height:68px;flex:none;align-items:center;justify-content:center;background:{{p.tint}};color:{{p.ink}}">
+<span style="display:flex;height:68px;flex:none;align-items:center;justify-content:center;overflow:hidden;background:{{p.tint}};color:{{p.ink}}">
 <sc-if value="{{p.kopi}}" hint-placeholder-val="{{ true }}"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V9zM17 11h1.5a2.5 2.5 0 0 1 0 5H17M9 3.5v2M13 3.5v2"></path></svg></sc-if>
 <sc-if value="{{p.non}}" hint-placeholder-val="{{ false }}"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10l-1.2 16H8.2L7 4zM7.6 10h8.8M13 4l2-2"></path></svg></sc-if>
 <sc-if value="{{p.food}}" hint-placeholder-val="{{ false }}"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18a9 9 0 0 1-18 0zM8 8c0-1.6 1-1.6 1-3.2M12 8c0-1.6 1-1.6 1-3.2M16 8c0-1.6 1-1.6 1-3.2"></path></svg></sc-if>
 <sc-if value="{{p.snack}}" hint-placeholder-val="{{ false }}"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10h12l-1.5 10h-9L6 10zM8.5 10V5M12 10V3.5M15.5 10V5"></path></svg></sc-if>
+<sc-if value="{{p.hasImg}}" hint-placeholder-val="{{ false }}"><img src="{{p.img}}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></sc-if>
 </span>
 </sc-if>
 <span style="flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:10px 12px">
@@ -156,8 +159,8 @@ input::placeholder{color:#55625C}
 </div>
 <div style="padding:14px 20px 16px;border-top:1px solid #E3E8E5;display:flex;flex-direction:column;gap:8px">
 <div style="display:flex;justify-content:space-between;font-size:14px;color:#55625C"><span>Subtotal</span><span class="num">{{subFmt}}</span></div>
-<sc-if value="{{hasDisc}}" hint-placeholder-val="{{ false }}"><div style="display:flex;justify-content:space-between;font-size:14px;color:#0B5B42"><span>Diskon 10%</span><span class="num">{{discFmt}}</span></div></sc-if>
-<button class="ghost" onClick="{{toggleDisc}}" disabled="{{cartEmpty}}" style="height:44px;border:1px dashed #9AA6A0;border-radius:10px;font-size:14px;font-weight:600">{{discBtn}}</button>
+<sc-if value="{{hasDisc}}" hint-placeholder-val="{{ false }}"><div style="display:flex;justify-content:space-between;font-size:14px;color:#0B5B42"><span>Diskon {{discPct}}%</span><span class="num">{{discFmt}}</span></div></sc-if>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><label for="disc" style="font-size:14px;font-weight:600">Diskon</label><div style="display:flex;align-items:center;gap:8px"><input id="disc" aria-label="Diskon dalam persen" inputmode="numeric" placeholder="0" value="{{discStr}}" onInput="{{onDisc}}" disabled="{{cartEmpty}}" class="num" style="width:96px;height:44px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 12px;font:inherit;text-align:right;background:#fff;color:#1B2421"><span style="font-weight:600;color:#55625C">%</span></div></div>
 <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:2px"><span style="font-weight:600">Total</span><span class="num" style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:30px">{{totalFmt}}</span></div>
 <button onClick="{{openPay}}" disabled="{{payDisabled}}" style="height:56px;border-radius:12px;background:#0B6E4F;color:#fff;font-weight:700;font-size:17px">{{payBtn}}</button>
 </div>
@@ -183,11 +186,11 @@ input::placeholder{color:#55625C}
 <div style="flex:1;min-height:0;overflow:auto">
 <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
 <div style="border-bottom:1px solid #EEF0EE">
-<div class="row" style="display:grid;grid-template-columns:96px 56px 108px minmax(0,1fr) 76px 104px 104px {{lastCol}}px;gap:10px;padding:4px 20px;align-items:center;min-height:52px">
+<div class="row" style="display:grid;grid-template-columns:96px 56px 108px minmax(0,1fr) 76px 104px 104px {{lastCol}}px;gap:10px;padding:8px 20px;align-items:center;min-height:52px">
 <span class="num" style="font-weight:600">{{r.id}}</span>
 <span class="num" style="color:#55625C">{{r.t}}</span>
 <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{r.by}}</span>
-<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{r.summary}}</span>
+<div style="min-width:0;padding:6px 0;display:flex;flex-direction:column;gap:2px"><sc-if value="{{r.hasTag}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;font-weight:700;color:{{r.tagFg}};overflow-wrap:anywhere">{{r.tag}}</span></sc-if><span style="overflow-wrap:anywhere;line-height:1.35">{{r.itemsText}}</span></div>
 <span>{{r.method}}</span>
 <span class="num" style="text-align:right;font-weight:600;text-decoration:{{r.deco}}">{{r.totalFmt}}</span>
 <button class="ghost" onClick="{{r.showReceipt}}" aria-label="Lihat struk" title="Lihat struk" style="height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #C3CBC6;border-radius:10px;font-size:13px;font-weight:600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6"></path></svg></button>
@@ -292,13 +295,12 @@ input::placeholder{color:#55625C}
 
 <sc-if value="{{isBeranda}}" hint-placeholder-val="{{ false }}">
 <div style="flex:1;min-height:0;padding:24px;display:flex;flex-direction:column;gap:16px;overflow:auto">
-<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
 <div style="background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:16px"><div style="font-size:13px;color:#55625C">Omzet hari ini</div><div class="num" style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:26px">{{kOmzet}}</div></div>
 <div style="background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:16px"><div style="font-size:13px;color:#55625C">Jumlah transaksi</div><div class="num" style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:26px">{{kTrx}}</div></div>
 <div style="background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:16px"><div style="font-size:13px;color:#55625C">Rata-rata per transaksi</div><div class="num" style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:26px">{{kAvg}}</div></div>
-<div style="background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:16px"><div style="font-size:13px;color:#55625C">Laba kotor</div><div class="num" style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:26px">{{kProfit}}</div></div>
 </div>
-<div style="display:flex;gap:16px;flex:1;min-height:0">
+<div style="display:flex;gap:16px;flex:1 0 auto;min-height:640px">
 <section style="flex:1.3;min-width:0;background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:20px;display:flex;flex-direction:column">
 <div style="font-weight:700">Omzet per jam</div>
 <div style="font-size:13px;color:#55625C;margin-bottom:12px">Jam berjalan ditandai warna lebih tua</div>
@@ -330,6 +332,43 @@ input::placeholder{color:#55625C}
 <div style="display:flex;justify-content:space-between;font-size:14px"><span>{{m.label}}</span><span class="num"><span style="color:#55625C">{{m.pct}}%</span>&nbsp;&nbsp;<span style="font-weight:600">{{m.amt}}</span></span></div>
 </sc-for>
 </section>
+<section style="background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-weight:700">Omzet bulanan</div><div style="font-size:13px;color:#55625C">2026 · dalam juta rupiah</div></div>
+<div style="font-size:13px;color:#55625C">Diperbarui otomatis dari transaksi; void tidak dihitung. Bulan berjalan: <span class="num" style="font-weight:600;color:#1B2421">{{monthTotal}}</span></div>
+<div style="height:140px;display:flex;align-items:flex-end;gap:6px;border-bottom:1px solid #C3CBC6;margin-top:6px">
+<sc-for list="{{months}}" as="m" hint-placeholder-count="12"><div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px"><span class="num" style="font-size:12px;color:#55625C">{{m.label}}</span><div style="width:100%;height:{{m.px}}px;background:{{m.bg}};border-radius:3px 3px 0 0"></div></div></sc-for>
+</div>
+<div style="display:flex;gap:6px"><sc-for list="{{months}}" as="m" hint-placeholder-count="12"><span style="flex:1;min-width:0;text-align:center;font-size:12px;color:#55625C">{{m.name}}</span></sc-for></div>
+</section>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isMenu}}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;padding:24px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px">
+<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Kelola menu</div><div style="font-size:14px;color:#55625C">Hanya pemilik yang dapat menambah menu, mengubah harga, atau menonaktifkan menu. Setiap perubahan tercatat di log audit.</div></div>
+<button onClick="{{menuNew}}" style="height:48px;padding:0 20px;border-radius:12px;background:#0B6E4F;color:#fff;font-weight:700">Tambah menu</button>
+</div>
+<div style="display:flex;gap:10px;align-items:center">
+<input aria-label="Cari menu" placeholder="Cari menu" value="{{mq}}" onInput="{{onMq}}" style="width:280px;height:44px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;background:#fff;color:#1B2421">
+<div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{mcats}}" as="c" hint-placeholder-count="5"><button onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="height:44px;padding:0 16px;border-radius:22px;font-weight:600;font-size:14px;border:1px solid {{c.bd}};background:{{c.bg}};color:{{c.fg}}">{{c.label}}</button></sc-for></div>
+</div>
+<div style="flex:1;min-height:0;background:#fff;border:1px solid #D5DBD7;border-radius:12px;display:flex;flex-direction:column;overflow:hidden">
+<div style="display:grid;grid-template-columns:64px minmax(0,1fr) 120px 120px 120px 88px;gap:12px;padding:12px 20px;font-size:13px;font-weight:600;color:#55625C;border-bottom:1px solid #E3E8E5"><span>Foto</span><span>Nama menu</span><span>Kategori</span><span style="text-align:right">Harga</span><span>Status</span><span></span></div>
+<div style="flex:1;min-height:0;overflow:auto">
+<sc-for list="{{menuRows}}" as="m" hint-placeholder-count="6">
+<div class="row" style="display:grid;grid-template-columns:64px minmax(0,1fr) 120px 120px 120px 88px;gap:12px;padding:8px 20px;align-items:center;min-height:64px;border-bottom:1px solid #EEF0EE">
+<span style="width:48px;height:48px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:{{m.tint}};color:{{m.ink}};font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px"><sc-if value="{{m.hasImg}}" hint-placeholder-val="{{ false }}"><img src="{{m.img}}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></sc-if><sc-if value="{{m.noImg}}" hint-placeholder-val="{{ true }}">{{m.initial}}</sc-if></span>
+<span style="font-weight:600;overflow-wrap:anywhere">{{m.name}}</span>
+<span>{{m.cat}}</span>
+<span class="num" style="text-align:right;font-weight:600">{{m.priceFmt}}</span>
+<span style="justify-self:start;font-size:12px;font-weight:600;border-radius:6px;padding:3px 8px;background:{{m.sbg}};color:{{m.sfg}}">{{m.status}}</span>
+<button class="ghost" onClick="{{m.edit}}" aria-label="Ubah menu" style="height:44px;border:1px solid #C3CBC6;border-radius:10px;font-weight:600;font-size:14px">Ubah</button>
+</div>
+</sc-for>
+<sc-if value="{{noMenu}}" hint-placeholder-val="{{ false }}"><div style="padding:32px;text-align:center;color:#55625C">Menu tidak ditemukan. Ubah kata kunci atau pilih kategori Semua.</div></sc-if>
 </div>
 </div>
 </div>
@@ -337,7 +376,7 @@ input::placeholder{color:#55625C}
 
 <sc-if value="{{isAudit}}" hint-placeholder-val="{{ false }}">
 <div style="flex:1;min-height:0;padding:24px;display:flex;flex-direction:column;gap:14px">
-<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Log audit</div><div style="font-size:14px;color:#55625C">Login, shift, kas, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.</div></div>
+<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Log audit</div><div style="font-size:14px;color:#55625C">Login, shift, kas, perubahan menu, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.</div></div>
 <div style="flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid #D5DBD7;border-radius:12px">
 <sc-for list="{{auditRows}}" as="a" hint-placeholder-count="5">
 <div style="display:grid;grid-template-columns:64px 160px minmax(0,1fr);gap:12px;padding:12px 20px;border-bottom:1px solid #EEF0EE;font-size:14px"><span class="num" style="color:#55625C">{{a.t}}</span><span style="font-weight:600">{{a.who}}</span><span>{{a.text}}</span></div>
@@ -345,6 +384,35 @@ input::placeholder{color:#55625C}
 </div>
 </div>
 </sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{menuFormOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center">
+<button aria-label="Tutup formulir menu" onClick="{{menuCancel}}" style="position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(27,36,33,.5)"></button>
+<div role="dialog" aria-label="Formulir menu" style="position:relative;width:560px;max-height:740px;overflow:auto;background:#fff;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px">
+<div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">{{mfTitle}}</div>
+<div style="display:flex;gap:16px;align-items:center">
+<div style="width:96px;height:96px;flex:none;border-radius:12px;overflow:hidden;background:#E3E8E5;color:#55625C;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px"><sc-if value="{{mfHasPhoto}}" hint-placeholder-val="{{ false }}"><img src="{{mfPhoto}}" alt="Foto menu" style="width:100%;height:100%;object-fit:cover;display:block"></sc-if><sc-if value="{{mfNoPhoto}}" hint-placeholder-val="{{ true }}"><span style="padding:6px">Belum ada foto</span></sc-if></div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;gap:8px"><label for="mphoto" style="height:44px;padding:0 16px;border:1px solid #C3CBC6;border-radius:10px;display:flex;align-items:center;font-weight:600;font-size:14px;cursor:pointer;background:#fff">Unggah foto</label><sc-if value="{{mfHasPhoto}}" hint-placeholder-val="{{ false }}"><button class="ghost" onClick="{{mfRemovePhoto}}" style="height:44px;padding:0 16px;border:1px solid #C3CBC6;border-radius:10px;font-weight:600;font-size:14px">Hapus foto</button></sc-if></div>
+<input id="mphoto" type="file" accept="image/png,image/jpeg" onChange="{{onMenuPhoto}}" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+<div style="font-size:13px;color:#55625C">JPG atau PNG, maksimal 2 MB. Foto persegi paling pas.</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="mname" style="font-size:14px;font-weight:600">Nama menu</label><input id="mname" placeholder="Contoh: Kopi Susu" value="{{mfName}}" onInput="{{onMfName}}" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421"></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="mprice" style="font-size:14px;font-weight:600">Harga jual (Rp)</label><input id="mprice" inputmode="numeric" placeholder="Contoh: 22000" value="{{mfPrice}}" onInput="{{onMfPrice}}" class="num" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421"></div>
+<div><div style="font-size:14px;font-weight:600;margin-bottom:6px">Kategori</div><div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{mfCats}}" as="o" hint-placeholder-count="4"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="height:44px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid {{o.bd}};background:{{o.bg}};color:{{o.fg}}">{{o.label}}</button></sc-for></div></div>
+<div style="display:flex;gap:16px">
+<div style="flex:1"><div style="font-size:14px;font-weight:600;margin-bottom:6px">Pilihan ukuran, gula, dan tambahan</div><div style="display:flex;gap:8px"><sc-for list="{{mfMod}}" as="o" hint-placeholder-count="2"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="flex:1;height:44px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid {{o.bd}};background:{{o.bg}};color:{{o.fg}}">{{o.label}}</button></sc-for></div></div>
+<div style="flex:1"><div style="font-size:14px;font-weight:600;margin-bottom:6px">Tampil di layar Jual</div><div style="display:flex;gap:8px"><sc-for list="{{mfActive}}" as="o" hint-placeholder-count="2"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="flex:1;height:44px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid {{o.bd}};background:{{o.bg}};color:{{o.fg}}">{{o.label}}</button></sc-for></div></div>
+</div>
+<div style="min-height:18px;font-size:13px;font-weight:600;color:#A3231B">{{mErr}}</div>
+<div style="display:flex;gap:10px">
+<button class="ghost" onClick="{{menuCancel}}" style="width:120px;height:52px;border:1px solid #C3CBC6;border-radius:12px;font-weight:600">Batal</button>
+<button onClick="{{menuSave}}" style="flex:1;height:52px;border-radius:12px;background:#0B6E4F;color:#fff;font-weight:700;font-size:16px">Simpan menu</button>
+</div>
+</div>
 </div>
 </sc-if>
 
@@ -419,7 +487,7 @@ input::placeholder{color:#55625C}
 <input aria-label="Alasan lain" placeholder="Atau ketik alasan lain" value="{{reasonText}}" onInput="{{onReasonText}}" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421">
 <sc-if value="{{needsPin}}" hint-placeholder-val="{{ true }}">
 <div style="border-radius:12px;background:#F6F8F7;padding:14px;display:flex;flex-direction:column;align-items:center;gap:8px">
-<div style="font-weight:600;font-size:14px;text-align:center">Masukkan PIN untuk menghapus riwayat transaksi.</div>
+<div style="font-weight:600;font-size:14px;text-align:center">Masukkan PIN untuk mengajukan pembatalan (void) transaksi.</div>
 <div style="display:flex;gap:12px;height:18px;align-items:center"><sc-for list="{{dots}}" as="d" hint-placeholder-count="4"><span style="width:14px;height:14px;border-radius:7px;border:2px solid #1B2421;background:{{d.bg}};display:block;box-sizing:border-box"></span></sc-for></div>
 <div style="min-height:18px;font-size:13px;font-weight:600;color:#A3231B">{{pinErr}}</div>
 <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;width:100%"><sc-for list="{{voidKeys}}" as="k" hint-placeholder-count="12"><button class="ghost" onClick="{{k.press}}" style="height:44px;border:1px solid #C3CBC6;background:#fff;border-radius:10px;font-weight:600;font-size:{{k.fs}}px">{{k.label}}</button></sc-for></div>
@@ -439,7 +507,7 @@ input::placeholder{color:#55625C}
 <div role="dialog" aria-label="Permintaan terkirim" style="width:440px;background:#fff;border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center">
 <div style="width:56px;height:56px;border-radius:28px;background:#DCEFE8;display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0B6E4F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2"></path><circle cx="12" cy="12" r="9"></circle></svg></div>
 <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Permintaan telah dikirim</div>
-<div style="color:#55625C;font-size:14px">Penghapusan transaksi {{voidId}} menunggu persetujuan pemilik. Permintaan diteruskan ke dasbor pemilik beserta notifikasi.</div>
+<div style="color:#55625C;font-size:14px">Pembatalan (void) transaksi {{voidId}} menunggu persetujuan pemilik. Permintaan diteruskan ke pemilik beserta notifikasi.</div>
 <button onClick="{{closeVoid}}" style="width:100%;height:52px;border-radius:12px;background:#0B6E4F;color:#fff;font-weight:700">Mengerti</button>
 </div>
 </div>
@@ -502,21 +570,22 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     const P = [
-      {id:1,name:"Kopi Susu",price:22000,cost:8000,cat:"Kopi",mod:true},
-      {id:2,name:"Americano",price:18000,cost:5000,cat:"Kopi",mod:true},
-      {id:3,name:"Latte",price:26000,cost:9500,cat:"Kopi",mod:true},
-      {id:4,name:"Cappuccino",price:26000,cost:9500,cat:"Kopi",mod:true},
-      {id:5,name:"Matcha Latte",price:28000,cost:12000,cat:"Non-kopi",mod:true},
-      {id:6,name:"Teh Tarik",price:15000,cost:4500,cat:"Non-kopi",mod:true},
-      {id:7,name:"Es Teh Manis",price:8000,cost:2000,cat:"Non-kopi",mod:false},
-      {id:8,name:"Air Mineral",price:5000,cost:2500,cat:"Non-kopi",mod:false},
-      {id:9,name:"Croissant",price:20000,cost:9000,cat:"Makanan",mod:false},
-      {id:10,name:"Roti Bakar Cokelat",price:17000,cost:6500,cat:"Makanan",mod:false},
-      {id:11,name:"Nasi Goreng",price:28000,cost:11000,cat:"Makanan",mod:false},
-      {id:12,name:"Mie Goreng",price:25000,cost:9500,cat:"Makanan",mod:false},
-      {id:13,name:"Pisang Goreng",price:12000,cost:4000,cat:"Camilan",mod:false},
-      {id:14,name:"Kentang Goreng",price:15000,cost:5000,cat:"Camilan",mod:false}
+      {id:1,name:"Kopi Susu",price:22000,cat:"Kopi",mod:true},
+      {id:2,name:"Americano",price:18000,cat:"Kopi",mod:true},
+      {id:3,name:"Latte",price:26000,cat:"Kopi",mod:true},
+      {id:4,name:"Cappuccino",price:26000,cat:"Kopi",mod:true},
+      {id:5,name:"Matcha Latte",price:28000,cat:"Non-kopi",mod:true},
+      {id:6,name:"Teh Tarik",price:15000,cat:"Non-kopi",mod:true},
+      {id:7,name:"Es Teh Manis",price:8000,cat:"Non-kopi",mod:false},
+      {id:8,name:"Air Mineral",price:5000,cat:"Non-kopi",mod:false},
+      {id:9,name:"Croissant",price:20000,cat:"Makanan",mod:false},
+      {id:10,name:"Roti Bakar Cokelat",price:17000,cat:"Makanan",mod:false},
+      {id:11,name:"Nasi Goreng",price:28000,cat:"Makanan",mod:false},
+      {id:12,name:"Mie Goreng",price:25000,cat:"Makanan",mod:false},
+      {id:13,name:"Pisang Goreng",price:12000,cat:"Camilan",mod:false},
+      {id:14,name:"Kentang Goreng",price:15000,cat:"Camilan",mod:false}
     ];
+    P.forEach(p => { p.active = true; p.photo = ""; });
     const byId = {}; P.forEach(p => { byId[p.id] = p; });
     this.P = P; this.byId = byId;
     this.U = [
@@ -544,10 +613,11 @@ class Component extends DCLogic {
         {t:"07:30", who:"Dimas Pratama", text:"Shift dibuka dengan modal awal Rp200.000"},
         {t:"09:10", who:"Dimas Pratama", text:"Kas keluar Rp15.000: Pembelian es batu"}
       ],
-      cfAmt:"", cfWhy:"", counted:"", modalIn:"200000"
+      cfAmt:"", cfWhy:"", counted:"", modalIn:"200000", mq:"", mcat:"Semua", mf:null, mErr:"", rev:0
     };
   }
   rp(n) { return (n < 0 ? "-" : "") + "Rp" + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  jt(n) { return (n / 1000000).toFixed(1).replace(".", ","); }
   short(n) { return n >= 1000000 ? (n / 1000000).toFixed(1).replace(".", ",") + " jt" : Math.round(n / 1000) + " rb"; }
   pad(n) { return (n < 10 ? "0" : "") + n; }
   timeStr(m) { return this.pad(Math.floor(m / 60)) + ":" + this.pad(m % 60); }
@@ -686,11 +756,11 @@ class Component extends DCLogic {
     const lines = s.cart.map(l => ({name:l.name, detail:l.detail, qty:l.qty, totalFmt:rp(l.unit * l.qty), inc:() => this.chg(l.key, 1), dec:() => this.chg(l.key, -1)}));
     const q = s.q.trim().toLowerCase();
     const inCart = {}; s.cart.forEach(l => { inCart[l.pid] = (inCart[l.pid] || 0) + l.qty; });
-    const shown = P.filter(p => (s.cat === "Semua" || p.cat === s.cat) && (!q || p.name.toLowerCase().indexOf(q) >= 0));
+    const shown = P.filter(p => p.active && (s.cat === "Semua" || p.cat === s.cat) && (!q || p.name.toLowerCase().indexOf(q) >= 0));
     const tint = {"Kopi":["#E6DFD5", "#54463A"], "Non-kopi":["#D9E8E2", "#1F5E4B"], "Makanan":["#EBE0D0", "#6A4B25"], "Camilan":["#E5E7D3", "#4D5326"]};
     const products = shown.map(p => ({name:p.name, priceFmt:rp(p.price), hasQty:!!inCart[p.id], qtyLabel:"×" + (inCart[p.id] || 0), bd:inCart[p.id] ? "#0B6E4F" : "#D5DBD7",
       showPhoto:s.photos, h:s.photos ? 148 : 84, pr:inCart[p.id] && !s.photos ? 28 : 0, tint:tint[p.cat][0], ink:tint[p.cat][1],
-      kopi:p.cat === "Kopi", non:p.cat === "Non-kopi", food:p.cat === "Makanan", snack:p.cat === "Camilan", tap:() => this.tap(p)}));
+      hasImg:!!p.photo, img:p.photo || "", kopi:!p.photo && p.cat === "Kopi", non:!p.photo && p.cat === "Non-kopi", food:!p.photo && p.cat === "Makanan", snack:!p.photo && p.cat === "Camilan", tap:() => this.tap(p)}));
     const cats = ["Semua", "Kopi", "Non-kopi", "Makanan", "Camilan"].map(c => opt(c, s.cat === c, () => this.setState({cat:c})));
     const photoBtn = opt(s.photos ? "Tampilan dengan foto" : "Tampilan ringkas", s.photos, null);
     const held = s.held.map((h, i) => ({label:"#" + (i + 1) + " · " + h.reduce((a, l) => a + l.qty, 0) + " item", recall:() => {
@@ -748,7 +818,7 @@ class Component extends DCLogic {
     const rows = vis.slice().reverse().map(t => {
       const open = s.openRow === t.id;
       return {id:t.id, t:t.t, by:t.by.split(" ")[0], method:mLab[t.m], totalFmt:rp(t.total), deco:t.status === "void" ? "line-through" : "none",
-        summary:(t.status === "void" ? "Void disetujui · " : t.pending ? "Void menunggu persetujuan (" + t.pendingReason + ") · " : "") + t.lines.map(l => l.qty + "× " + l.name).join(", "), status:stT[t.status][0], sbg:stT[t.status][1], sfg:stT[t.status][2],
+        itemsText:t.lines.map(l => l.qty + "× " + l.name).join(", "), hasTag:t.status === "void" || !!t.pending, tag:t.status === "void" ? "Void disetujui" : "Void menunggu persetujuan · Alasan: " + t.pendingReason, tagFg:t.status === "void" ? "#A3231B" : "#7A4300", status:stT[t.status][0], sbg:stT[t.status][1], sfg:stT[t.status][2],
         isVoid:t.status === "void" || !!t.pending, open:open, showVoidBtn:!isOwner, showDecide:isOwner && !!t.pending && t.status !== "void",
         approve:() => { const st = this.state; const info = "Void: " + t.pendingReason + " · disetujui " + user.name; this.setState({txs:st.txs.map(x => x.id === t.id ? Object.assign({}, x, {status:"void", pending:false, voidInfo:info}) : x), audit:this.A(st, user.name, "Menyetujui void " + t.id + " (" + rp(t.total) + "), alasan: " + t.pendingReason)}); this.toast("Void " + t.id + " disetujui."); },
         reject:() => { const st = this.state; this.setState({txs:st.txs.map(x => x.id === t.id ? Object.assign({}, x, {pending:false}) : x), audit:this.A(st, user.name, "Menolak void " + t.id + ", transaksi tetap aktif")}); this.toast("Permintaan void " + t.id + " ditolak."); }, showReceipt:() => this.setState({done:{tx:t, change:0, view:true}, printed:false}), toggle:() => this.setState({openRow:open ? "" : t.id}),
@@ -757,6 +827,20 @@ class Component extends DCLogic {
         hasVoidInfo:t.status === "void", voidInfo:t.voidInfo,
         askVoid:() => this.setState({voidReq:{id:t.id, reason:null, total:t.total}, pin:"", pinErr:""})};
     });
+
+
+    // kelola menu (pemilik)
+    const mq = s.mq.trim().toLowerCase();
+    const mshown = P.filter(p => (s.mcat === "Semua" || p.cat === s.mcat) && (!mq || p.name.toLowerCase().indexOf(mq) >= 0));
+    const mcats = ["Semua", "Kopi", "Non-kopi", "Makanan", "Camilan"].map(c => opt(c, s.mcat === c, () => this.setState({mcat:c})));
+    const menuRows = mshown.map(p => ({name:p.name, cat:p.cat, priceFmt:rp(p.price), tint:tint[p.cat][0], ink:tint[p.cat][1], initial:p.name.charAt(0).toUpperCase(),
+      hasImg:!!p.photo, noImg:!p.photo, img:p.photo || "", status:p.active ? "Tampil" : "Nonaktif", sbg:p.active ? "#DCEFE8" : "#E3E8E5", sfg:p.active ? "#0B5B42" : "#1B2421",
+      edit:() => this.setState({mf:{id:p.id, name:p.name, price:String(p.price), cat:p.cat, mod:p.mod, active:p.active, photo:p.photo || ""}, mErr:""})}));
+    const mf = s.mf;
+    const setMf = (patch) => this.setState({mf:Object.assign({}, this.state.mf, patch), mErr:""});
+    const mfCats = ["Kopi", "Non-kopi", "Makanan", "Camilan"].map(c => opt(c, !!mf && mf.cat === c, () => setMf({cat:c})));
+    const mfMod = [["Ya", true], ["Tidak", false]].map(a => opt(a[0], !!mf && mf.mod === a[1], () => setMf({mod:a[1]})));
+    const mfActive = [["Ya", true], ["Tidak", false]].map(a => opt(a[0], !!mf && mf.active === a[1], () => setMf({active:a[1]})));
 
     // shift (kasir)
     const stx = ms ? s.txs.filter(t => t.sid === ms.id && t.status !== "void") : [];
@@ -785,7 +869,10 @@ class Component extends DCLogic {
     const mx = Math.max.apply(null, per.concat([1]));
     const hours = hrs.map((h, i) => ({hour:this.pad(h), label:per[i] ? this.short(per[i]) : "", px:per[i] ? Math.max(6, Math.round(per[i] / mx * 190)) : 2, bg:h === 14 ? "#0B6E4F" : "#5F8F7E"}));
     const omzet = live.reduce((a, t) => a + t.total, 0);
-    const profit = live.reduce((a, t) => a + t.lines.reduce((b, l) => b + l.qty * (l.unit - this.byId[l.pid].cost), 0), 0);
+    const MON = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const mVals = [10200000, 20400000, 18600000, 22100000, 25300000, 24000000, 27800000, 29500000, 31200000, 34000000, 36400000, 6400000 + omzet];
+    const mMax = Math.max.apply(null, mVals);
+    const months = MON.map((m, i) => ({name:m, label:this.jt(mVals[i]), px:Math.max(4, Math.round(mVals[i] / mMax * 110)), bg:i === 11 ? "#0B6E4F" : "#5F8F7E"}));
     const agg = {}; live.forEach(t => t.lines.forEach(l => { agg[l.name] = (agg[l.name] || 0) + l.qty; }));
     const topAll = Object.keys(agg).map(k => ({name:k, qty:agg[k]})).sort((a, b) => b.qty - a.qty).slice(0, 5);
     const tmax = topAll.length ? topAll[0].qty : 1;
@@ -802,9 +889,9 @@ class Component extends DCLogic {
       userCards:userCards, dots:dots, loginKeys:keysFor("login"), voidKeys:keysFor("void"), noSel:!sel, pinErr:s.pinErr,
       pinTitle:sel ? "PIN untuk " + sel.name : "Pilih nama terlebih dahulu", hasNotice:s.loginNotice !== "", loginNotice:s.loginNotice,
       isKasir:isKasir, isOwner:isOwner, lastCol:isOwner ? 150 : 76,
-      nJual:nav("jual"), nRiw:nav("riwayat"), nShift:nav("shift"), nBer:nav("beranda"), nAud:nav("audit"),
-      goJual:() => this.setState({screen:"jual"}), goRiwayat:() => this.setState({screen:"riwayat"}), goShift:() => this.setState({screen:"shift"}), goBeranda:() => this.setState({screen:"beranda"}), goAudit:() => this.setState({screen:"audit"}),
-      isJual:s.screen === "jual", isRiwayat:s.screen === "riwayat", isShift:s.screen === "shift", isBeranda:s.screen === "beranda", isAudit:s.screen === "audit",
+      nJual:nav("jual"), nRiw:nav("riwayat"), nShift:nav("shift"), nBer:nav("beranda"), nAud:nav("audit"), nMenu:nav("menu"),
+      goJual:() => this.setState({screen:"jual"}), goRiwayat:() => this.setState({screen:"riwayat"}), goShift:() => this.setState({screen:"shift"}), goBeranda:() => this.setState({screen:"beranda"}), goAudit:() => this.setState({screen:"audit"}), goMenu:() => this.setState({screen:"menu"}),
+      isJual:s.screen === "jual", isRiwayat:s.screen === "riwayat", isShift:s.screen === "shift", isBeranda:s.screen === "beranda", isAudit:s.screen === "audit", isMenu:s.screen === "menu",
       shiftLine:user ? (isOwner ? "Pemilik: " + user.name : "Kasir: " + user.name + (ms ? " · Shift " + (user.id === "dimas" ? "Pagi" : "Siang") + " sejak " + ms.start : " · Shift belum dibuka")) : "",
       clockLabel:"Jum 11 Des 2026 · " + this.timeStr(s.clock), net:net, toggleNet:() => this.toggleNet(), logout:() => this.logout(),
       q:s.q, onQ:(e) => this.setState({q:e.target.value}), cats:cats, products:products, noResult:shown.length === 0,
@@ -813,7 +900,7 @@ class Component extends DCLogic {
       hold:() => { this.setState({held:s.held.concat([s.cart]), cart:[], disc:0}); this.toast("Pesanan ditahan. Dapat dipanggil kembali dari Antrean."); },
       hasHeld:s.held.length > 0, held:held,
       subFmt:rp(sub), hasDisc:discAmt > 0, discFmt:"-" + rp(discAmt), totalFmt:rp(total),
-      discBtn:s.disc ? "Batalkan diskon 10%" : "Terapkan diskon 10%", toggleDisc:() => this.setState({disc:s.disc ? 0 : 10}),
+      discStr:s.disc ? String(s.disc) : "", discPct:String(s.disc), onDisc:(e) => { const n = Math.min(100, parseInt(String(e.target.value).replace(/\D/g, ""), 10) || 0); this.setState({disc:n}); },
       payDisabled:cartEmpty || !ms, payBtn:!ms ? "Buka shift terlebih dahulu" : cartEmpty ? "Bayar" : "Bayar " + rp(total),
       openPay:() => this.setState({pay:true, method:"tunai", cash:0, ref:""}),
       sheetOpen:!!s.sheet, sheetName:sheetName, sizeOpts:sizeOpts, sugarOpts:sugarOpts, extraOpts:extraOpts, sheetPriceFmt:sheetPriceFmt,
@@ -852,10 +939,43 @@ class Component extends DCLogic {
       closeShift:() => { const dd = dfn(countedN, expected);
         this.setState({shifts:s.shifts.map(x => x.id === ms.id ? Object.assign({}, x, {closed:{t:this.timeStr(s.clock), counted:countedN, expected:expected}}) : x), user:null, screen:"login", counted:"", cart:[], held:[],
           audit:this.A(s, user.name, "Shift ditutup. Kas fisik " + rp(countedN) + ", saldo seharusnya " + rp(expected) + ". " + dd.text),
-          loginNotice:"Shift " + user.name + " ditutup. " + dd.text + ". Laporan telah dikirim ke pemilik."}); },
+          loginNotice:"Shift " + user.name + " ditutup. " + dd.text.replace(/\.$/, "") + ". Laporan telah dikirim ke pemilik."}); },
       shiftRows:shiftRows,
-      kOmzet:rp(omzet), kTrx:String(live.length), kAvg:rp(live.length ? omzet / live.length : 0), kProfit:rp(profit),
-      hours:hours, top:top, byMethod:byMethod,
+      kOmzet:rp(omzet), kTrx:String(live.length), kAvg:rp(live.length ? omzet / live.length : 0),
+      mq:s.mq, onMq:(e) => this.setState({mq:e.target.value}), mcats:mcats, menuRows:menuRows, noMenu:menuRows.length === 0,
+      menuNew:() => this.setState({mf:{id:null, name:"", price:"", cat:"Kopi", mod:false, active:true, photo:""}, mErr:""}),
+      menuFormOpen:!!mf, mfTitle:mf && mf.id ? "Ubah menu" : "Tambah menu", mErr:s.mErr,
+      mfName:mf ? mf.name : "", mfPrice:mf ? mf.price : "", mfPhoto:mf ? mf.photo : "", mfHasPhoto:!!mf && !!mf.photo, mfNoPhoto:!!mf && !mf.photo,
+      onMfName:(e) => setMf({name:e.target.value}), onMfPrice:(e) => setMf({price:String(e.target.value).replace(/\D/g, "")}),
+      mfRemovePhoto:() => setMf({photo:""}), mfCats:mfCats, mfMod:mfMod, mfActive:mfActive,
+      onMenuPhoto:(e) => { const f = e.target.files && e.target.files[0]; if (!f) return;
+        if (f.size > 2 * 1024 * 1024) { this.setState({mErr:"Ukuran foto maksimal 2 MB."}); return; }
+        const r = new FileReader(); r.onload = () => setMf({photo:String(r.result)}); r.readAsDataURL(f); },
+      menuCancel:() => this.setState({mf:null, mErr:""}),
+      menuSave:() => { const st = this.state; const f = st.mf; const name = f.name.trim(); const price = parseInt(f.price, 10) || 0;
+        if (!name) { this.setState({mErr:"Isi nama menu."}); return; }
+        if (price <= 0) { this.setState({mErr:"Isi harga lebih dari Rp0."}); return; }
+        if (this.P.some(x => x.id !== f.id && x.name.toLowerCase() === name.toLowerCase())) { this.setState({mErr:"Nama menu sudah dipakai."}); return; }
+        let text;
+        if (f.id) {
+          const x = this.byId[f.id]; const parts = [];
+          if (x.name !== name) parts.push("nama " + x.name + " menjadi " + name);
+          if (x.price !== price) parts.push("harga " + rp(x.price) + " menjadi " + rp(price));
+          if (x.cat !== f.cat) parts.push("kategori " + x.cat + " menjadi " + f.cat);
+          if (x.active !== f.active) parts.push(f.active ? "ditampilkan kembali" : "dinonaktifkan");
+          if ((x.photo || "") !== (f.photo || "")) parts.push("foto diubah");
+          if (x.mod !== f.mod) parts.push(f.mod ? "pilihan tambahan diaktifkan" : "pilihan tambahan dimatikan");
+          text = "Menu " + x.name + " diubah: " + (parts.length ? parts.join(", ") : "tanpa perubahan");
+          Object.assign(x, {name:name, price:price, cat:f.cat, mod:f.mod, active:f.active, photo:f.photo});
+        } else {
+          const id = Math.max.apply(null, this.P.map(x => x.id)) + 1;
+          const x = {id:id, name:name, price:price, cat:f.cat, mod:f.mod, active:f.active, photo:f.photo};
+          this.P.push(x); this.byId[id] = x;
+          text = "Menu ditambah: " + name + ", " + rp(price) + ", kategori " + f.cat;
+        }
+        this.setState({mf:null, mErr:"", rev:st.rev + 1, audit:this.A(st, st.user.name, text)});
+        this.toast("Menu disimpan."); },
+      hours:hours, top:top, byMethod:byMethod, months:months, monthTotal:rp(mVals[11]),
       auditRows:s.audit.slice().reverse()
     };
   }
