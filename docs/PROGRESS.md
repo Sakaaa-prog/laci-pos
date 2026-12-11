@@ -261,3 +261,7 @@ Hasil terakhir: `pnpm check` hijau (shared 27, web 122, api 129 lulus/1 dilewati
 Selesai: `infra/Dockerfile.api`, `infra/Dockerfile.web` (build PWA lalu Caddy), `infra/Caddyfile` (HSTS, CSP, nosniff; meneruskan /devices /sync /health /payments /reports /menu /media /auth /void /push /users; `/ops` dan `/__dev` tidak), `infra/docker-compose.yml` (db saja secara bawaan; profil `app` menambah migrate, api, web), `infra/docker-compose.prod.yml`, `.env.example`, `.dockerignore`, `docs/DEPLOY.md`, dan CI yang hanya menjalankan `pnpm check` tanpa rahasia (e2e dikeluarkan dari CI).
 Dilewati: build image, `caddy validate`, dan jalan di server (tidak ada Docker/Caddy di laptop). Yang diperiksa: sintaks YAML, pemasangan pnpm dari manifes saja di luar Docker, `.env.example` tidak diabaikan git.
 Catatan: pemasangan memakai `--config.strict-dep-builds=false` karena pnpm menolak skrip build esbuild yang belum disetujui.
+
+## Sesi otomatis 2 (daftar 11 tugas; checkpoint per tugas)
+
+- Tugas 0 selesai: `docs/UJI-MALAM.md` (daftar periksa uji malam dengan kolom Lulus/Gagal).
