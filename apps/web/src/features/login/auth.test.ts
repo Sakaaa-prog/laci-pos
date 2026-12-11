@@ -4,7 +4,7 @@ import { hashPin, randomSalt, type UserSnapshot } from "@laci/shared";
 import { LaciDB } from "../../db/schema";
 import { ApiError, type Api } from "../../sync/api";
 import { clearOwnerAuth, getOwnerAuth } from "../../sync/ownerSession";
-import { attemptLogin, attemptOwnerLogin, isLocked, LOCK_MS, logout, needsServerPin, userChip } from "./auth";
+import { attemptLogin, countdown, attemptOwnerLogin, isLocked, LOCK_MS, logout, needsServerPin, TEXT, userChip } from "./auth";
 
 const TZ = "Asia/Makassar";
 let db: LaciDB;
@@ -47,10 +47,31 @@ describe("login pemilik/manajer (verifikasi server, hanya online)", () => {
     const fail = (e: unknown) => fakeApi(async () => Promise.reject(e));
     expect(await attemptOwnerLogin(db, fail(new TypeError("Failed to fetch")), owner, "9999", at(10), TZ)).toEqual({ kind: "offline" });
     expect(await attemptOwnerLogin(db, fail(new ApiError(401, "bad_pin")), owner, "0000", at(10), TZ)).toEqual({ kind: "bad" });
-    expect(await attemptOwnerLogin(db, fail(new ApiError(423, "locked")), owner, "9999", at(10), TZ)).toEqual({ kind: "locked" });
+    expect(await attemptOwnerLogin(db, fail(new ApiError(423, "locked")), owner, "9999", at(10), TZ)).toMatchObject({ kind: "locked" });
     expect(getOwnerAuth()).toBeUndefined();
     expect(await db.audit.count()).toBe(0);
     expect(await db.pinState.count()).toBe(0);
+  });
+});
+
+describe("countdown kunci PIN", () => {
+  it("mm:ss, dibulatkan ke atas, tidak negatif", () => {
+    expect(countdown(300_000)).toBe("05:00");
+    expect(countdown(272_100)).toBe("04:33");
+    expect(countdown(59_001)).toBe("01:00");
+    expect(countdown(9_000)).toBe("00:09");
+    expect(countdown(-5)).toBe("00:00");
+    expect(TEXT.lockedIn(272_000)).toBe("Terlalu banyak percobaan. Coba lagi dalam 04:32.");
+  });
+
+  it("hasil locked membawa waktu berakhirnya kunci (lokal dan dari server)", async () => {
+    for (let i = 0; i < 4; i++) await attemptLogin(db, dimas, "0000", at(10), TZ);
+    expect(await attemptLogin(db, dimas, "0000", at(10), TZ)).toEqual({ kind: "locked", until: at(10).getTime() + LOCK_MS });
+    expect(await attemptLogin(db, dimas, "1111", at(10, 2), TZ)).toEqual({ kind: "locked", until: at(10).getTime() + LOCK_MS });
+    const api = { pinLogin: async () => Promise.reject(new ApiError(423, "locked", undefined, 120)) } as unknown as Api;
+    const r = await attemptOwnerLogin(db, api, owner, "9999", at(10), TZ);
+    expect(r.kind).toBe("locked");
+    expect((r as { until: number }).until - Date.now()).toBeGreaterThan(119_000);
   });
 });
 

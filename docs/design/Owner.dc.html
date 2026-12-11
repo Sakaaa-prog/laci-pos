@@ -16,10 +16,14 @@ button:focus-visible{outline:3px solid #0B6E4F;outline-offset:2px}
 .num{font-variant-numeric:tabular-nums}
 </style>
 </helmet>
-<div style="width:390px;height:844px;box-sizing:border-box;background:#EEF0EE;color:#1B2421;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.35;padding:24px 16px;display:flex;flex-direction:column;gap:16px;overflow:auto">
+<div style="position:relative;width:390px;height:844px;overflow:hidden">
+<div style="width:100%;height:100%;box-sizing:border-box;background:#EEF0EE;color:#1B2421;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.35;padding:24px 16px;display:flex;flex-direction:column;gap:16px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
 <div>
 <div style="font-size:13px;color:#55625C">Semua gerai · Jum 11 Des 2026</div>
 <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Ringkasan bisnis</div>
+</div>
+<button onClick="{{toggleNet}}" title="Simulasi: ketuk untuk beralih online dan offline" style="height:44px;padding:0 14px;border-radius:22px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;background:{{net.bg}};color:{{net.fg}}"><span style="width:10px;height:10px;border-radius:50%;background:{{net.dot}}"></span>{{net.label}}</button>
 </div>
 <div style="display:flex;background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:4px;gap:4px">
 <button onClick="{{pickToday}}" aria-pressed="{{todayOn}}" style="flex:1;height:44px;border-radius:9px;text-align:center;font-weight:600;background:{{todayBg}};color:{{todayFg}}">Hari ini</button>
@@ -49,6 +53,20 @@ button:focus-visible{outline:3px solid #0B6E4F;outline-offset:2px}
 </sc-for>
 </div>
 <div style="display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700">Void menunggu persetujuan</div><span class="num" style="min-width:24px;height:24px;border-radius:12px;background:{{badgeBg}};color:{{badgeFg}};font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 6px;box-sizing:border-box">{{pendingCount}}</span></div>
+<sc-if value="{{noVoids}}" hint-placeholder-val="{{ false }}"><div style="background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:16px;font-size:14px;color:#55625C">Tidak ada permintaan void.</div></sc-if>
+<sc-for list="{{voids}}" as="v" hint-placeholder-count="2">
+<div style="background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;justify-content:space-between;gap:12px"><span style="font-weight:600">{{v.id}} · {{v.outlet}}</span><span class="num" style="font-weight:700;text-decoration:{{v.deco}}">{{v.totalFmt}}</span></div>
+<div class="num" style="font-size:13px;color:#55625C">{{v.t}} · Kasir {{v.by}} · {{v.method}}</div>
+<div style="font-size:14px;overflow-wrap:anywhere">{{v.items}}</div>
+<div style="font-size:14px;overflow-wrap:anywhere"><span style="color:#55625C">Alasan: </span>{{v.reason}}</div>
+<sc-if value="{{v.pending}}" hint-placeholder-val="{{ true }}"><div style="display:flex;gap:8px"><button onClick="{{v.approve}}" style="flex:1;height:48px;border-radius:10px;background:#0B6E4F;color:#fff;font-weight:700;text-align:center">Setujui</button><button onClick="{{v.reject}}" style="flex:1;height:48px;border:1px solid #C3CBC6;border-radius:10px;background:#fff;font-weight:600;text-align:center">Tolak</button></div></sc-if>
+<sc-if value="{{v.decided}}" hint-placeholder-val="{{ false }}"><span style="align-self:flex-start;font-size:12px;font-weight:600;border-radius:6px;padding:3px 8px;background:{{v.sbg}};color:{{v.sfg}}">{{v.statusText}}</span></sc-if>
+</div>
+</sc-for>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
 <div style="font-weight:700">Perlu tindak lanjut</div>
 <sc-for list="{{alerts}}" as="a" hint-placeholder-count="2">
 <div style="background:{{a.bg}};color:{{a.fg}};border-radius:12px;padding:12px 16px;font-size:14px;font-weight:500">{{a.text}}</div>
@@ -56,12 +74,35 @@ button:focus-visible{outline:3px solid #0B6E4F;outline-offset:2px}
 </div>
 <div style="font-size:12px;color:#55625C">Data contoh untuk prototipe.</div>
 </div>
+
+<sc-if value="{{sheetOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;flex-direction:column;justify-content:flex-end">
+<button aria-label="Tutup" onClick="{{closeSheet}}" style="position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(27,36,33,.5)"></button>
+<div role="dialog" aria-label="PIN pemilik" style="position:relative;background:#fff;border-radius:16px 16px 0 0;padding:20px 16px 24px;display:flex;flex-direction:column;gap:10px;align-items:center">
+<div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:20px;text-align:center">Masukkan PIN pemilik</div>
+<div style="font-size:14px;color:#55625C;text-align:center">{{sheetInfo}}</div>
+<div style="display:flex;gap:12px;height:18px;align-items:center;margin-top:4px"><sc-for list="{{dots}}" as="d" hint-placeholder-count="4"><span style="width:14px;height:14px;border-radius:7px;border:2px solid #1B2421;background:{{d.bg}};display:block;box-sizing:border-box"></span></sc-for></div>
+<div style="min-height:18px;font-size:13px;font-weight:600;color:#A3231B;text-align:center">{{pinErr}}</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%"><sc-for list="{{keys}}" as="k" hint-placeholder-count="12"><button onClick="{{k.press}}" disabled="{{locked}}" style="height:52px;border:1px solid #C3CBC6;background:#fff;border-radius:10px;font-weight:600;text-align:center;font-size:{{k.fs}}px">{{k.label}}</button></sc-for></div>
+<button onClick="{{closeSheet}}" style="width:100%;height:48px;border:1px solid #C3CBC6;border-radius:10px;font-weight:600;text-align:center">Batal</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position:absolute;left:16px;right:16px;bottom:20px;background:#1B2421;color:#fff;border-radius:12px;padding:14px 16px;font-size:14px;font-weight:500;box-shadow:0 6px 20px rgba(0,0,0,.25)">{{toastMsg}}</div>
+</sc-if>
+</div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = {period:"today", open:"Panakkukang"};
+    this.state = {period:"today", open:"Panakkukang", offline:false, sheet:null, pin:"", pinErr:"", tries:0, locked:false, lockLeft:0, toast:null,
+      voids:[
+        {id:"#2041", outlet:"Tamalanrea", t:"12:12", by:"Bima Saputra", method:"Tunai", total:15000, items:"1× Teh Tarik", reason:"Salah input", status:"menunggu", at:""},
+        {id:"#1187", outlet:"Panakkukang", t:"12:31", by:"Dimas Pratama", method:"QRIS", total:96000, items:"2× Nasi Goreng, 1× Es Teh Manis, 1× Latte, 1× Croissant, 1× Kentang Goreng, 2× Air Mineral", reason:"Pelanggan membatalkan pesanan dan pindah ke meja lain karena menunggu terlalu lama", status:"menunggu", at:""}
+      ]};
     this.D = {
       today:{label:"hari ini", data:[
         {name:"Panakkukang", omzet:530000, trx:10, best:"Kopi Susu (5)", cash:"Laci pas, tidak ada selisih"},
@@ -73,6 +114,36 @@ class Component extends DCLogic {
         {name:"Antang", omzet:1980000, trx:44, best:"Nasi Goreng (27)", cash:"3 selisih laci dalam 7 hari"}]}
     };
   }
+  toast(msg) { this.setState({toast:msg}); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({toast:null}), 4500); }
+  openSheet(id, act) {
+    if (this.state.offline) { this.toast("Masuk sebagai pemilik memerlukan koneksi internet."); return; }
+    this.setState({sheet:{id:id, act:act}, pin:"", pinErr:""});
+  }
+  startLock() {
+    this.setState({locked:true, lockLeft:300, pin:"", pinErr:""});
+    clearInterval(this.lk); this.lk = setInterval(() => this.tickLock(), 1000);
+  }
+  tickLock() {
+    const l = this.state.lockLeft - 1;
+    if (l <= 0) { clearInterval(this.lk); this.setState({locked:false, lockLeft:0, tries:0, pinErr:"", pin:""}); }
+    else this.setState({lockLeft:l});
+  }
+  press(k) {
+    const s = this.state; if (s.locked || !s.sheet) return;
+    let pin = s.pin;
+    if (k === "Hapus") pin = pin.slice(0, -1); else if (k === "Kosongkan") pin = ""; else if (pin.length < 4) pin += k;
+    if (pin.length < 4) { this.setState({pin:pin, pinErr:""}); return; }
+    if (pin === "9999") {
+      const sh = s.sheet; const ok = sh.act === "approve";
+      this.setState({voids:s.voids.map(v => v.id === sh.id ? Object.assign({}, v, {status:ok ? "disetujui" : "ditolak", at:"12:40"}) : v), sheet:null, pin:"", pinErr:"", tries:0});
+      this.toast(ok ? "Void " + sh.id + " disetujui." : "Permintaan void " + sh.id + " ditolak. Transaksi tetap aktif.");
+    } else {
+      const tries = s.tries + 1;
+      if (tries >= 5) { this.setState({tries:tries}); this.startLock(); }
+      else this.setState({pin:"", tries:tries, pinErr:"PIN salah. Sisa percobaan " + (5 - tries) + "."});
+    }
+  }
+  pad(n) { return (n < 10 ? "0" : "") + n; }
   rp(n) { return "Rp" + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
   renderVals() {
     const s = this.state, rp = (n) => this.rp(n), D = this.D[s.period];
@@ -80,15 +151,29 @@ class Component extends DCLogic {
     const trx = D.data.reduce((a, o) => a + o.trx, 0);
     const mx = Math.max.apply(null, D.data.map(o => o.omzet));
     const t = s.period === "today";
+    const pend = s.voids.filter(v => v.status === "menunggu").length;
+    const net = s.offline ? {bg:"#FBEBD0", fg:"#7A4300", dot:"#B45309", label:"Offline"} : {bg:"#DCEFE8", fg:"#0B5B42", dot:"#0B6E4F", label:"Online"};
+    const sh = s.sheet; const shv = sh ? s.voids.filter(v => v.id === sh.id)[0] : null;
+    const keys = ["1","2","3","4","5","6","7","8","9","Hapus","0","Kosongkan"].map(k => ({label:k, fs:k.length > 1 ? 13 : 20, press:() => this.press(k)}));
     return {
+      net:net, toggleNet:() => this.setState({offline:!s.offline}),
+      pendingCount:String(pend), badgeBg:pend ? "#A3231B" : "#E3E8E5", badgeFg:pend ? "#fff" : "#1B2421", noVoids:s.voids.length === 0,
+      voids:s.voids.map(v => ({id:v.id, outlet:v.outlet, t:v.t, by:v.by, method:v.method, totalFmt:rp(v.total), deco:v.status === "disetujui" ? "line-through" : "none", items:v.items, reason:v.reason,
+        pending:v.status === "menunggu", decided:v.status !== "menunggu",
+        statusText:v.status === "disetujui" ? "Void disetujui · " + v.at : "Ditolak · " + v.at + " · transaksi tetap aktif", sbg:v.status === "disetujui" ? "#FBE3E1" : "#E3E8E5", sfg:v.status === "disetujui" ? "#A3231B" : "#1B2421",
+        approve:() => this.openSheet(v.id, "approve"), reject:() => this.openSheet(v.id, "reject")})),
+      sheetOpen:!!sh, closeSheet:() => this.setState({sheet:null, pin:"", pinErr:""}), locked:s.locked, keys:keys,
+      sheetInfo:shv ? (sh.act === "approve" ? "Setujui void " : "Tolak void ") + shv.id + " (" + rp(shv.total) + ") di " + shv.outlet + "." : "",
+      dots:[0, 1, 2, 3].map(i => ({bg:i < s.pin.length ? "#1B2421" : "transparent"})), pinErr:s.locked ? "Terlalu banyak percobaan. Coba lagi dalam " + this.pad(Math.floor(s.lockLeft / 60)) + ":" + this.pad(s.lockLeft % 60) + "." : s.pinErr,
+      hasToast:!!s.toast, toastMsg:s.toast || "",
+
       pickToday:() => this.setState({period:"today"}), pickWeek:() => this.setState({period:"week"}),
       todayOn:t, weekOn:!t, todayBg:t ? "#0B6E4F" : "transparent", todayFg:t ? "#fff" : "#1B2421", weekBg:t ? "transparent" : "#0B6E4F", weekFg:t ? "#1B2421" : "#fff",
       periodLabel:D.label, totalFmt:rp(total), trxLabel:trx + " transaksi di 3 gerai",
       outlets:D.data.map(o => ({name:o.name, omzetFmt:rp(o.omzet), pct:Math.round(o.omzet / mx * 100), open:s.open === o.name, trx:o.trx, avgFmt:rp(Math.round(o.omzet / o.trx)), best:o.best, cash:o.cash,
         toggle:() => this.setState({open:s.open === o.name ? "" : o.name})})),
       alerts:[
-        {bg:"#FBE3E1", fg:"#A3231B", text:"Antang: selisih kas kurang Rp15.000 pada shift Rina Lestari. Tinjau laporan shift untuk rinciannya."},
-        {bg:"#FBEBD0", fg:"#7A4300", text:"Tamalanrea: 2 permintaan void hari ini menunggu tinjauan di log audit."}
+        {bg:"#FBE3E1", fg:"#A3231B", text:"Antang: selisih kas kurang Rp15.000 pada shift Rina Lestari. Tinjau laporan shift untuk rinciannya."}
       ]
     };
   }

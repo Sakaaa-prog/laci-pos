@@ -31,18 +31,28 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
   const sel = users.find((u) => u.id === selId) ?? null;
   const minute = minuteOfDay(now, timeZone);
 
+  // Kunci PIN: akhir kunci lokal (kasir) atau dari server (pemilik/manajer). Selama kunci berlaku, hitung mundur tampil dan tombol angka nonaktif.
+  const [serverLocks, setServerLocks] = useState<Record<string, number>>({});
+  const [tick, setTick] = useState(() => Date.now());
+  const st = sel ? pinStates.find((p) => p.userId === sel.id) : undefined;
+  const localUntil = sel && isLocked(st, sel, tick) ? (st?.lockedUntil ?? 0) : 0;
+  const lockUntil = sel ? Math.max(localUntil, serverLocks[sel.id] ?? 0) : 0;
+  const lockedNow = lockUntil > tick;
   useEffect(() => {
-    if (sel && isLocked(pinStates.find((p) => p.userId === sel.id), sel, Date.now())) setErr(TEXT.locked);
-  }, [sel, pinStates]);
+    if (!lockUntil) return;
+    setTick(Date.now());
+    const id = setInterval(() => setTick(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [lockUntil]);
 
   function pick(u: UserSnapshot) {
     setSelId(u.id);
     setPin("");
-    setErr(isLocked(pinStates.find((p) => p.userId === u.id), u, Date.now()) ? TEXT.locked : "");
+    setErr("");
   }
 
   async function press(k: string) {
-    if (!sel || busy.current) return;
+    if (!sel || busy.current || lockedNow) return;
     if (k === "Hapus") return void (setPin(pin.slice(0, -1)), setErr(""));
     if (k === "Kosongkan") return void (setPin(""), setErr(""));
     if (pin.length >= 4) return;
@@ -57,7 +67,11 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
         toast(`Selamat bertugas, ${sel.name.split(" ")[0]}.`);
       } else {
         setPin("");
-        setErr(r.kind === "locked" ? TEXT.locked : r.kind === "offline" ? TEXT.ownerOffline : TEXT.badPin);
+        if (r.kind === "locked") {
+          setServerLocks((m) => ({ ...m, [sel.id]: r.until }));
+          setTick(Date.now());
+          setErr("");
+        } else setErr(r.kind === "offline" ? TEXT.ownerOffline : TEXT.badPin);
       }
     } finally {
       busy.current = false;
@@ -98,8 +112,8 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
         <div className="flex w-[300px] shrink-0 flex-col items-center gap-3 bg-surface-alt p-7">
           <div className="text-center font-semibold">{sel ? `PIN untuk ${sel.name}` : "Pilih nama terlebih dahulu"}</div>
           <PinDots length={pin.length} />
-          <div className="min-h-5 text-center text-[13px] font-semibold text-danger">{err}</div>
-          <PinPad onKey={press} disabled={!sel} />
+          <div className="min-h-5 text-center text-[13px] font-semibold text-danger">{lockedNow ? TEXT.lockedIn(lockUntil - tick) : err}</div>
+          <PinPad onKey={press} disabled={!sel || lockedNow} />
         </div>
       </div>
     </div>

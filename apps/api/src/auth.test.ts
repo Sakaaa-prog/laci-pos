@@ -55,8 +55,13 @@ describe("PIN di server", () => {
 
   it("lima salah berturut-turut mengunci 5 menit di server (juga untuk PIN benar dan perangkat lain), lalu terbuka sendiri", async () => {
     for (let i = 1; i <= 4; i++) expect((await pinLogin(app, dev, seed.users.rina, "0000")).status).toBe(401);
-    expect((await pinLogin(app, dev, seed.users.rina, "0000")).status).toBe(423);
-    expect((await pinLogin(app, dev, seed.users.rina, "2222")).status).toBe(423);
+    const first = await pinLogin(app, dev, seed.users.rina, "0000");
+    expect(first.status).toBe(423);
+    expect(first.body).toMatchObject({ error: "locked", retryAfterSec: 300 });
+    const again = await pinLogin(app, dev, seed.users.rina, "2222");
+    expect(again.status).toBe(423);
+    expect((again.body as { retryAfterSec: number }).retryAfterSec).toBeGreaterThan(290);
+    expect((again.body as { retryAfterSec: number }).retryAfterSec).toBeLessThanOrEqual(300);
     expect((await pinLogin(app, dev2, seed.users.rina, "2222")).status).toBe(423);
     const [u] = await q<{ minutes: number }>("SELECT extract(epoch FROM (locked_until - now())) / 60 AS minutes FROM users WHERE id = $1", [seed.users.rina]);
     expect(Number(u!.minutes)).toBeGreaterThan(4.5);

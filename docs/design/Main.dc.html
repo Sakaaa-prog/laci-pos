@@ -49,7 +49,7 @@ input::placeholder{color:#55625C}
 </div>
 <div style="min-height:20px;font-size:13px;font-weight:600;color:#A3231B;text-align:center">{{pinErr}}</div>
 <div style="display:grid;grid-template-columns:repeat(3,76px);gap:8px">
-<sc-for list="{{loginKeys}}" as="k" hint-placeholder-count="12"><button class="ghost" onClick="{{k.press}}" disabled="{{noSel}}" style="height:56px;border:1px solid #C3CBC6;background:#fff;border-radius:10px;font-weight:600;font-size:{{k.fs}}px">{{k.label}}</button></sc-for>
+<sc-for list="{{loginKeys}}" as="k" hint-placeholder-count="12"><button class="ghost" onClick="{{k.press}}" disabled="{{keysOff}}" style="height:56px;border:1px solid #C3CBC6;background:#fff;border-radius:10px;font-weight:600;font-size:{{k.fs}}px">{{k.label}}</button></sc-for>
 </div>
 </div>
 </div>
@@ -613,7 +613,7 @@ class Component extends DCLogic {
         {t:"07:30", who:"Dimas Pratama", text:"Shift dibuka dengan modal awal Rp200.000"},
         {t:"09:10", who:"Dimas Pratama", text:"Kas keluar Rp15.000: Pembelian es batu"}
       ],
-      cfAmt:"", cfWhy:"", counted:"", modalIn:"200000", mq:"", mcat:"Semua", mf:null, mErr:"", rev:0
+      cfAmt:"", cfWhy:"", counted:"", modalIn:"200000", mq:"", mcat:"Semua", mf:null, mErr:"", rev:0, pinTries:0, pinLock:false, lockLeft:0
     };
   }
   rp(n) { return (n < 0 ? "-" : "") + "Rp" + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
@@ -632,20 +632,37 @@ class Component extends DCLogic {
     const s = this.state;
     if (k === "Hapus") { this.setState({pin:s.pin.slice(0, -1), pinErr:""}); return; }
     if (k === "Kosongkan") { this.setState({pin:"", pinErr:""}); return; }
+    if (s.pinLock) return;
     if (s.pin.length >= 4) return;
     const pin = s.pin + k;
     if (pin.length < 4) { this.setState({pin:pin, pinErr:""}); return; }
     if (ctx === "login") this.tryLogin(pin); else this.setState({pin:pin, pinErr:""});
   }
+  startLock() {
+    this.setState({pinLock:true, lockLeft:300, pin:"", pinErr:""});
+    clearInterval(this.lk); this.lk = setInterval(() => this.tickLock(), 1000);
+  }
+  tickLock() {
+    const l = this.state.lockLeft - 1;
+    if (l <= 0) { clearInterval(this.lk); this.setState({pinLock:false, lockLeft:0, pinTries:0, pinErr:"", pin:""}); }
+    else this.setState({lockLeft:l});
+  }
   tryLogin(pin) {
     const s = this.state; const u = this.U.filter(x => x.id === s.loginSel)[0];
     if (!u) return;
-    if (pin !== u.pin) { this.setState({pin:"", pinErr:"PIN tidak sesuai. Silakan coba kembali."}); return; }
+    if (s.pinLock) return;
+    if (u.role === "Pemilik" && s.offline) { this.setState({pin:"", pinErr:"Masuk sebagai pemilik memerlukan koneksi internet."}); return; }
+    if (pin !== u.pin) {
+      const tries = s.pinTries + 1;
+      if (tries >= 5) { this.setState({pinTries:tries}); this.startLock(); }
+      else this.setState({pin:"", pinTries:tries, pinErr:"PIN tidak sesuai. Silakan coba kembali."});
+      return;
+    }
     const inWin = s.clock >= u.s - 30 && s.clock <= u.e;
     let audit = this.A(s, u.name, "Login berhasil");
     if (!inWin) audit = audit.concat([{t:this.timeStr(s.clock), who:u.name, text:"Login di luar jadwal (" + u.jadwal + ")"}]);
     const has = this.openShiftOf(s, u.id);
-    this.setState({user:u, pin:"", pinErr:"", loginSel:null, loginNotice:"", audit:audit, cart:[], held:[], done:null,
+    this.setState({user:u, pin:"", pinErr:"", pinTries:0, loginSel:null, loginNotice:"", audit:audit, cart:[], held:[], done:null,
       screen:u.role === "Pemilik" ? "beranda" : has ? "jual" : "shift"});
     this.toast("Selamat bertugas, " + u.name.split(" ")[0] + ".");
   }
@@ -886,7 +903,7 @@ class Component extends DCLogic {
 
     return {
       isLogin:s.screen === "login" || !user, inApp:!!user && s.screen !== "login",
-      userCards:userCards, dots:dots, loginKeys:keysFor("login"), voidKeys:keysFor("void"), noSel:!sel, pinErr:s.pinErr,
+      userCards:userCards, dots:dots, loginKeys:keysFor("login"), voidKeys:keysFor("void"), noSel:!sel, keysOff:!sel || s.pinLock, pinErr:s.pinLock ? "Terlalu banyak percobaan. Coba lagi dalam " + this.pad(Math.floor(s.lockLeft / 60)) + ":" + this.pad(s.lockLeft % 60) + "." : s.pinErr,
       pinTitle:sel ? "PIN untuk " + sel.name : "Pilih nama terlebih dahulu", hasNotice:s.loginNotice !== "", loginNotice:s.loginNotice,
       isKasir:isKasir, isOwner:isOwner, lastCol:isOwner ? 150 : 76,
       nJual:nav("jual"), nRiw:nav("riwayat"), nShift:nav("shift"), nBer:nav("beranda"), nAud:nav("audit"), nMenu:nav("menu"),

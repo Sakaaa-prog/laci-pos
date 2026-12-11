@@ -18,7 +18,7 @@ export function PinPad({ onKey, disabled = false, wide = false }: { onKey: (k: (
         <button
           key={k}
           type="button"
-          className={`ghost border border-control bg-white font-semibold ${wide ? "h-11" : "h-14"} rounded-[10px] ${k.length > 1 ? "text-xs" : "text-[20px]"}`}
+          className={`ghost border border-control bg-white font-semibold ${wide ? "h-11" : "h-14"} rounded-[10px] disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#d9d9d9] disabled:text-[#8a8a8a] ${k.length > 1 ? "text-xs" : "text-[20px]"}`}
           disabled={disabled}
           onClick={() => onKey(k)}
         >

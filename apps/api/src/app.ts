@@ -128,7 +128,7 @@ export function createApp(deps: AppDeps) {
     if (!body.success) return c.json({ error: "invalid" }, 400);
     const r = await verifyUserPin(deps.db, c.get("device"), body.data.userId, body.data.pin);
     if (r.ok) return c.json({ token: r.token, expiresAt: r.expiresAt, user: r.user });
-    return r.reason === "locked" ? c.json({ error: "locked" }, 423) : c.json({ error: "bad_pin" }, 401);
+    return r.reason === "locked" ? c.json({ error: "locked", retryAfterSec: r.retryAfterSec }, 423) : c.json({ error: "bad_pin" }, 401);
   });
   authed.post("/auth/logout", async (c) => {
     await revokeToken(deps.db, c.get("device"), c.req.header(AUTH_HEADER));

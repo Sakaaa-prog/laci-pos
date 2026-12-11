@@ -131,6 +131,12 @@ Desain diperbarui (commit `1a75dfa`). Irisan 16 sampai 20 menerapkannya satu per
 - **Disetujui pemilik produk**: teks "Masuk sebagai pemilik memerlukan koneksi internet." juga dipakai sebagai toast bila Setujui/Tolak void dikirim tanpa koneksi. Dicatat di ARCHITECTURE 9.3.
 - Catatan: `X-Laci-Auth` dikirim dari klien yang sama di semua panggilan, jadi bukti PIN pemilik ikut ke endpoint yang tidak memerlukannya (tidak berbahaya; server mengabaikannya).
 
+## Penguncian PIN dengan hitung mundur
+
+- Setelah 5 PIN salah, layar masuk tablet menampilkan "Terlalu banyak percobaan. Coba lagi dalam MM:SS." (mulai 05:00, turun tiap detik), semua tombol PIN nonaktif, dan pulih otomatis saat nol. Kasir: akhir kunci dari penyimpanan lokal. Pemilik/manajer: server mengirim `retryAfterSec` pada respons 423 `/auth/pin` (dihitung dari `locked_until`), klien menghitung akhir kunci dari nilai itu, sehingga hitung mundur mengikuti server dan lintas perangkat.
+- Desain terbaru (Main dan Owner) disalin ke `docs/design`; ARCHITECTURE 9.3 diperbarui. Tes: API (retryAfterSec), klien (`countdown`, hasil `locked` dengan `until`), e2e kunci (teks, tombol nonaktif, ketukan paksa diabaikan). `pnpm check` hijau; e2e 30 lulus (satu worker, port 8801/4801/5801).
+- **Belum dikerjakan (perlu persetujuan)**: Owner.dc.html terbaru menambah kartu "Void menunggu persetujuan", tombol simulasi Online/Offline, dan lembar "Masukkan PIN pemilik" (dengan kunci hitung mundur yang sama) di HP pemilik. Layar HP pemilik yang ada (`features/owner`) belum memilikinya; keputusan void pemilik kini lewat Riwayat tablet. Lembar itu butuh irisan baru, jadi hitung mundur untuk lembar tersebut belum ada.
+
 ## Menunggu pengguna
 - Dua teks formulir menu ("Foto harus berformat JPG atau PNG." dan "Menu belum tersimpan. Pastikan perangkat online, lalu coba lagi.") sudah disetujui pemilik produk; tidak ada tambahan di luar desain yang menunggu persetujuan.
 - Perbedaan desain yang perlu dilaporkan: catatan kaki "Data contoh untuk prototipe." tidak ditampilkan di Owner (irisan 13); prototipe menu menyimpan foto sebagai data URL di memori dan data bulanan contoh tetap (implementasi memakai penyimpanan objek dan data server); peran manajer tidak melihat menu Menu (permintaan: hanya pemilik) padahal navigasi Ringkasan dan Audit tetap untuk manajer. Titik ganda catatan tutup shift dan teks dialog void sudah diperbaiki di desain dan diterapkan.

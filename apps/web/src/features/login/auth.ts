@@ -10,10 +10,18 @@ export const LOCK_MS = 5 * 60_000;
 export const TEXT = {
   badPin: "PIN tidak sesuai. Silakan coba kembali.",
   locked: "Terlalu banyak percobaan. Coba lagi dalam 5 menit.", // tambahan di luar desain (disetujui)
+  /** Hitung mundur (disetujui pemilik produk): sisa kunci dalam MM:SS, mis. "Coba lagi dalam 04:32." */
+  lockedIn: (ms: number) => `Terlalu banyak percobaan. Coba lagi dalam ${countdown(ms)}.`,
   ownerOffline: "Masuk sebagai pemilik memerlukan koneksi internet.", // tambahan di luar desain (disetujui)
 } as const;
 
-export type LoginResult = { kind: "ok"; outsideSchedule: boolean } | { kind: "bad" } | { kind: "locked" };
+/** mm:dd dari milidetik, dibulatkan ke atas ke detik. */
+export function countdown(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+export type LoginResult = { kind: "ok"; outsideSchedule: boolean } | { kind: "bad" } | { kind: "locked"; until: number };
 export type OwnerLoginResult = LoginResult | { kind: "offline" };
 
 /** Peran selain kasir membuktikan PIN ke server; kasir memakai verifikasi lokal (bisa offline). */
@@ -43,14 +51,14 @@ export { auditText };
 export async function attemptLogin(db: LaciDB, user: UserSnapshot, pin: string, now: Date, timeZone: string): Promise<LoginResult> {
   const t = now.getTime();
   const state = await db.pinState.get(user.id);
-  if (isLocked(state, user, t)) return { kind: "locked" };
+  if (isLocked(state, user, t)) return { kind: "locked", until: state!.lockedUntil! };
 
   const ok = user.active && (await verifyPin(pin, user.pinSalt, user.pinHash));
   if (!ok) {
     const failed = (state && (!state.lockedUntil || state.lockedUntil > t || user.pinUnlockedAt != null) ? state.failed : 0) + 1;
     if (failed >= MAX_FAILED_PINS) {
       await db.pinState.put({ userId: user.id, failed: 0, lockedUntil: t + LOCK_MS, lockedAt: t });
-      return { kind: "locked" };
+      return { kind: "locked", until: t + LOCK_MS };
     }
     await db.pinState.put({ userId: user.id, failed, lockedUntil: state?.lockedUntil ?? null, lockedAt: state?.lockedAt ?? null });
     return { kind: "bad" };
@@ -73,7 +81,7 @@ export async function attemptOwnerLogin(db: LaciDB, api: Api, user: UserSnapshot
     const r = await api.pinLogin(user.id, pin);
     setOwnerAuth(r.token);
   } catch (e) {
-    if (e instanceof ApiError) return e.status === 423 ? { kind: "locked" } : e.status === 401 ? { kind: "bad" } : { kind: "offline" };
+    if (e instanceof ApiError) return e.status === 423 ? { kind: "locked", until: Date.now() + (e.retryAfterSec ?? LOCK_MS / 1000) * 1000 } : e.status === 401 ? { kind: "bad" } : { kind: "offline" };
     return { kind: "offline" };
   }
   const t = now.getTime();

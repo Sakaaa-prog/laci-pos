@@ -18,7 +18,7 @@ export interface AuthUser {
   role: "owner" | "manager" | "cashier";
 }
 
-export type PinResult = { ok: true; token: string; user: AuthUser; expiresAt: number } | { ok: false; reason: "bad_pin" | "locked" | "unknown_user" };
+export type PinResult = { ok: true; token: string; user: AuthUser; expiresAt: number } | { ok: false; reason: "bad_pin" | "unknown_user" } | { ok: false; reason: "locked"; retryAfterSec: number };
 
 /**
  * Verifikasi PIN di server dan terbitkan token bukti. Lima salah berturut-turut mengunci pengguna 5 menit (di server, jadi
@@ -29,16 +29,17 @@ export async function verifyUserPin(db: SqlRunner, ctx: DeviceContext, userId: s
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId) || !/^\d{4}$/.test(pin)) return { ok: false, reason: "unknown_user" };
   return withTenant(db, ctx.tenantId, async (tx) => {
     const u = (
-      await tx.query<{ id: string; name: string; role: AuthUser["role"]; pin_salt: string; pin_hash: string; pin_secret: string | null; pin_failed_count: number; locked: boolean }>(
+      await tx.query<{ id: string; name: string; role: AuthUser["role"]; pin_salt: string; pin_hash: string; pin_secret: string | null; pin_failed_count: number; locked: boolean; retry: number | null }>(
         `SELECT u.id, u.name, u.role, u.pin_salt, u.pin_hash, u.pin_secret, u.pin_failed_count,
-                (u.locked_until IS NOT NULL AND u.locked_until > now() AND (u.pin_unlocked_at IS NULL OR u.pin_unlocked_at < u.locked_until - interval '${LOCK_MINUTES} minutes')) AS locked
+                (u.locked_until IS NOT NULL AND u.locked_until > now() AND (u.pin_unlocked_at IS NULL OR u.pin_unlocked_at < u.locked_until - interval '${LOCK_MINUTES} minutes')) AS locked,
+                ceil(extract(epoch FROM (u.locked_until - now())))::int AS retry
            FROM users u JOIN user_outlets uo ON uo.user_id = u.id AND uo.outlet_id = $2
           WHERE u.id = $1 AND u.active FOR UPDATE OF u`,
         [userId, ctx.outletId],
       )
     ).rows[0];
     if (!u) return { ok: false, reason: "unknown_user" } as const;
-    if (u.locked) return { ok: false, reason: "locked" } as const;
+    if (u.locked) return { ok: false, reason: "locked", retryAfterSec: Math.max(1, u.retry ?? LOCK_MINUTES * 60) } as const;
 
     let good: boolean;
     if (u.pin_secret) good = await argonVerify(u.pin_secret, pin).catch(() => false);
@@ -51,7 +52,7 @@ export async function verifyUserPin(db: SqlRunner, ctx: DeviceContext, userId: s
       const failed = u.pin_failed_count + 1;
       if (failed >= MAX_FAILED) {
         await tx.query(`UPDATE users SET pin_failed_count = 0, locked_until = now() + interval '${LOCK_MINUTES} minutes' WHERE id = $1`, [u.id]);
-        return { ok: false, reason: "locked" } as const;
+        return { ok: false, reason: "locked", retryAfterSec: LOCK_MINUTES * 60 } as const;
       }
       await tx.query("UPDATE users SET pin_failed_count = $2 WHERE id = $1", [u.id, failed]);
       return { ok: false, reason: "bad_pin" } as const;

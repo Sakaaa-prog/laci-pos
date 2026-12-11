@@ -8,6 +8,8 @@ export class ApiError extends Error {
     readonly code: string,
     /** Pesan dari server (mis. batas paket), bila ada. */
     readonly detail?: string,
+    /** Sisa waktu kunci PIN dari server (detik), bila ada. */
+    readonly retryAfterSec?: number,
   ) {
     super(`API ${status}: ${code}`);
   }
@@ -50,7 +52,7 @@ export function createApi(opts: { baseUrl?: string; getToken: () => Promise<stri
     setOnline(true);
     const body = await res.json().catch(() => ({}));
     if (res.status === 401 && (body as { error?: string }).error === "session_expired") opts.onSessionExpired?.();
-    if (!res.ok) throw new ApiError(res.status, String((body as { error?: string }).error ?? "error"), (body as { message?: string }).message);
+    if (!res.ok) throw new ApiError(res.status, String((body as { error?: string }).error ?? "error"), (body as { message?: string }).message, (body as { retryAfterSec?: number }).retryAfterSec);
     return body;
   }
   return {
