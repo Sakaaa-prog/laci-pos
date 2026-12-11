@@ -1,0 +1,410 @@
+# Arsitektur Laci
+
+Status: disetujui sebagian (keputusan putaran 1 sampai 3) · 11 Des 2026
+Rujukan: [PRD.md](./PRD.md), [design/Main.dc.html](./design/Main.dc.html), [design/Owner.dc.html](./design/Owner.dc.html)
+
+Dokumen ini menetapkan stack, skema database, strategi sinkronisasi offline, struktur folder, dan urutan pengerjaan Laci v1. Belum ada kode aplikasi.
+
+**Aturan desain.** Kedua berkas desain adalah acuan mutlak untuk tampilan dan alur UI: tata letak, teks Bahasa Indonesia, warna, ukuran, dan perilaku interaksi diikuti persis. Tidak ada layar atau fitur yang ditambah, dihapus, atau diubah di luar desain. Bila PRD dan desain berbeda, desain menang; perbedaannya dicatat di [bagian 9](#9-perbedaan-prd-dan-desain) dan harus dilaporkan kepada pemilik produk.
+
+**Cara kerja.** Satu orang bersama Claude Code. Tidak ada estimasi waktu; yang mengikat adalah urutan irisan dan kriteria selesainya.
+
+## 1. Keputusan yang terkunci
+
+### Putaran 1
+
+| # | Keputusan |
+| --- | --- |
+| 1 | Utang dihapus dari v1. Metode bayar: tunai, QRIS, debit, transfer. Pelanggan dan piutang tidak dibangun. |
+| 2 | Stok keluar dari daftar paket dan dari v1. |
+| 3 | Paket Gratis tetap punya shift dan multi-kasir. Batasnya: 50 produk dan 1 perangkat. |
+| 4 | Satu laci terikat ke satu perangkat. |
+| 5 | Printer: spike dengan printer thermal Bluetooth 58 mm ESC/POS yang umum. Keputusan cangkang Android diambil dari uji perangkat nyata. |
+| 6 | Penyedia QRIS dan langganan belum dipilih. Antarmuka penyedia pembayaran dibuat bisa diganti, dengan mock lebih dulu. |
+| 7 | Segmen pertama: kedai kopi. |
+| 8 | Edit master data (produk, harga) cukup saat online. Transaksi tetap bisa offline penuh. |
+| 9 | Transaksi ditahan hanya lokal di perangkat. |
+| 10 | Server di Asia Tenggara terdekat, tier murah selama pengembangan. Tinjauan UU PDP sebelum rilis publik. |
+| 11 | iOS tidak didukung untuk kasir offline di v1. |
+| 12 | Pengerjaan oleh satu orang bersama Claude Code. Estimasi minggu diabaikan. |
+| 13 | Stack TypeScript, React, dan Hono disetujui. |
+
+### Putaran 2
+
+| # | Keputusan |
+| --- | --- |
+| 1 | CLI provisioning (skrip seed) dipakai untuk pendaftaran, CRUD produk, kelola pengguna, dan aktivasi perangkat sampai desainnya ada. Tidak ada layar karangan. Irisan terkait berstatus "menunggu desain". |
+| 2 | Aktivasi perangkat lewat tautan sekali pakai yang membuka aplikasi ke layar masuk. Tanpa layar baru, kedaluwarsa singkat, hanya bisa dipakai sekali. |
+| 3 | Lebar tablet ke atas menampilkan ringkasan versi Main (satu gerai). Lebar HP menampilkan versi Owner (semua gerai). |
+| 4 | Tampilan kasir v1 hanya untuk tablet (lebar minimal 768 px). Di bawah itu tampil: "Gunakan tablet atau layar yang lebih lebar untuk kasir." |
+| 5 | Penguncian PIN: 5 kali salah berturut-turut mengunci akun 5 menit. Teks: "Terlalu banyak percobaan. Coba lagi dalam 5 menit." Pemilik dapat membuka kunci. |
+| 6 | Struk dikirim ke WhatsApp sebagai teks lewat `wa.me`, tanpa halaman publik baru. |
+| 7 | UI Riwayat dan Audit hanya menampilkan hari ini. Data lokal tetap disimpan 30 hari. Filter tanggal menunggu desain. |
+| 8 | Antrean tahan dan keranjang dikosongkan saat login dan logout, persis desain. Dicatat sebagai risiko ([bagian 10](#10-risiko-dan-catatan)). |
+| 9 | Nomor transaksi memakai awalan laci hanya bila gerai punya lebih dari satu laci. |
+| 10 | Notifikasi push untuk void dijadwalkan di irisan 14 dan bersifat opsional. Cadangannya: status "Void menunggu persetujuan" di menu Riwayat, yang sudah ada di desain. |
+| 11 | Tangkapan layar semua layar desain akan disediakan di `docs/design/screens/`. Sampai ada, kesesuaian visual berstatus "belum dapat diverifikasi otomatis". |
+| 12 | Hosting di Singapura selama pengembangan; pindah ke Jakarta bila diperlukan setelah ada pelanggan. Anggaran sementara maksimal Rp500 ribu per bulan. |
+
+### Putaran 3
+
+| # | Keputusan |
+| --- | --- |
+| 1 | Dialog void memakai teks desain apa adanya, tetapi perilakunya void: transaksi tetap ada, berstatus Void, dan tampil di filter Void. Tidak ada penghapusan data. Dicatat sebagai perbedaan teks dan perilaku (9.2); pemilik produk akan merevisi teks di desain. |
+| 2 | Persetujuan void memakai layar Main (menu Riwayat). Kartu Owner di HP tetap hanya peringatan. |
+| 3 | v1 tidak punya tombol setujui di HP pemilik. Dicatat sebagai "menunggu desain": layar persetujuan void di Owner HP. |
+| 4 | Grafik omzet per jam: dari jam 07 atau jam transaksi pertama (mana yang lebih awal) sampai jam berjalan. |
+| 5 | HP pemilik tidak dihitung dalam batas 1 perangkat paket Gratis. Batas hanya untuk perangkat laci kasir. |
+| 6 | Peran Manajer tetap ada di enum skema, tanpa UI dan tanpa logika izin sampai ada desain. |
+
+## 2. Gambaran sistem
+
+```
+┌────────────────────────── Perangkat kasir (tablet Android, PWA) ──────────────────────────┐
+│  UI React ──► repositori ──► Dexie (IndexedDB)  ◄── pull (perubahan server)               │
+│                                  │                                                         │
+│                                  └──► outbox (mutasi tahan banting) ──► push idempoten     │
+│  Service worker: app shell + font + aset, antrean tidak hilang saat aplikasi ditutup paksa │
+│  PrinterTransport (ESC/POS) ──► printer Bluetooth 58 mm                                    │
+└──────────────────────────────────────────┬─────────────────────────────────────────────────┘
+                                           │ HTTPS
+┌──────────────────────────────────────────▼─────────────────────────────────────────────────┐
+│  API Hono (Node) ── modul: auth, sync, catalog, sales, shifts, void, reports, audit        │
+│  PaymentProvider (mock sekarang, penyedia nyata kemudian)                                   │
+│  PostgreSQL (RLS per tenant)  ·  CLI provisioning  ·  cadangan harian ke penyimpanan objek │
+└─────────────────────────────────────────────────────────────────────────────────────────────┘
+        ▲
+        │ HTTPS (online saja)
+   HP pemilik (PWA, layar Owner): laporan lintas gerai dihitung di server
+```
+
+Dua mode layar mengikuti desain: tablet (kasir dan pemilik di meja kasir) dan HP (hanya pemilik, hanya ringkasan).
+
+## 3. Stack dan alasannya
+
+| Lapisan | Pilihan | Alasan |
+| --- | --- | --- |
+| Bahasa | TypeScript di semua paket | Satu bahasa untuk klien dan server. Aturan domain (hitung keranjang, diskon, kas seharusnya, validasi mutasi, templat teks audit) ditulis sekali di `packages/shared` dan dipakai kedua sisi. |
+| Klien | PWA: React, Vite, Tailwind, TanStack Router | Rilis cepat tanpa toko aplikasi (usulan PRD). Bundel kecil untuk HP RAM 3 GB. |
+| Basis data lokal | IndexedDB lewat Dexie | Stabil di Chrome Android kelas bawah, tanpa syarat cross-origin isolation. SQLite-WASM/OPFS lebih ekspresif tetapi lebih berat dan lebih rapuh di perangkat target. Laporan dihitung di server, jadi klien tidak butuh SQL agregat. Dievaluasi ulang di spike irisan 0. |
+| Offline | Service worker (Workbox), `navigator.storage.persist()`, Background Sync bila tersedia | Antrean harus tahan aplikasi ditutup paksa. |
+| Font | Inter dan Space Grotesk dihosting sendiri dan di-precache | Desain memuat font dari CDN; aplikasi harus jalan offline. Tampilan tidak berubah. |
+| API | Hono di Node, zod, Drizzle ORM | Ringan dan bertipe; skema zod dibagi dengan klien. |
+| Basis data server | PostgreSQL | Transaksi ACID, Row-Level Security untuk multi-tenant, indeks parsial untuk aturan "satu shift aktif per laci" dan "satu void aktif per transaksi", jsonb untuk metadata audit. |
+| Job latar | pg-boss, hanya bila dibutuhkan | Tanpa Redis. Dipakai untuk notifikasi push dan cadangan bila perlu. |
+| Pembayaran | Antarmuka `PaymentProvider` (`createQris`, `getStatus`, `parseWebhook`) dengan implementasi mock | Penyedia belum dipilih. Ganti penyedia berarti ganti implementasi, bukan ubah alur. |
+| Printer | `PrinterTransport` + encoder ESC/POS TypeScript | Lihat 3.2. |
+| Pengujian | Vitest, Playwright, uji properti untuk sinkronisasi | Risiko terbesar proyek ada di sinkronisasi dan cetak. |
+
+### 3.1 Multi-tenant
+
+Satu basis data dan satu skema. Setiap tabel bertenant punya `tenant_id` dan RLS aktif dengan `SET LOCAL app.tenant_id` di setiap transaksi. Foreign key komposit `(tenant_id, id)` mencegah rujukan lintas tenant. Satu uji otomatis membuktikan tenant A tidak dapat membaca atau menulis data tenant B. Basis data per tenant ditolak karena terlalu mahal untuk paket Gratis.
+
+### 3.2 Printer Bluetooth
+
+Web Bluetooth hanya mendukung BLE, sedangkan banyak printer thermal 58 mm murah memakai Bluetooth Classic (SPP). Dukungan Web Serial lewat Bluetooth di Chrome Android perlu diverifikasi.
+
+Irisan 0 menjalankan spike pada printer thermal 58 mm ESC/POS yang umum dan memutuskan:
+
+- (a) Web Bluetooth saja, atau
+- (b) cangkang Android tipis (Capacitor) dengan plugin SPP, atau
+- (c) keduanya.
+
+Encoder ESC/POS meniru tata letak struk di desain (lebar 300 px, 32 karakter pada 58 mm): nama usaha di tengah, garis putus, nomor dan waktu, "Kasir:", baris item (`qty x harga`, jumlah), TOTAL, "Bayar", "Ref:" bila ada, cap VOID bila void, "Terima kasih". Pemilihan perangkat memakai pemilih sistem; tidak ada layar pasangan di desain. Cadangan bila cetak gagal: kirim teks struk ke WhatsApp.
+
+### 3.3 Autentikasi dan PIN
+
+PIN 4 digit hanya punya 10.000 kemungkinan, jadi PIN bukan kredensial utama.
+
+- Perangkat didaftarkan lewat tautan aktivasi sekali pakai dan memegang token perangkat yang dapat dicabut. Hanya perangkat terpercaya menampilkan layar masuk.
+- PIN membuka pengguna di dalam perangkat. Hash PIN disimpan di perangkat untuk login offline (PBKDF2 lewat WebCrypto, garam per pengguna) dan argon2id di server.
+- Penguncian: 5 kali salah berturut-turut mengunci akun 5 menit. Penghitung ada di perangkat (berlaku offline) dan di server (digabung saat sinkron). Pemilik dapat membuka kunci; karena tidak ada layarnya di desain, pembukaan kunci lewat CLI sampai didesain.
+- Risiko yang diterima: bila perangkat dikuasai, hash lokal dapat ditebak offline. Mitigasi: KDF lambat, hanya pengguna di gerai itu yang ada di perangkat, token perangkat dicabut lewat CLI.
+
+### 3.4 Hosting dan biaya
+
+Kontainer tanpa vendor terkunci. Wilayah Singapura selama pengembangan, pindah ke Jakarta bila perlu setelah ada pelanggan. Anggaran sementara maksimal Rp500 ribu per bulan (satu VM atau PaaS kecil dengan PostgreSQL, ditambah penyimpanan objek untuk cadangan). Cadangan harian `pg_dump` ke penyimpanan objek; uji pemulihan di irisan 14. Penyedia dipilih di irisan 0. Tinjauan UU PDP dilakukan sebelum rilis publik.
+
+## 4. Skema database
+
+Aturan umum: ID berupa UUIDv7 (dibuat di klien untuk data transaksional). Uang berupa `bigint` rupiah tanpa desimal. Waktu berupa `timestamptz` UTC; `business_date` (tanggal di zona waktu outlet) dihitung server saat ingest. Tabel master memakai soft delete. Tabel fakta bersifat hanya-tambah.
+
+### 4.1 Tenant dan akses
+
+| Tabel | Kolom kunci | Catatan |
+| --- | --- | --- |
+| `tenants` | nama usaha, paket (`free`/`usaha`/`tumbuh`), status | Batas paket (50 produk, 1 perangkat laci untuk Gratis) ditegakkan di CLI provisioning dan saat aktivasi perangkat laci. HP pemilik tidak dihitung. |
+| `outlets` | tenant, nama, kode pendek, alamat, `timezone` | Skema multi-outlet sejak awal; outlet baru lewat CLI. |
+| `registers` (laci) | outlet, nama, kode | Satu laci terikat satu perangkat. |
+| `devices` | outlet, `kind` (`register`/`owner`), `register_id` (hanya untuk `register`), nama, `token_hash`, `last_seen_at`, `revoked_at` | Token perangkat; aktivasi lewat tautan sekali pakai. Batas perangkat paket menghitung `kind = 'register'` saja. |
+| `device_activations` | `token_hash`, perangkat, `expires_at`, `used_at` | Sekali pakai dan kedaluwarsa singkat. |
+| `users` | tenant, nama, `role` (`owner`/`manager`/`cashier`), `pin_hash`, `pin_failed_count`, `locked_until`, aktif | `manager` dicadangkan di enum; tanpa UI dan tanpa logika izin sampai ada desain. |
+| `user_outlets` | pengguna, outlet | Outlet yang boleh diakses. |
+| `work_schedules` | pengguna, label ("Pagi"), `start_minute`, `end_minute` | Jendela masuk mulai 30 menit sebelum jam mulai (sesuai desain). Pemilik tidak punya jadwal ("Akses penuh"). |
+
+### 4.2 Katalog
+
+| Tabel | Kolom kunci |
+| --- | --- |
+| `categories` | nama, urutan (desain: Kopi, Non-kopi, Makanan, Camilan; "Semua" adalah filter, bukan data) |
+| `products` | nama, kategori, harga, harga modal, barcode, SKU, aktif, urutan |
+| `modifier_groups` | nama (Ukuran, Gula, Tambahan), `selection` (`single`/`multi`), wajib |
+| `modifier_options` | grup, nama, selisih harga, bawaan (Reguler, Normal), urutan |
+| `product_modifier_groups` | produk, grup |
+
+Kolom foto ditambahkan saat desain CRUD produk ada (desain memakai ikon per kategori).
+
+### 4.3 Penjualan (hanya-tambah)
+
+| Tabel | Kolom kunci | Catatan |
+| --- | --- | --- |
+| `transactions` | ID klien, outlet, register, shift, kasir, perangkat, `receipt_no` (integer per laci), `discount_percent`, subtotal, diskon, total, `business_date`, `client_created_at`, `server_received_at`, `device_seq`, `status` (`completed`/`void`) | Tampil sebagai `#n`; awalan laci hanya bila outlet punya lebih dari satu laci. Unik `(register_id, receipt_no)`. Trigger menolak perubahan kolom selain `status`. |
+| `transaction_items` | transaksi, produk, nama, `detail` (teks tampil), harga satuan, **harga modal saat itu**, kuantitas, total baris | Salinan harga membuat laporan dan struk lama tetap benar; harga modal dibutuhkan untuk laba kotor. |
+| `transaction_item_modifiers` | item, grup, opsi, selisih harga | Snapshot nama dan harga. |
+| `payments` | transaksi, `method` (`tunai`/`qris`/`debit`/`transfer`), jumlah, uang diterima, referensi, `provider_ref` | Satu pembayaran per transaksi di v1. |
+
+### 4.4 Void
+
+`void_requests`: transaksi, pengaju, alasan, `pin_confirmed_locally`, `status` (`pending`/`approved`/`rejected`), penyetuju, waktu. Indeks unik parsial pada `transaction_id` untuk status `pending` dan `approved`. Permintaan yang ditolak boleh diajukan lagi (sesuai tombol void yang aktif kembali di desain). `transactions.status` berubah menjadi `void` hanya saat persetujuan. Transaksi tidak pernah dihapus.
+
+### 4.5 Shift
+
+| Tabel | Kolom kunci | Catatan |
+| --- | --- | --- |
+| `shifts` | register, kasir, `opened_at`, `closed_at`, modal awal, kas seharusnya, kas fisik, selisih, `conflict` | Indeks unik parsial `(register_id) WHERE closed_at IS NULL`. |
+| `cash_movements` | shift, arah (masuk/keluar), jumlah, keterangan | Keterangan bawaan "Kas masuk" atau "Kas keluar" seperti di desain. |
+
+Kas seharusnya = modal awal + penjualan tunai + kas masuk − kas keluar (transaksi void tidak dihitung).
+
+### 4.6 Audit dan sinkronisasi
+
+| Tabel | Kolom kunci | Catatan |
+| --- | --- | --- |
+| `audit_log` | tenant, pelaku, nama pelaku (salinan), aksi, objek, `meta` jsonb, waktu, perangkat | Hanya-tambah: UPDATE dan DELETE dicabut dan ada trigger penolak. Teks Indonesia dirender dari templat berdasarkan contoh di desain. |
+| `applied_mutations` | `mutation_id` (PK), perangkat, `device_seq`, tipe, hasil, alasan | Idempotensi push. |
+| `change_log` | tenant, `seq`, entitas, ID, operasi | `seq` dari `tenant_counters` dalam transaksi yang sama dengan perubahan, agar tidak berlubang. |
+| `tenant_counters` | tenant, `seq` terakhir | |
+
+**Tidak dibuat:** `customers`, `receivable_entries`, tabel stok, `product_outlet_prices`, pengaturan struk, `invoices` dan `subscriptions` (menunggu desain), kolom foto.
+
+### 4.7 Laporan
+
+Dihitung dari `transactions`, `transaction_items`, dan `payments` dengan indeks `(outlet_id, business_date)`; transaksi void dikecualikan. Laba kotor = jumlah (harga satuan − harga modal saat itu) × kuantitas, setelah diskon. Tabel rollup baru ditambahkan bila pengukuran menunjukkan perlu; 5.000 transaksi per hari per outlet masih nyaman untuk agregasi langsung.
+
+## 5. Strategi sinkronisasi offline
+
+### 5.1 Prinsip
+
+- Klien menulis ke Dexie dan tabel `outbox` dalam **satu transaksi IndexedDB**, jadi tidak ada keadaan setengah tersimpan.
+- Penjualan yang sudah terjadi di meja kasir tidak pernah ditolak server.
+- Master data (produk, harga, pengguna, modifier, jadwal) hanya mengalir **dari server ke klien**; edit hanya terjadi online di sisi server. Jadi tidak ada konflik tulis klien untuk master data.
+
+### 5.2 Push (klien ke server)
+
+Mutasi: `{ mutation_id (UUIDv7), device_id, device_seq, type, payload, schema_version, client_ts }`.
+
+| Tipe | Isi |
+| --- | --- |
+| `sale.create` | Transaksi, item, modifier, dan pembayaran dalam satu mutasi |
+| `shift.open`, `shift.close` | Modal awal; kas fisik dan selisih |
+| `cash.add` | Kas masuk atau keluar dengan keterangan |
+| `void.request` | Alasan; PIN kasir sudah diverifikasi lokal |
+| `void.decide` | Setujui atau tolak (oleh pemilik) |
+| `audit.log` | Login, logout, login di luar jadwal |
+
+`POST /sync/push` mengirim batch berurutan. Server menerapkan menurut `device_seq` dalam satu transaksi Postgres per mutasi dan menolak duplikat lewat `applied_mutations`. Balasan per mutasi: `applied`, `duplicate`, atau `rejected(alasan)`. Klien mengulang dengan exponential backoff. Pemicu: event online, aplikasi dibuka, Background Sync, timer saat aktif. Mutasi `rejected` masuk antrean "perlu tindakan"; itulah dasar metrik "kegagalan sinkron" PRD (target di bawah 0,1%).
+
+### 5.3 Pull (server ke klien)
+
+`GET /sync/pull?since=<seq>` mengembalikan baris `change_log` milik tenant dan outlet perangkat. Pada aktivasi atau bila kursor kedaluwarsa, klien mengambil snapshot: katalog, pengguna gerai, shift terbuka, dan transaksi 30 hari terakhir. Transaksi lokal yang sudah tersinkron dan lebih tua dari 30 hari dipangkas. Tablet membaca Riwayat dari data lokal. Layar Owner di HP memakai API laporan (online saja).
+
+### 5.4 Aturan konflik dan invarian
+
+| Hal | Aturan |
+| --- | --- |
+| Fakta hanya-tambah (transaksi, pembayaran, kas, void, audit) | Tidak ada konflik. Insert idempoten per ID klien. |
+| Satu shift aktif per laci | Dijaga secara konstruksi: laci terikat satu perangkat. Indeks unik di server sebagai jaring pengaman. Bila tetap bentrok, shift ditandai `conflict`, transaksi tetap diterima, dan pemilik diberi peringatan. |
+| Nomor `#n` | Penghitung per laci di perangkat. Bila perangkat dipasang ulang, penghitung dilanjutkan dari nilai tertinggi di server. |
+| Void | Kasir mengajukan; transaksi tetap aktif sampai pemilik memutuskan. Pemilik dapat memutuskan di perangkat mana pun setelah permintaan tersinkron. Keputusan mengubah status di server dan tersebar lewat pull. Void ganda pada transaksi yang sama menjadi no-op yang dicatat. |
+| Jam perangkat | Tidak dipercaya untuk urutan; urutan memakai `device_seq`. Server menyimpan `client_created_at` dan `server_received_at` dan menandai selisih besar. |
+| Validasi server | Server menghitung ulang total dan kas seharusnya dengan aturan dari `packages/shared`. Selisih dengan klien diberi penanda audit, tidak ditolak. |
+| Tagihan | Tidak pernah memblokir unggahan penjualan yang sudah terjadi. |
+| Versi | Dexie punya migrasi. Server menerima `schema_version` N dan N−1; klien yang terlalu lama diminta memperbarui setelah antreannya kosong. |
+
+### 5.5 QRIS dan jaringan
+
+Kode QRIS dibuat lewat server (`PaymentProvider.createQris`), jadi hanya online. Offline, tombol konfirmasi nonaktif, kode redup, dan tampil "QRIS memerlukan koneksi internet. Perangkat sedang offline; gunakan metode lain." Konfirmasi tetap manual oleh kasir ("Dana QRIS telah diterima"), sesuai desain. Webhook otomatis tidak dibangun sampai ada penyedia dan desainnya.
+
+### 5.6 Pengujian kekacauan
+
+Harness menjalankan N penjualan acak dengan jaringan putus, paket ganda, urutan terbalik, dan aplikasi dimatikan paksa. Hasil yang diwajibkan: server memuat tepat N transaksi, tanpa duplikat dan tanpa kehilangan. Wajib lulus sebelum pilot.
+
+## 6. Mode tampilan dan token desain
+
+- Token (warna, ukuran, radius, font, teks) diambil dari kedua berkas desain ke `apps/web/src/design/tokens.ts` dan menjadi tema Tailwind. Contoh: aksen `#0B6E4F`, tinta `#1B2421`, latar `#EEF0EE`, garis `#D5DBD7`; target sentuh 44 px; tombol bayar 56 px; keranjang 392 px; navigasi 88 px.
+- Lebar ≥ 768 px: layar kasir dan pemilik versi Main. Lebar < 768 px: pemilik melihat layar Owner; kasir melihat satu kalimat "Gunakan tablet atau layar yang lebih lebar untuk kasir." (tambahan di luar desain).
+- Status jaringan di bilah atas hanya statis (Online, atau Offline dengan jumlah tertunda). Perilaku ketuk untuk beralih di desain adalah simulasi prototipe dan tidak diimplementasikan.
+
+## 7. Struktur folder
+
+```
+laci/
+├─ apps/
+│  ├─ web/                      # PWA
+│  │  └─ src/
+│  │     ├─ app/                # router, shell, service worker, penjaga lebar layar
+│  │     ├─ design/             # tokens.ts, komponen dasar
+│  │     ├─ features/
+│  │     │  ├─ login/           # kartu pengguna, PIN, penguncian
+│  │     │  ├─ jual/            # grid, keranjang, modifier, bayar, sukses
+│  │     │  ├─ riwayat/         # daftar, filter, struk, void, setujui/tolak
+│  │     │  ├─ shift/           # buka, kas masuk/keluar, tutup, daftar shift pemilik
+│  │     │  ├─ ringkasan/       # versi Main (satu gerai)
+│  │     │  ├─ ringkasan-gerai/ # versi Owner (semua gerai, HP)
+│  │     │  └─ audit/
+│  │     ├─ db/                 # skema Dexie, repositori, migrasi
+│  │     ├─ sync/               # outbox, mesin push/pull, penerap perubahan
+│  │     ├─ printing/           # encoder ESC/POS, transport
+│  │     └─ i18n/               # teks Indonesia, format Rupiah
+│  └─ api/
+│     └─ src/
+│        ├─ modules/            # auth, sync, catalog, sales, shifts, void, reports, audit
+│        ├─ db/                 # skema Drizzle, migrasi SQL, kebijakan RLS, trigger
+│        ├─ payments/           # PaymentProvider, mock
+│        ├─ jobs/               # pg-boss (bila perlu)
+│        └─ cli/                # provisioning: tenant, outlet, laci, pengguna, produk, modifier,
+│                               # jadwal, tautan aktivasi, buka kunci PIN, cabut perangkat
+├─ packages/
+│  ├─ shared/                   # skema zod mutasi, uang, hitung keranjang dan diskon, kas seharusnya, templat audit
+│  └─ config/                   # tsconfig, eslint
+├─ e2e/                         # Playwright, uji kekacauan jaringan, daftar periksa kesesuaian desain
+├─ infra/                       # kontainer, deploy, cadangan
+└─ docs/                        # PRD.md, ARCHITECTURE.md, design/ (termasuk screens/), catatan keputusan
+```
+
+Folder `apps/android` dibuat hanya bila spike printer mewajibkannya. `apps/web` dan `apps/api` tidak saling mengimpor; keduanya hanya mengimpor `packages/shared`.
+
+## 8. Urutan pengerjaan (irisan vertikal)
+
+Tiap irisan berjalan dari UI sampai basis data dan bisa didemokan.
+
+**Kriteria umum selesai untuk setiap irisan:**
+
+1. Typecheck dan lint bersih; uji unit dan integrasi lulus.
+2. Layar yang dibangun cocok dengan desain: teks, ukuran, warna, dan perilaku dari berkas desain, dicek lewat daftar periksa gaya terhitung per elemen (Playwright membaca computed style). Perbandingan visual terhadap tangkapan layar berstatus **belum dapat diverifikasi otomatis** sampai `docs/design/screens/` tersedia.
+3. Peristiwa audit terkait tercatat.
+4. Alur berjalan offline bila berlaku.
+5. Tidak ada layar atau teks baru di luar desain, kecuali yang tercatat di 9.3.
+
+| # | Irisan | Rujukan desain | Kriteria selesai |
+| --- | --- | --- | --- |
+| 0 | **Fondasi dan spike.** Monorepo, CI, Postgres, staging, PWA terpasang, token desain, font dihosting sendiri. Spike printer thermal 58 mm ESC/POS. Spike performa di HP RAM 3 GB. | Token dari kedua berkas | CI hijau. PWA dapat dipasang dan terbuka offline. Laporan spike tertulis dan memutuskan transport printer (BLE, SPP lewat cangkang, atau keduanya) serta Dexie atau SQLite. Ketukan ke keranjang terukur di bawah 100 ms pada data uji 14 dan 500 produk. |
+| 1 | **Tenant, RLS, provisioning, aktivasi perangkat, snapshot katalog.** CLI membuat tenant, gerai, laci, pengguna, produk, modifier, jadwal, dan tautan aktivasi. | — (tanpa layar) | Data contoh "Kedai Pelita" (3 pengguna, 14 produk, modifier Ukuran, Gula, Tambahan) masuk lewat CLI. Uji RLS: tenant lain tidak terbaca. Tautan aktivasi hanya berlaku sekali dan kedaluwarsa. Perangkat dengan token menarik snapshot ke Dexie; token dicabut ditolak. Batas Gratis (50 produk, 1 perangkat) ditegakkan. |
+| 2 | **Layar masuk dan kerangka aplikasi.** Kartu pengguna dengan chip status, tombol PIN, navigasi per peran, bilah atas, Keluar, penguncian PIN, audit login/logout/di luar jadwal. | Main: layar masuk, navigasi, bilah atas | Login offline berhasil. PIN salah menampilkan "PIN tidak sesuai. Silakan coba kembali." 5 kali salah menampilkan "Terlalu banyak percobaan. Coba lagi dalam 5 menit." Login di luar jadwal tercatat. Navigasi kasir (Jual, Riwayat, Shift) dan pemilik (Riwayat, Shift, Ringkasan, Audit) sesuai desain. Lebar < 768 px menampilkan kalimat pemberitahuan. |
+| 3 | **Penjualan tunai pertama, ujung ke ujung.** Buka shift dengan modal awal, Jual dasar (ketuk produk), bayar tunai, layar sukses, outbox dan push idempoten. | Main: Shift (buka), Jual, dialog bayar tunai, sukses | Transaksi muncul di server tepat sekali. Tiga ketukan (Bayar, Uang pas, Terima tunai) menyelesaikan penjualan. Tombol bayar terkunci tanpa shift dengan teks "Buka shift terlebih dahulu". Saran uang pas dan pembulatan 10rb/50rb/100rb benar. |
+| 4 | **Pengerasan offline.** Indikator Online / Offline · n tertunda, retry, tahan tutup paksa, harness kekacauan. | Main: pil status jaringan, catatan "Tersimpan di perangkat…" | Uji kekacauan (5.6) lulus: N penjualan acak menghasilkan tepat N transaksi di server. Aplikasi dimatikan paksa tidak menghilangkan antrean. |
+| 5 | **Keranjang lengkap.** Lembar modifier, diskon 10%, tombol −/+ dengan "Urungkan" 4,5 detik, Tahan pesanan dan antrean, pencarian, kategori, tampilan foto atau ringkas. | Main: Jual (grid, keranjang, lembar pilihan) | Harga modifier benar (Besar +4rb, Shot tambahan +5rb, Susu oat +6rb). Antrean dan keranjang dikosongkan saat login dan logout seperti desain. Struk lama tidak berubah setelah harga produk diubah (uji harga snapshot). Kolom cari juga mencocokkan barcode dari pemindai fisik. |
+| 6 | **Pembayaran non-tunai.** QRIS lewat `PaymentProvider` mock (berlaku 5 menit, nonaktif offline), debit, transfer dengan referensi. | Main: dialog bayar (QRIS, Debit, Transfer) | QRIS nonaktif offline dengan teks desain. Referensi tersimpan dan tampil di struk dan riwayat. Mengganti penyedia hanya mengganti implementasi `PaymentProvider`. |
+| 7 | **Shift lengkap.** Ringkasan kas tunai, kas masuk dan keluar, rekap non-tunai, tutup shift dengan selisih dan keluar otomatis, pesan satu shift per laci, daftar shift untuk pemilik. | Main: Shift (kasir dan pemilik), catatan di layar masuk | Selisih lokal sama dengan hitungan server pada skenario offline. Shift kedua di laci yang sama ditolak dengan pesan desain. Teks selisih ("Sesuai…", "Selisih kurang…", "Selisih lebih…") cocok desain. Setelah tutup shift, kasir keluar dan layar masuk menampilkan catatan desain. |
+| 8 | **Riwayat dan lihat struk.** Filter Semua, Tunai, Non-tunai, Void; kasir hanya miliknya, pemilik semua; hanya hari ini. | Main: Riwayat, struk | Filter menghasilkan himpunan yang benar. Struk menampilkan harga saat transaksi. Kolom dan urutan (terbaru di atas) sesuai desain. |
+| 9 | **Cetak struk dan WhatsApp.** Cetak Bluetooth (transport hasil spike) dan kirim teks struk lewat `wa.me`. | Main: layar sukses, struk | Cetak berhasil pada printer yang lolos spike. Kegagalan printer tidak menghalangi transaksi dan tidak menghilangkan struk. Label berubah menjadi "Struk dicetak" seperti desain. |
+| 10 | **Void.** Pengajuan dengan alasan (pilihan atau teks) dan PIN kasir, dialog "Permintaan telah dikirim", status "Void menunggu persetujuan (alasan)", Setujui atau Tolak oleh pemilik. | Main: dialog void, Riwayat | Transaksi tetap aktif sampai disetujui. Ditolak mengaktifkan kembali tombol void. Setiap langkah masuk audit. Void ganda tidak berefek. Transaksi tidak pernah terhapus. |
+| 11 | **Layar Audit pemilik.** | Main: Audit | Teks baris sama dengan contoh di desain untuk semua jenis peristiwa. Hanya hari ini. Uji trigger membuktikan log tidak dapat diubah. |
+| 12 | **Ringkasan pemilik di tablet.** Omzet, jumlah transaksi, rata-rata, laba kotor, omzet per jam, produk terlaris, metode pembayaran. | Main: Ringkasan | Angka cocok dengan hitungan tangan dari data uji. Void tidak dihitung. Laba kotor memakai harga modal saat itu. |
+| 13 | **Ringkasan bisnis di HP (Owner).** Hari ini / 7 hari, total, per gerai yang bisa dibuka, "Perlu tindak lanjut". | Owner | Angka dihitung server lintas gerai. Peringatan selisih kas dan jumlah void tertunda muncul sesuai data. Tampil hanya pada lebar HP untuk pemilik. |
+| 14 | **Kesiapan pilot.** Cadangan dan uji pemulihan, pemantauan sinkron, pembatasan laju, uji beban 5.000 transaksi per hari, notifikasi push untuk pemilik (opsional). | Dialog "Permintaan telah dikirim" | Pemulihan dari cadangan berhasil di staging. Uji beban lulus. Kegagalan sinkron di bawah 0,5% pada uji kekacauan. Tanpa push, lencana permintaan void di Riwayat tetap berfungsi. |
+
+### Menunggu desain (tidak dijadwalkan)
+
+Irisan ini tetap berstatus "menunggu desain" sampai pemilik produk menyediakan desainnya. Sementara itu kebutuhannya dipenuhi CLI provisioning.
+
+| Area | Kebutuhan PRD | Pengganti sementara |
+| --- | --- | --- |
+| Pendaftaran dan onboarding | Daftar, percobaan 14 hari, nama usaha dan satu produk | CLI membuat tenant, gerai, dan pengguna |
+| Produk | CRUD, kategori, foto, tampilan, impor CSV/Excel | CLI atau seed |
+| Pengguna dan jadwal | Kelola kasir, jadwal, pembatasan jadwal ketat | CLI |
+| Perangkat | Aktivasi dan pencabutan | Tautan aktivasi lewat CLI; pencabutan lewat CLI |
+| Tagihan | Langganan, pembayaran, pemulihan akun | Belum ada |
+| Kunci PIN | Pemilik membuka kunci | CLI |
+| Privasi | Ekspor dan hapus data akun | Prosedur manual |
+| Riwayat dan Audit | Filter tanggal | Hanya hari ini |
+| Peran Manajer | Hak akses menengah | Ada di enum skema; tanpa UI dan tanpa logika izin |
+| Persetujuan void di Owner HP | Pemilik yang hanya memegang HP menyetujui atau menolak void | Belum ada; kartu Owner hanya peringatan. Persetujuan hanya lewat Riwayat di tablet |
+| Fase 3 | Multi-outlet (pembuatan), pecah bayar, refund parsial | Belum ada |
+
+## 9. Perbedaan PRD dan desain
+
+Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
+
+### 9.1 Layar dan fitur PRD yang tidak ada di desain (tidak dibangun)
+
+| Item PRD | Keadaan di desain | Perlakuan |
+| --- | --- | --- |
+| Pendaftaran, onboarding, percobaan 14 hari, tagihan, pemulihan akun (P0) | Tidak ada | Menunggu desain; CLI sementara |
+| CRUD produk dan kategori, foto produk, impor CSV/Excel (P0) | Tidak ada; produk memakai ikon per kategori | Menunggu desain; kolom foto ditunda |
+| Kelola pengguna dan jadwal, pembatasan jadwal ketat | Tidak ada | Menunggu desain; CLI |
+| Pemindaian barcode lewat kamera (P0) | Hanya placeholder teks "pindai barcode" | Tanpa kamera; pemindai fisik masuk lewat kolom cari |
+| Diskon per item (P0) | Satu diskon 10% per transaksi | Ikuti desain |
+| Catatan pesanan (P0) | Tidak ada | Tidak dibangun |
+| Geser ke kiri untuk hapus item | Tombol − sampai nol, lalu "Urungkan" | Ikuti desain |
+| Peran Manajer (P0) | Hanya Kasir dan Pemilik | Ada di enum skema; tanpa UI dan tanpa logika izin |
+| Persetujuan void dari HP pemilik | Kartu Owner hanya menampilkan peringatan, tanpa tombol | Menunggu desain; v1 persetujuan hanya di Riwayat (tablet) |
+| Void langsung oleh pemilik yang login | Tombol void tidak tampil untuk pemilik; hanya Setujui dan Tolak pada permintaan kasir | Ikuti desain |
+| Status "Menyinkronkan (n tertunda)" | Hanya Online dan "Offline · n tertunda" | Ikuti desain |
+| Keranjang sebagai panel bawah di HP | Layar kasir hanya tablet | Kasir hanya tablet ≥ 768 px |
+| Riwayat 30 hari dengan filter | Hanya hari ini, tanpa tanggal | Data lokal 30 hari; UI hari ini |
+| Pencabutan perangkat oleh pemilik, ekspor dan hapus data | Tidak ada | Menunggu desain; CLI |
+| Pengaturan struk | Tidak ada | Struk tetap seperti desain |
+
+### 9.2 Perbedaan isi antara PRD dan desain
+
+| Hal | PRD | Desain (dipakai) |
+| --- | --- | --- |
+| Multi-outlet | P1, fase 3 | Layar Owner menampilkan beberapa gerai. Skema multi-outlet ada sejak awal; layar Owner dibangun di irisan 13; pembuatan gerai baru lewat CLI. |
+| Waktu urungkan | 5 detik | 4,5 detik |
+| Nomor transaksi | Tidak ditentukan | `#1031`, penghitung per laci |
+| Isi struk | Tidak ditentukan | Tanpa uang diterima dan kembalian |
+| Konfirmasi QRIS | Dinamis | Konfirmasi manual oleh kasir |
+| Antrean tahan dan keranjang saat logout | Tidak ditentukan | Dikosongkan saat login dan logout |
+| Tempat persetujuan void | Menu Riwayat | Layar Main: Riwayat (final). Kartu Owner menyebut "log audit" dan tetap hanya peringatan. |
+| Teks dialog void vs perilaku | Void tidak menghapus transaksi | Teks dialog: "Masukkan PIN untuk menghapus riwayat transaksi." Perilaku tetap void: transaksi ada, berstatus Void, tampil di filter Void. Teks dipakai apa adanya; pemilik produk akan merevisi teks di desain. |
+| Jadwal masuk | Login di luar jadwal tercatat | Chip "Di luar jadwal"; jendela masuk dimulai 30 menit sebelum jam mulai |
+| Tombol status jaringan | Indikator | Tombol simulasi di prototipe; implementasi hanya indikator |
+| Bahasa void di dialog PIN | "Konfirmasi PIN kasir" | Teks dialog: "Masukkan PIN untuk menghapus riwayat transaksi." Dipakai apa adanya. |
+
+### 9.3 Tambahan di luar desain (harus dilaporkan)
+
+| Tambahan | Teks atau perilaku | Alasan |
+| --- | --- | --- |
+| Pemberitahuan lebar layar | "Gunakan tablet atau layar yang lebih lebar untuk kasir." pada lebar < 768 px untuk kasir | Kasir v1 hanya tablet |
+| Penguncian PIN | 5 salah berturut-turut mengunci akun 5 menit; teks "Terlalu banyak percobaan. Coba lagi dalam 5 menit."; pemilik dapat membuka kunci (sementara lewat CLI) | PIN 4 digit mudah ditebak |
+| Tautan aktivasi perangkat | Satu rute teknis sekali pakai yang membuka layar masuk, tanpa layar baru | Perangkat harus terikat sebelum layar masuk muncul |
+| Font dihosting sendiri | Tampilan tidak berubah | Desain memuat font dari CDN; aplikasi harus jalan offline |
+
+### 9.4 Ketidakkonsistenan dalam desain
+
+- Teks dialog void memakai kata "menghapus riwayat transaksi", sedangkan transaksi tidak pernah dihapus (statusnya menjadi Void). Keputusan: teks dipakai apa adanya, perilaku tetap void; pemilik produk akan merevisi teks di desain.
+- Prototipe tidak memverifikasi nilai PIN pada pengajuan void. Implementasi memverifikasi PIN kasir yang sedang masuk (sesuai PRD).
+- Rentang jam grafik "Omzet per jam" di prototipe tetap 07 sampai 14. Keputusan: implementasi memakai jam pertama transaksi atau 07 (mana yang lebih awal) sampai jam berjalan.
+
+## 10. Risiko dan catatan
+
+| Risiko | Dampak | Penanganan |
+| --- | --- | --- |
+| Sinkronisasi menghasilkan data ganda atau hilang | Kehilangan kepercayaan | Mutasi idempoten, ID klien, uji kekacauan sebelum pilot |
+| Printer Bluetooth tidak stabil | Struk gagal di jam sibuk | Spike irisan 0, cetak ulang satu ketukan, cadangan WhatsApp |
+| Antrean tahan hilang saat kasir keluar | Pesanan tertahan hilang | Persis desain atas keputusan; ditinjau setelah umpan balik pengguna nyata |
+| PIN lokal dapat ditebak bila perangkat dikuasai | Akses tidak sah di perangkat itu | KDF lambat, penguncian, pencabutan token |
+| Banyak layar P0 PRD belum didesain | Rilis publik tertahan | Daftar "Menunggu desain"; irisan 0 sampai 14 tidak bergantung padanya |
+| Kesesuaian visual belum bisa diperiksa otomatis | Penyimpangan kecil lolos | Daftar periksa gaya terhitung; tangkapan layar di `docs/design/screens/` |
+| Anggaran Rp500 ribu per bulan | Pilihan hosting terbatas | Satu VM atau PaaS kecil; tinjau setelah ada pelanggan |
+| Tinjauan UU PDP | Hambatan rilis publik | Tinjauan sebelum rilis publik; data pelanggan minimum |
+
+## 11. Pertanyaan terbuka
+
+Tidak ada yang memblokir irisan 0 sampai 3.
+
+1. **Pembukaan kunci PIN oleh pemilik** tidak punya layar; sementara lewat CLI. Perlu desain bila pemilik harus membukanya sendiri.
+2. **Awalan laci pada nomor transaksi** (keputusan putaran 2 nomor 9): format awalan (misal `A1-#1031`) belum ditentukan desain.
+3. **Penyedia QRIS dan langganan** belum dipilih; berdampak pada konfirmasi otomatis dan penagihan.
+4. **Apakah paket Gratis cukup membiayai dukungan** dan **perlu PPN untuk PKP di v1** (pertanyaan terbuka PRD) tetap belum terjawab.
