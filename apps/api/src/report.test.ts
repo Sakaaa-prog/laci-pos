@@ -1,0 +1,95 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MUTATION_SCHEMA_VERSION, ownerReportSchema, type MutationEnvelope } from "@laci/shared";
+import { createApp } from "./app";
+import { migrate } from "./db/migrate";
+import { withTenant } from "./db/sql";
+import { createOutlet, createRegister, linkDevice, seedKedaiPelita } from "./provisioning";
+import { createTestDb } from "./test-db";
+
+let db: Awaited<ReturnType<typeof createTestDb>>;
+let app: ReturnType<typeof createApp>;
+let seed: Awaited<ReturnType<typeof seedKedaiPelita>>;
+let ownerToken: string;
+let regToken: string;
+let outlet2: string;
+let seq = 0;
+const uid = () => crypto.randomUUID();
+
+const activate = async (token: string) => ((await (await app.request("/devices/activate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })).json()) as { deviceToken: string }).deviceToken;
+const mut = (type: string, payload: unknown): MutationEnvelope => ({ id: uid(), seq: seq++, type, clientTs: Date.now(), schemaVersion: MUTATION_SCHEMA_VERSION, payload });
+const push = (token: string, mutations: MutationEnvelope[]) => app.request("/sync/push", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ mutations }) });
+const get = (token: string) => app.request("/reports/owner", { headers: { Authorization: `Bearer ${token}` } });
+const q = <T>(sql: string, p: unknown[] = []) => withTenant(db, seed.tenantId, async (tx) => (await tx.query<T>(sql, p)).rows);
+
+const item = (name: string, unitPrice: number, cost: number, qty: number) => ({ id: uid(), productId: null, name, detail: "", unitPrice, cost, qty, lineTotal: unitPrice * qty, modifiers: [] });
+const sale = (shiftId: string, registerId: string, cashierId: string, receiptNo: number, items: ReturnType<typeof item>[], method = "tunai") => {
+  const total = items.reduce((a, i) => a + i.lineTotal, 0);
+  return { id: uid(), shiftId, registerId, receiptNo, cashierId, cashierName: "Kasir", createdAt: Date.now(), discountPercent: 0, subtotal: total, discount: 0, total, items, payment: { method, amount: total, tendered: method === "tunai" ? total : null, reference: method === "debit" ? "1234" : null } };
+};
+
+beforeAll(async () => {
+  db = await createTestDb();
+  await migrate(db);
+  app = createApp({ db });
+  seed = await seedKedaiPelita(db);
+  outlet2 = await createOutlet(db, { tenantId: seed.tenantId, name: "Antang", code: "ANT", timezone: "Asia/Makassar" });
+  const reg2 = await createRegister(db, { tenantId: seed.tenantId, outletId: outlet2, name: "Laci Antang", code: "A1" });
+  regToken = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "register", registerId: seed.registerId, name: "Tablet" })).token);
+  const reg2Token = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: outlet2, kind: "register", registerId: reg2 as string, name: "Tablet 2" })).token);
+  ownerToken = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "owner", name: "HP" })).token);
+
+  // Kedai Pelita: 2 Kopi Susu (44.000 tunai) + 3 Es Teh (24.000 debit); satu penjualan void (tidak dihitung); shift ditutup kurang 15.000
+  const s1 = uid();
+  const ds = { shiftId: s1, registerId: seed.registerId, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", label: "Pagi", openedAt: Date.now() - 3600_000, openingCash: 100000 };
+  const a = sale(s1, seed.registerId, seed.users.dimas, 1, [item("Kopi Susu", 22000, 8000, 2)]);
+  const b = sale(s1, seed.registerId, seed.users.dimas, 2, [item("Es Teh Manis", 8000, 2000, 3)], "debit");
+  const v = sale(s1, seed.registerId, seed.users.dimas, 3, [item("Nasi Goreng", 28000, 11000, 9)]);
+  const vreq = { id: uid(), transactionId: v.id, reason: "Salah input", requestedBy: seed.users.dimas, requestedByName: "Dimas Pratama", at: Date.now() };
+  await push(regToken, [mut("shift.open", ds), mut("sale.create", a), mut("sale.create", b), mut("sale.create", v), mut("void.request", vreq), mut("void.decide", { requestId: vreq.id, decision: "approve", decidedBy: seed.users.hendra, decidedByName: "Hendra Wijaya", at: Date.now() })]);
+  // satu permintaan void lain menunggu
+  const w = sale(s1, seed.registerId, seed.users.dimas, 4, [item("Air Mineral", 5000, 2500, 1)]);
+  await push(regToken, [mut("sale.create", w), mut("void.request", { id: uid(), transactionId: w.id, reason: "Retur barang", requestedBy: seed.users.dimas, requestedByName: "Dimas Pratama", at: Date.now() })]);
+  // kas seharusnya 100.000 + 44.000 = 144.000 + 5.000 (Air) = 149.000; dihitung 134.000 → kurang 15.000
+  await push(regToken, [mut("shift.close", { shiftId: s1, registerId: seed.registerId, closedAt: Date.now(), countedCash: 134000, expectedCash: 149000 })]);
+
+  // Antang: 1 penjualan 30.000 hari ini, shift ditutup pas
+  const s2 = uid();
+  await push(reg2Token, [
+    mut("shift.open", { shiftId: s2, registerId: reg2 as string, cashierId: seed.users.rina, cashierName: "Rina Lestari", label: "Siang", openedAt: Date.now() - 3600_000, openingCash: 0 }),
+    mut("sale.create", sale(s2, reg2 as string, seed.users.rina, 1, [item("Latte", 30000, 9500, 1)])),
+    mut("shift.close", { shiftId: s2, registerId: reg2 as string, closedAt: Date.now(), countedCash: 30000, expectedCash: 30000 }),
+  ]);
+});
+afterAll(() => db.close());
+
+describe("GET /reports/owner", () => {
+  it("angka lintas gerai cocok hitungan tangan; void tidak dihitung; urut omzet", async () => {
+    const res = await get(ownerToken);
+    expect(res.status).toBe(200);
+    const r = ownerReportSchema.parse(await res.json());
+    expect(r.outlets.map((o) => o.name)).toEqual(["Kedai Pelita", "Antang"]); // 73.000 vs 30.000
+    const [pelita, antang] = r.outlets;
+    expect(pelita!.today).toMatchObject({ omzet: 44000 + 24000 + 5000, trx: 3, best: { name: "Es Teh Manis", qty: 3 }, cash: { count: 1, short: 15000, over: 0 } });
+    expect(antang!.today).toMatchObject({ omzet: 30000, trx: 1, best: { name: "Latte", qty: 1 }, cash: { count: 0, short: 0, over: 0 } });
+    expect(pelita!.week.omzet).toBe(73000);
+  });
+
+  it("peringatan: selisih kas kurang dan permintaan void menunggu", async () => {
+    const r = ownerReportSchema.parse(await (await get(ownerToken)).json());
+    expect(r.shortfalls).toEqual([{ outlet: "Kedai Pelita", cashier: "Dimas Pratama", amount: 15000 }]);
+    expect(r.pendingVoids).toEqual([{ outlet: "Kedai Pelita", count: 1 }]);
+  });
+
+  it("hanya perangkat pemilik; tanpa token ditolak", async () => {
+    expect((await get(regToken)).status).toBe(403);
+    expect((await app.request("/reports/owner")).status).toBe(401);
+  });
+
+  it("tenant lain tidak ikut terhitung", async () => {
+    await seedKedaiPelita(db); // tenant kedua dengan outlet bernama sama
+    const r = ownerReportSchema.parse(await (await get(ownerToken)).json());
+    expect(r.outlets).toHaveLength(2);
+    expect(r.outlets.reduce((a, o) => a + o.today.omzet, 0)).toBe(103000);
+    expect((await q("SELECT 1 FROM outlets")).length).toBe(2);
+  });
+});

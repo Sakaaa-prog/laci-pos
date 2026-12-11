@@ -7,3 +7,4 @@ export * from "./audit";
 export * from "./cart";
 export * from "./mutations";
 export * from "./shift";
+export * from "./report";

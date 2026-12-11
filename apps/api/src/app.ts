@@ -5,6 +5,7 @@ import { activateDevice, authenticateDevice, type DeviceContext } from "./module
 import { MockPaymentProvider, type PaymentProvider } from "./payments/provider";
 import { processPush } from "./modules/push";
 import { buildSnapshot } from "./modules/sync";
+import { buildOwnerReport } from "./modules/reports";
 
 export interface AppDeps {
   db: SqlRunner;
@@ -46,6 +47,11 @@ export function createApp(deps: AppDeps) {
   authed.post("/sync/push", async (c) => {
     const r = await processPush(deps.db, c.get("device"), await c.req.json().catch(() => null));
     return r.ok ? c.json({ results: r.results }) : c.json({ error: "invalid" }, 400);
+  });
+  authed.get("/reports/owner", async (c) => {
+    const device = c.get("device");
+    if (device.kind !== "owner") return c.json({ error: "forbidden" }, 403);
+    return c.json(await buildOwnerReport(deps.db, device));
   });
   authed.post("/payments/qris", async (c) => {
     const device = c.get("device");

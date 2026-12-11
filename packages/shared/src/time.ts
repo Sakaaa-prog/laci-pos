@@ -26,6 +26,12 @@ export function formatDateTimeLabel(date: Date, timeZone: string): string {
   return `${DAYS[p.weekday]} ${p.day} ${MONTHS[p.month - 1]} ${p.year} · ${formatClock(date, timeZone)}`;
 }
 
+/** "Jum 11 Des 2026" (header Ringkasan bisnis di HP). */
+export function formatDateLabel(date: Date, timeZone: string): string {
+  const p = parts(date, timeZone);
+  return `${DAYS[p.weekday]} ${p.day} ${MONTHS[p.month - 1]} ${p.year}`;
+}
+
 /** Tanggal bisnis (YYYY-MM-DD) di zona waktu outlet. */
 export function businessDate(date: Date, timeZone: string): string {
   const p = parts(date, timeZone);
