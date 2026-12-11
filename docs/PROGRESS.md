@@ -205,10 +205,16 @@ Keputusan disetujui: (1) kunci PIN kasir tetap lokal per perangkat, (2) selisih 
 - Selisih jam: snapshot kini memuat `serverNow`; `applySnapshot` menyimpan selisih (jam server dikurangi jam perangkat) di `features/login/clock.ts` dan `isLocked` membandingkan waktu buka kunci server dengan `lockedAt` yang digeser selisih itu. Utang kecil: selisih hanya di memori, jadi setelah muat ulang tanpa koneksi sampai snapshot pertama selisih dianggap nol (perilaku lama).
 - Panduan uji manual layar Pengguna ditambahkan di `docs/UJI-MANUAL.md`.
 
+## Irisan 26: Penyimpanan foto S3-kompatibel
+
+Selesai: `apps/api/src/storage/s3.ts` (`S3ObjectStorage` dengan tanda tangan AWS SigV4 buatan sendiri tanpa SDK, diuji terhadap contoh resmi AWS), `storage/factory.ts` (`createStorage(env)`: `STORAGE_DRIVER` kosong/`local` tetap bawaan, `s3` butuh bucket dan kunci, konfigurasi kurang gagal saat start), `server.ts` memakainya. Tes dengan tiruan S3 (`storage/s3.test.ts`), tanpa akun asli. Batas JPG/PNG 2 MB dan audit menu tidak disentuh (ada di `modules/menu.ts`, bekerja lewat antarmuka `ObjectStorage`).
+Belum diuji: akun R2/S3 sungguhan (menunggu kredensial).
+
 ## Keputusan otomatis
 
 - E2E dikeluarkan dari CI GitHub (sesuai permintaan: hanya lint, `pnpm check`, tes unit). Alasan: tanpa rahasia dan hemat menit; e2e tetap dijalankan lokal tiap irisan.
 - Wadah API menjalankan TypeScript lewat `tsx` (seperti `pnpm start`) alih-alih mengompilasi. Alasan: `build` API hanya mengecek tipe; paling kecil risikonya dan mudah dibatalkan.
+- Tanda tangan SigV4 ditulis sendiri (±40 baris) alih-alih memasang `@aws-sdk/client-s3`. Alasan: menghindari puluhan paket dan permukaan serangan rantai pasok; diuji dengan vektor resmi AWS dan mudah diganti SDK nanti karena antarmuka `ObjectStorage` tetap.
 - `docker compose up -d` bawaan tetap hanya menyalakan Postgres (aplikasi di profil `app`). Alasan: tidak mengubah perintah di CLAUDE.md.
 
 (Dicatat selama pengerjaan tanpa pemilik produk di tempat; tiap butir: keputusan dan alasan.)

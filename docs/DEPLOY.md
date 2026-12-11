@@ -17,7 +17,7 @@ Salin `.env.example` ke `.env` (sudah diabaikan git; jangan di-commit).
 | `APP_URL` | untuk CLI | Alamat publik PWA, dipakai tautan aktivasi dari CLI provisioning. |
 | `OPS_TOKEN` | opsional | Mengaktifkan `/ops/metrics` (`Authorization: Bearer`). Rute ini tidak diteruskan Caddy; akses dari dalam server. `openssl rand -hex 32`. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | opsional | Notifikasi push void. Ketiganya harus terisi, kalau tidak push mati. Buat: `docker compose -f infra/docker-compose.prod.yml run --rm api pnpm vapid`. Kunci privat hanya di `.env`. `VAPID_SUBJECT` berupa `mailto:` kontak operator. Mengganti kunci membuat semua langganan lama tidak berlaku (pengguna mengaktifkan ulang). |
-| `STORAGE_DRIVER`, `OBJECT_DIR`, `S3_*` | opsional | Penyimpanan foto menu: `local` (bawaan, volume `laci-objects`) atau `s3` (irisan 26). |
+| `STORAGE_DRIVER`, `OBJECT_DIR`, `S3_*` | opsional | Penyimpanan foto menu: `local` (bawaan, volume `laci-objects`) atau `s3`. Untuk `s3` wajib `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`; `S3_REGION` (R2: `auto`), `S3_ENDPOINT` (R2/MinIO; kosong untuk AWS), `S3_FORCE_PATH_STYLE`. Bucket tetap privat: foto disajikan API lewat `/media`. Kunci akses cukup izin baca, tulis, hapus pada bucket itu. Konfigurasi kurang membuat API gagal start. Foto lama di folder lokal tidak dipindahkan otomatis; salin isi `OBJECT_DIR` ke bucket dengan kunci objek yang sama bila beralih. |
 | `SITE_ADDRESS` | ya | Nama domain (Caddy mengurus sertifikat) atau `http://localhost:8080` untuk uji lokal. |
 
 ## 2. HTTPS
