@@ -7,7 +7,8 @@ import { printReceipt } from "../../printing/actions";
 import { useToast } from "../../ui/Toast";
 import { PRINT_FAILED } from "../jual/DoneDialog";
 import { receiptLabel } from "../jual/sales";
-import { FILTERS, itemSummary, METHOD_LABEL, visibleTransactions, type RiwayatFilter } from "./filter";
+import { FILTERS, METHOD_LABEL, visibleTransactions, type RiwayatFilter } from "./filter";
+import { ItemsCell } from "./ItemsCell";
 import { Receipt } from "./Receipt";
 import { decideVoid, pendingByTx } from "./void";
 import { VoidDialog } from "./VoidDialog";
@@ -68,14 +69,13 @@ export function RiwayatScreen({ timeZone, tenantName, registerCode, registerCoun
           {rows.map((t) => {
             const req = pending.get(t.id);
             const isVoid = t.status === "void" || !!req;
-            const summary = (t.status === "void" ? "Void disetujui · " : req ? `Void menunggu persetujuan (${req.reason}) · ` : "") + itemSummary(t);
             return (
             <div key={t.id} className="border-b border-line-faint">
-              <div className={`${cols} min-h-[52px] items-center py-1`}>
+              <div className={`${cols} min-h-[52px] items-center py-2`}>
                 <span className="num font-semibold">{label(t)}</span>
                 <span className="num text-muted">{formatClock(new Date(t.createdAt), timeZone)}</span>
                 <span className="truncate">{t.cashierName.split(" ")[0]}</span>
-                <span className="truncate">{summary}</span>
+                <ItemsCell tx={t} pendingReason={req ? req.reason : null} />
                 <span>{METHOD_LABEL[t.method]}</span>
                 <span className={`num text-right font-semibold ${t.status === "void" ? "line-through" : ""}`}>{formatRupiah(t.total)}</span>
                 <button aria-label="Lihat struk" title="Lihat struk" onClick={() => {

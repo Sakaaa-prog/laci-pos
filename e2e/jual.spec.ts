@@ -399,7 +399,7 @@ test("void: kasir mengajukan dengan alasan dan PIN, pemilik menolak lalu menyetu
     await sent.getByRole("button", { name: "Mengerti" }).click();
   };
   await ajukan("Salah input");
-  await expect(row).toContainText("Void menunggu persetujuan (Salah input) · 1× Es Teh Manis");
+  await expect(row).toContainText("Void menunggu persetujuan · Alasan: Salah input");
   await expect(row.getByRole("button", { name: "Void transaksi" })).toBeDisabled();
   await page.getByRole("button", { name: "Void", exact: true }).click();
   await expect(row).toBeVisible();
@@ -426,7 +426,7 @@ test("void: kasir mengajukan dengan alasan dan PIN, pemilik menolak lalu menyetu
   await expect(page.getByRole("status")).toContainText("disetujui.");
   await page.getByRole("button", { name: "Void", exact: true }).click();
   const vrow = page.locator("div.min-h-\\[52px\\]").first();
-  await expect(vrow).toContainText("Void disetujui · 1× Es Teh Manis");
+  await expect(vrow).toContainText("Void disetujui");
   await page.getByRole("button", { name: "Tunai", exact: true }).click();
   await expect(page.getByText("Tidak ada transaksi untuk filter ini.")).toBeVisible();
 

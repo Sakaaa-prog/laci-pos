@@ -96,6 +96,10 @@ Desain diperbarui (commit `1a75dfa`). Irisan 16 sampai 20 menerapkannya satu per
 ### Sinkron teks desain kecil (selesai, sebelum irisan 18)
 - Teks dialog PIN void "Masukkan PIN untuk mengajukan pembatalan (void) transaksi.", dialog "Permintaan telah dikirim" "Pembatalan (void) transaksi … menunggu persetujuan pemilik. Permintaan diteruskan ke pemilik beserta notifikasi.", catatan tutup shift tanpa titik ganda, toast gagal cetak "Struk belum tercetak. Periksa sambungan printer Bluetooth, lalu coba lagi." (disetujui pemilik produk; ARCHITECTURE 9.3 dan 9.4 diperbarui). Subjudul Audit "…perubahan menu…" ikut irisan 20.
 
+### Irisan 18: Tampilan baris Riwayat (selesai)
+- Selesai: kolom Item memakai `ItemsCell` (tidak dipotong, `overflow-wrap:anywhere`, tinggi mengikuti isi); status void di baris tersendiri di atas daftar item ("Void disetujui" merah #A3231B; "Void menunggu persetujuan · Alasan: …" cokelat #7A4300, 12 px tebal); padding baris 8 px, tinggi minimum 52 px; kolom Kasir tetap dipotong seperti desain. Uji tampilan (jsdom): pesanan 10 item dengan alasan panjang tanpa spasi → teks utuh, tag elemen terpisah, tak ada kelas `truncate`/`nowrap`/`overflow-hidden`. e2e disesuaikan dengan teks baru.
+- Batas uji: jsdom tidak menghitung tata letak, jadi pengukuran tinggi nyata dan perbandingan visual belum otomatis (tetap menunggu tangkapan layar).
+
 ## Menunggu pengguna
 - Setujui atau tolak tambahan di luar desain: toast gagal cetak "Struk belum tercetak..." (ARCHITECTURE 9.3, status menunggu persetujuan).
 - Perbedaan desain yang perlu dilaporkan: titik ganda pada catatan layar masuk saat selisih nol (irisan 7); teks dialog void "menghapus riwayat transaksi" padahal perilakunya void (9.4); catatan kaki "Data contoh untuk prototipe." tidak ditampilkan di Owner (irisan 13).
