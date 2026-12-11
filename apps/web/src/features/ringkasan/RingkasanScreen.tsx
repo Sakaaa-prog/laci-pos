@@ -3,6 +3,7 @@ import { formatRupiah } from "@laci/shared";
 import { db, type TxRow } from "../../db/schema";
 import { useNow } from "../../ui/useNow";
 import { METHOD_LABEL } from "../riwayat/filter";
+import { MonthlyCard } from "./MonthlyCard";
 import { shortRupiah, summarize } from "./summary";
 
 const NO_ROWS: TxRow[] = [];
@@ -28,7 +29,7 @@ export function RingkasanScreen({ timeZone }: { timeZone: string }) {
         <Kpi label="Jumlah transaksi" value={String(s.count)} />
         <Kpi label="Rata-rata per transaksi" value={formatRupiah(s.average)} />
       </div>
-      <div className="flex min-h-0 flex-1 gap-4">
+      <div className="flex min-h-[640px] flex-[1_0_auto] gap-4">
         <section className="flex min-w-0 flex-[1.3] flex-col rounded-xl border border-line bg-white p-5">
           <div className="font-bold">Omzet per jam</div>
           <div className="mb-3 text-[13px] text-muted">Jam berjalan ditandai warna lebih tua</div>
@@ -74,6 +75,7 @@ export function RingkasanScreen({ timeZone }: { timeZone: string }) {
               </div>
             ))}
           </section>
+          <MonthlyCard year={now.getFullYear()} />
         </div>
       </div>
     </div>

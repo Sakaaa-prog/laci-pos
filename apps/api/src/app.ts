@@ -5,7 +5,7 @@ import { activateDevice, authenticateDevice, type DeviceContext } from "./module
 import { MockPaymentProvider, type PaymentProvider } from "./payments/provider";
 import { processPush } from "./modules/push";
 import { buildSnapshot } from "./modules/sync";
-import { buildOwnerReport } from "./modules/reports";
+import { buildMonthlyReport, buildOwnerReport } from "./modules/reports";
 import { createLimiter, rateLimit } from "./lib/rateLimit";
 import { newMetrics, recordPush, renderMetrics } from "./lib/metrics";
 
@@ -92,6 +92,7 @@ export function createApp(deps: AppDeps) {
     if (device.kind !== "owner") return c.json({ error: "forbidden" }, 403);
     return c.json(await buildOwnerReport(deps.db, device));
   });
+  authed.get("/reports/monthly", async (c) => c.json(await buildMonthlyReport(deps.db, c.get("device"))));
   authed.post("/payments/qris", limited(rateLimit(qrisLimiter, (c) => (c.get("device") as DeviceContext).deviceId)), async (c) => {
     const device = c.get("device");
     if (device.kind !== "register") return c.json({ error: "forbidden" }, 403);

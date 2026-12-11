@@ -17,3 +17,20 @@ export const ownerReportSchema = z.object({
 });
 export type OwnerReport = z.infer<typeof ownerReportSchema>;
 export type OwnerPeriod = z.infer<typeof period>;
+
+/** Omzet per bulan untuk tahun berjalan (tanggal bisnis di zona waktu gerai; void tidak dihitung). `months[0]` = Januari. */
+export const monthlyReportSchema = z.object({
+  year: z.number().int(),
+  /** Bulan berjalan di zona waktu gerai, 1 sampai 12. */
+  currentMonth: z.number().int().min(1).max(12),
+  months: z.array(n).length(12),
+});
+export type MonthlyReport = z.infer<typeof monthlyReportSchema>;
+
+export const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"] as const;
+
+/** Label grafik bulanan: juta rupiah satu desimal, koma sebagai pemisah ("34,0"). */
+export function formatJuta(rupiah: number): string {
+  const tenths = Math.round(rupiah / 100_000);
+  return `${Math.trunc(tenths / 10)},${Math.abs(tenths % 10)}`;
+}

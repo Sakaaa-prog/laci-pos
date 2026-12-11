@@ -1,4 +1,4 @@
-import { ownerReportSchema, type OwnerPeriod, type OwnerReport } from "@laci/shared";
+import { monthlyReportSchema, ownerReportSchema, type MonthlyReport, type OwnerPeriod, type OwnerReport } from "@laci/shared";
 import { withTenant, type SqlRunner } from "../db/sql";
 import type { DeviceContext } from "./devices";
 
@@ -43,5 +43,27 @@ export async function buildOwnerReport(db: SqlRunner, ctx: DeviceContext): Promi
     }
     result.outlets.sort((a, b) => b.today.omzet - a.today.omzet || a.name.localeCompare(b.name));
     return ownerReportSchema.parse(result);
+  });
+}
+
+/**
+ * Omzet bulanan tahun berjalan, dihitung server dari transaksi (void tidak dihitung). Tahun dan bulan berjalan
+ * mengikuti zona waktu gerai perangkat; perangkat laci melihat gerainya sendiri, HP pemilik melihat semua gerai.
+ */
+export async function buildMonthlyReport(db: SqlRunner, ctx: DeviceContext): Promise<MonthlyReport> {
+  return withTenant(db, ctx.tenantId, async (tx) => {
+    const tz = (await tx.query<{ timezone: string }>("SELECT timezone FROM outlets WHERE id = $1", [ctx.outletId])).rows[0]!.timezone;
+    const now = (await tx.query<{ y: number; m: number }>("SELECT extract(year FROM (now() AT TIME ZONE $1))::int AS y, extract(month FROM (now() AT TIME ZONE $1))::int AS m", [tz])).rows[0]!;
+    const outlet = ctx.kind === "owner" ? null : ctx.outletId;
+    const rows = (
+      await tx.query<{ m: number; total: string }>(
+        `SELECT extract(month FROM business_date)::int AS m, sum(total) AS total FROM transactions
+          WHERE status <> 'void' AND ($1::uuid IS NULL OR outlet_id = $1) AND extract(year FROM business_date) = $2 GROUP BY 1`,
+        [outlet, now.y],
+      )
+    ).rows;
+    const months = Array<number>(12).fill(0);
+    for (const r of rows) months[r.m - 1] = Number(r.total);
+    return monthlyReportSchema.parse({ year: now.y, currentMonth: now.m, months });
   });
 }

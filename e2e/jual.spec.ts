@@ -468,4 +468,8 @@ test("ringkasan pemilik: angka hari ini, void tidak dihitung", async ({ page }) 
   await expect(kpi("Rata-rata per transaksi")).toHaveText("Rp6.500");
   await expect(page.getByText("Laba kotor")).toHaveCount(0);
   await expect(page.getByText("1 terjual")).toHaveCount(2);
+  const bulanan = page.getByLabel("Omzet bulanan");
+  await expect(bulanan).toContainText("dalam juta rupiah");
+  await expect(bulanan.getByTestId("month-bar")).toHaveCount(12);
+  await expect(bulanan.getByText(/Bulan berjalan: Rp[\d.]+/)).toBeVisible();
 });
