@@ -45,7 +45,7 @@ describe("ESC/POS", () => {
   });
   it("mengganti karakter non-ASCII", () => {
     const b = encodeEscPos([{ text: "2× Kopi é" }]);
-    expect(new TextDecoder().decode(b)).toContain("2x Kopi ?");
+    expect(new TextDecoder().decode(b)).toContain("2x Kopi e"); // huruf beraksen diubah ke huruf dasar
   });
 });
 

@@ -338,3 +338,20 @@ adb reverse --remove-all     # lepas penerusan port
 ```
 Hentikan kedua server dengan Ctrl+C di tiap terminal.
 
+
+## Uji printer fisik (menunggu perangkat)
+
+Belum bisa dilakukan sampai ada printer thermal Bluetooth (58 mm dan, bila ada, 80 mm) dan tablet. Tes otomatis hanya memeriksa byte dan tata letak teks (`apps/web/src/printing/golden.test.ts`, berkas di `golden/`). Siapkan tablet dengan Chrome, printer menyala dan dipasangkan (BLE), kertas terpasang.
+
+1. **Sambungan.** Penjualan tunai → "Cetak struk". Chrome menampilkan daftar perangkat Bluetooth; pilih printer. Hasil: toast "Struk dikirim ke printer Bluetooth." dan label menjadi "Struk dicetak". Catat jenis printer: BLE (didukung) atau Bluetooth Classic/SPP (tidak muncul; butuh cangkang Android, lihat `docs/spikes`).
+2. **Cetak ulang** dari Riwayat → ikon struk → "Cetak struk": hasil sama dengan cetak pertama, tanpa meminta memilih printer lagi dalam sesi yang sama.
+3. **Lebar 58 mm.** Bandingkan hasil cetak dengan `apps/web/src/printing/golden/sederhana-58.txt`: nama usaha di tengah dan tebal, garis putus 32 tanda "-" tepat selebar kertas (tidak terpotong, tidak turun baris ganda), kolom jumlah rata kanan.
+4. **Lebar 80 mm** (bila ada): saat ini aplikasi mencetak 32 kolom (58 mm) untuk semua printer; di printer 80 mm struk tampil di sisi kiri dengan margin kanan lebar. Catat apakah dapat diterima. Lebar 48 kolom (`golden/*-80.txt`) sudah didukung kode (`cols` pada `receiptLines`) tetapi belum ada pengaturan di layar (butuh persetujuan karena menambah pilihan di luar desain).
+5. **Nama panjang.** Buat menu bernama sangat panjang (±60 huruf, juga satu kata ±50 huruf tanpa spasi), jual, cetak. Hasil: nama turun baris per kata, kata sangat panjang dipotong di lebar kertas; harga tetap rata kanan (bandingkan `golden/nama-panjang-58.txt`).
+6. **Karakter Indonesia dan simbol.** Nama menu "Café Latté", "Es Kopi – Besar", "Keju & Cokelat", tanda kutip. Hasil: huruf beraksen tercetak tanpa aksen (e), tanda hubung panjang menjadi "-", simbol tanpa padanan (mis. ½) menjadi "?"; tidak ada karakter acak (mojibake).
+7. **Rupiah.** Total Rp1.234.567 dan Rp12.345.678: titik ribuan benar, rata kanan, tidak terpotong.
+8. **Struk void.** Void disetujui lalu cetak ulang dari Riwayat: baris "*** VOID ***" tebal dan di tengah.
+9. **Banyak item.** Satu transaksi dengan ±40 baris item: struk keluar utuh tanpa baris hilang, tanpa printer macet; catat waktu cetak. (Tes otomatis memeriksa 1.500 item pada tingkat byte.)
+10. **Potong kertas dan umpan.** Setelah "Terima kasih" ada 3 baris umpan lalu potong otomatis; bila printer tanpa pemotong, kertas tetap bisa disobek dan teks terakhir tidak tertahan di dalam printer.
+11. **Gagal cetak.** Matikan printer saat cetak: toast "Struk belum tercetak. Periksa sambungan printer Bluetooth, lalu coba lagi."; transaksi tetap tersimpan; label tombol tidak berubah.
+12. **Kecepatan.** Catat waktu dari ketukan "Cetak struk" sampai kertas keluar (struk 3 item) dan apakah ada potongan data yang hilang pada struk panjang (paket dikirim 100 byte per tulis).

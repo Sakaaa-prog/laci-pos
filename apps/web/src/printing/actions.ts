@@ -8,12 +8,14 @@ export interface ReceiptCtx {
   label: string;
   tenantName: string;
   timeZone: string;
+  /** Lebar kertas dalam kolom: 32 (58 mm, bawaan) atau 48 (80 mm). */
+  cols?: number;
 }
 
 /** Cetak struk. Mengembalikan true bila terkirim ke printer; kegagalan hanya dilaporkan, tidak mengubah transaksi. */
 export async function printReceipt(c: ReceiptCtx, printer = getPrinter()): Promise<boolean> {
   try {
-    await printer.print(encodeEscPos(receiptLines(c.tx, c.label, c.tenantName, c.timeZone)));
+    await printer.print(encodeEscPos(receiptLines(c.tx, c.label, c.tenantName, c.timeZone, c.cols)));
     return true;
   } catch {
     return false;
@@ -22,5 +24,5 @@ export async function printReceipt(c: ReceiptCtx, printer = getPrinter()): Promi
 
 /** Buka WhatsApp dengan teks struk. */
 export function shareReceiptWhatsapp(c: ReceiptCtx, open: (url: string) => void = (u) => void window.open(u, "_blank", "noopener")) {
-  open(whatsappUrl(receiptPlain(receiptLines(c.tx, c.label, c.tenantName, c.timeZone))));
+  open(whatsappUrl(receiptPlain(receiptLines(c.tx, c.label, c.tenantName, c.timeZone, c.cols))));
 }

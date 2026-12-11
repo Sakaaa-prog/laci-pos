@@ -3,8 +3,21 @@ import type { ReceiptLine } from "./receiptText";
 const ESC = 0x1b;
 const GS = 0x1d;
 
-/** Ganti karakter non-ASCII (mis. "×") agar aman di code page bawaan printer. */
-const ascii = (s: string) => s.replace(/×/g, "x").replace(/[^\x20-\x7e\n]/g, "?");
+/**
+ * Ganti karakter non-ASCII agar aman di code page bawaan printer: "×" menjadi "x", tanda hubung/kutip tipografis menjadi ASCII,
+ * huruf beraksen diubah ke huruf dasar (é menjadi e), sisanya satu "?" per karakter (juga emoji).
+ */
+export const ascii = (s: string) =>
+  s
+    .replace(/×/g, "x")
+    .replace(/[–—‑]/g, "-")
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/…/g, "...")
+    .replace(/[·•]/g, "-")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7e\n]/gu, "?");
 
 /** Encoder ESC/POS untuk printer 58 mm: inisialisasi, rata tengah/kiri, tebal, umpan kertas, dan potong. */
 export function encodeEscPos(lines: ReceiptLine[]): Uint8Array {
