@@ -8,5 +8,5 @@ if (!url) {
   process.exit(1);
 }
 const port = Number(process.env.PORT ?? 8787);
-serve({ fetch: createApp({ db: createPgRunner(url) }).fetch, port });
+serve({ fetch: createApp({ db: createPgRunner(url), opsToken: process.env.OPS_TOKEN }).fetch, port });
 console.log(`API Laci berjalan di http://localhost:${port}`);

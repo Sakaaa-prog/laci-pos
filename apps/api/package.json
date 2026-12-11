@@ -11,7 +11,8 @@
     "test": "vitest run",
     "build": "tsc -p tsconfig.json",
     "provision": "tsx src/cli/provision.ts",
-    "dev:mem": "tsx src/dev-mem.ts"
+    "dev:mem": "tsx src/dev-mem.ts",
+    "load": "LOAD=1 vitest run src/load.test.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.0",
