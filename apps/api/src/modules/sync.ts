@@ -9,8 +9,8 @@ export async function buildSnapshot(db: SqlRunner, ctx: DeviceContext): Promise<
   return withTenant(db, ctx.tenantId, async (tx) => {
     const q = async (sql: string, p: unknown[] = []) => (await tx.query<Row>(sql, p)).rows;
     const tenant = (await q("SELECT id, name FROM tenants"))[0]!;
-    const outlet = (await q("SELECT id, name, timezone FROM outlets WHERE id = $1", [ctx.outletId]))[0]!;
-    const register = ctx.registerId ? ((await q("SELECT id, name, code FROM registers WHERE id = $1", [ctx.registerId]))[0] ?? null) : null;
+    const outlet = (await q("SELECT id, name, timezone, (SELECT count(*)::int FROM registers WHERE outlet_id = outlets.id) AS register_count FROM outlets WHERE id = $1", [ctx.outletId]))[0]!;
+    const register = ctx.registerId ? ((await q("SELECT id, name, code, (SELECT COALESCE(max(receipt_no), 0)::int FROM transactions WHERE register_id = registers.id) AS last_receipt_no FROM registers WHERE id = $1", [ctx.registerId]))[0] ?? null) : null;
     const users = await q(
       `SELECT u.id, u.name, u.role, u.pin_salt, u.pin_hash, u.active, (extract(epoch from u.pin_unlocked_at) * 1000)::float8 AS pin_unlocked_ms, s.label, s.start_minute, s.end_minute
          FROM users u JOIN user_outlets uo ON uo.user_id = u.id AND uo.outlet_id = $1
@@ -28,8 +28,8 @@ export async function buildSnapshot(db: SqlRunner, ctx: DeviceContext): Promise<
     return snapshotSchema.parse({
       cursor,
       tenant,
-      outlet,
-      register,
+      outlet: { id: outlet.id, name: outlet.name, timezone: outlet.timezone, registerCount: n(outlet.register_count) },
+      register: register && { id: register.id, name: register.name, code: register.code, lastReceiptNo: n(register.last_receipt_no) },
       users: users.map((u) => ({
         id: u.id, name: u.name, role: u.role, pinSalt: u.pin_salt, pinHash: u.pin_hash, active: u.active, pinUnlockedAt: u.pin_unlocked_ms == null ? null : Math.round(Number(u.pin_unlocked_ms)),
         schedule: u.label == null ? null : { label: u.label, startMinute: n(u.start_minute), endMinute: n(u.end_minute) },

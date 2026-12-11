@@ -1,0 +1,99 @@
+import { expect, test, type Page } from "@playwright/test";
+import { activateDevice, login, waitForServiceWorker } from "./helpers";
+
+const stats = async () => (await (await fetch("http://localhost:8787/__dev/stats")).json()) as { transactions: number; shifts: number; audit: number; payments: number };
+
+async function openShiftAs(page: Page, name: string, pin: string) {
+  await login(page, name, pin);
+  await page.getByRole("button", { name: "Buka shift" }).click();
+  await expect(page.getByRole("status")).toHaveText("Shift dibuka. Selamat bertugas.");
+}
+
+test.beforeEach(async ({ page }) => {
+  await activateDevice(page);
+  await page.goto("/");
+});
+
+test("buka shift lalu penjualan tunai pertama: tiga ketukan, tersimpan di server tepat sekali", async ({ page }) => {
+  const before = await stats();
+  await login(page, "Dimas Pratama", "1111");
+  // kasir tanpa shift mendarat di layar Shift dengan formulir desain
+  await expect(page.getByText("Hitung kas awal di laci sebelum membuka shift.")).toBeVisible();
+  await expect(page.getByLabel("Modal awal laci")).toHaveValue("200000");
+  await page.getByRole("button", { name: "Buka shift" }).click();
+  await expect(page.getByText(/Kasir: Dimas Pratama · Shift Pagi sejak \d{2}:\d{2}/)).toBeVisible();
+
+  await page.getByRole("button", { name: /Es Teh Manis/ }).click();
+  await expect(page.getByText("Keranjang kosong.")).toHaveCount(0);
+  const bayar = page.getByRole("button", { name: "Bayar Rp8.000" });
+  await expect(bayar).toBeEnabled();
+
+  // tepat tiga ketukan setelah item masuk keranjang
+  await bayar.click();
+  await page.getByRole("button", { name: "Uang pas" }).click();
+  await page.getByRole("button", { name: "Terima tunai" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Pembayaran berhasil" });
+  await expect(dialog).toContainText("#1 ·");
+  await expect(dialog).toContainText("Tunai");
+  await expect(dialog.getByText("Kembalian")).toBeVisible();
+  await expect(dialog).toContainText("Rp0");
+  await dialog.getByRole("button", { name: "Transaksi baru" }).click();
+  await expect(page.getByText("Keranjang kosong.")).toBeVisible();
+
+  await expect.poll(async () => (await stats()).transactions - before.transactions, { timeout: 30_000 }).toBe(1);
+  const after = await stats();
+  expect(after.shifts - before.shifts).toBe(1);
+  expect(after.payments - before.payments).toBe(1);
+  expect(after.audit - before.audit).toBe(2); // login dan shift dibuka
+});
+
+test("produk bermodifier: lembar pilihan, harga, dan detail baris", async ({ page }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await page.getByRole("button", { name: /Kopi Susu/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Pilihan produk" });
+  await expect(sheet.getByText("Ukuran")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Tambah · Rp22.000" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Besar +4rb" }).click();
+  await sheet.getByRole("button", { name: "Kurang", exact: true }).click();
+  await sheet.getByRole("button", { name: "Shot tambahan +5rb" }).click();
+  await sheet.getByRole("button", { name: "Tambah · Rp31.000" }).click();
+  await expect(page.getByText("Besar · gula kurang · +Shot tambahan")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bayar Rp31.000" })).toBeVisible();
+  // pengurangan sampai nol menghapus baris dan menawarkan Urungkan
+  await page.getByRole("button", { name: "Kurangi" }).click();
+  await expect(page.getByRole("status")).toContainText("Kopi Susu dihapus dari pesanan");
+  await page.getByRole("button", { name: "Urungkan" }).click();
+  await expect(page.getByText("Besar · gula kurang · +Shot tambahan")).toBeVisible();
+});
+
+test("tanpa shift pembayaran terkunci; shift kasir lain memblokir pembukaan shift", async ({ page }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await expect(page.getByText("Anda telah keluar. Shift Dimas Pratama masih berjalan; tutup shift sebelum serah terima.")).toBeVisible();
+  await login(page, "Rina Lestari", "2222");
+  await expect(page.getByText("Shift Dimas Pratama masih berjalan. Satu laci hanya dapat memiliki satu shift aktif; shift sebelumnya harus ditutup lebih dulu.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buka shift" })).toBeDisabled();
+  await page.getByRole("button", { name: "Jual" }).click();
+  await page.getByRole("button", { name: /Es Teh Manis/ }).click();
+  await expect(page.getByRole("button", { name: "Buka shift terlebih dahulu" })).toBeDisabled();
+});
+
+test("penjualan saat offline tersimpan lokal dan terkirim setelah online", async ({ page, context }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await expect.poll(async () => (await stats()).shifts).toBeGreaterThan(0);
+  await waitForServiceWorker(page);
+  const before = await stats();
+  await context.setOffline(true);
+  await page.getByRole("button", { name: /Air Mineral/ }).click();
+  await page.getByRole("button", { name: "Bayar Rp5.000" }).click();
+  await page.getByRole("button", { name: "Uang pas" }).click();
+  await page.getByRole("button", { name: "Terima tunai" }).click();
+  await expect(page.getByRole("dialog", { name: "Pembayaran berhasil" })).toBeVisible();
+  await page.getByRole("button", { name: "Transaksi baru" }).click();
+  await new Promise((r) => setTimeout(r, 1500));
+  expect((await stats()).transactions).toBe(before.transactions);
+
+  await context.setOffline(false);
+  await expect.poll(async () => (await stats()).transactions - before.transactions, { timeout: 45_000 }).toBe(1);
+});

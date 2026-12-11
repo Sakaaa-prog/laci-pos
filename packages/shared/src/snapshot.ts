@@ -18,8 +18,8 @@ export const userSnapshotSchema = z.object({
 export const snapshotSchema = z.object({
   cursor: z.number().int(),
   tenant: z.object({ id, name: z.string() }),
-  outlet: z.object({ id, name: z.string(), timezone: z.string() }),
-  register: z.object({ id, name: z.string(), code: z.string() }).nullable(),
+  outlet: z.object({ id, name: z.string(), timezone: z.string(), registerCount: z.number().int() }),
+  register: z.object({ id, name: z.string(), code: z.string(), lastReceiptNo: z.number().int() }).nullable(),
   users: z.array(userSnapshotSchema),
   categories: z.array(z.object({ id, name: z.string(), sort: z.number().int() })),
   products: z.array(

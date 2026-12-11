@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { AuditAction, AuditMeta, Snapshot, UserSnapshot } from "@laci/shared";
+import type { AuditAction, AuditMeta, SaleItem, Snapshot, UserSnapshot } from "@laci/shared";
 
 export interface MetaRow {
   key: string;
@@ -13,6 +13,53 @@ export interface AuditRow {
   actorName: string;
   action: AuditAction;
   meta: AuditMeta;
+}
+export interface ShiftRow {
+  id: string;
+  userId: string;
+  userName: string;
+  /** Kata pertama jadwal ("Pagi"/"Siang") untuk bilah atas. */
+  label: string | null;
+  registerId: string;
+  openedAt: number;
+  closedAt: number | null;
+  openingCash: number;
+}
+export type SyncState = "pending" | "synced" | "rejected";
+export interface TxRow {
+  id: string;
+  shiftId: string;
+  registerId: string;
+  receiptNo: number;
+  cashierId: string;
+  cashierName: string;
+  createdAt: number;
+  discountPercent: number;
+  subtotal: number;
+  discount: number;
+  total: number;
+  status: "completed" | "void";
+  method: "tunai" | "qris" | "debit" | "transfer";
+  reference: string | null;
+  tendered: number | null;
+  items: SaleItem[];
+  sync: SyncState;
+}
+export interface OutboxRow {
+  /** Nomor urut perangkat (auto-increment, tidak dipakai ulang). */
+  seq?: number;
+  id: string;
+  type: string;
+  payload: unknown;
+  clientTs: number;
+  schemaVersion: number;
+}
+export interface RejectedRow {
+  mutationId: string;
+  type: string;
+  reason: string;
+  payload: unknown;
+  at: number;
 }
 export interface PinState {
   userId: string;
@@ -37,6 +84,10 @@ export class LaciDB extends Dexie {
   productModifierGroups!: Table<ProductModifierGroupRow, [string, string]>;
   audit!: Table<AuditRow, string>;
   pinState!: Table<PinState, string>;
+  shifts!: Table<ShiftRow, string>;
+  transactions!: Table<TxRow, string>;
+  outbox!: Table<OutboxRow, number>;
+  rejected!: Table<RejectedRow, string>;
 
   constructor(name = "laci") {
     super(name);
@@ -50,6 +101,7 @@ export class LaciDB extends Dexie {
       productModifierGroups: "[productId+groupId], productId",
     });
     this.version(2).stores({ audit: "id, at", pinState: "userId" });
+    this.version(3).stores({ shifts: "id, userId, closedAt", transactions: "id, shiftId, createdAt, receiptNo, sync", outbox: "++seq", rejected: "mutationId" });
   }
 }
 

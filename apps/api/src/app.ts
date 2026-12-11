@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { SqlRunner } from "./db/sql";
 import { activateDevice, authenticateDevice, type DeviceContext } from "./modules/devices";
+import { processPush } from "./modules/push";
 import { buildSnapshot } from "./modules/sync";
 
 export interface AppDeps {
@@ -40,6 +41,10 @@ export function createApp(deps: AppDeps) {
     await next();
   });
   authed.get("/sync/snapshot", async (c) => c.json(await buildSnapshot(deps.db, c.get("device"))));
+  authed.post("/sync/push", async (c) => {
+    const r = await processPush(deps.db, c.get("device"), await c.req.json().catch(() => null));
+    return r.ok ? c.json({ results: r.results }) : c.json({ error: "invalid" }, 400);
+  });
   app.route("/", authed);
 
   return app;

@@ -1,0 +1,139 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MUTATION_SCHEMA_VERSION, snapshotSchema, type MutationEnvelope } from "@laci/shared";
+import { createApp } from "./app";
+import { migrate } from "./db/migrate";
+import { withTenant } from "./db/sql";
+import { linkDevice, seedKedaiPelita } from "./provisioning";
+import { createTestDb } from "./test-db";
+
+let db: Awaited<ReturnType<typeof createTestDb>>;
+let app: ReturnType<typeof createApp>;
+let seed: Awaited<ReturnType<typeof seedKedaiPelita>>;
+let token: string;
+let seq = 0;
+const uid = () => crypto.randomUUID();
+
+beforeAll(async () => {
+  db = await createTestDb();
+  await migrate(db);
+  app = createApp({ db });
+  seed = await seedKedaiPelita(db);
+  const link = await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "register", registerId: seed.registerId, name: "Tablet" });
+  const res = await app.request("/devices/activate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: link.token }) });
+  token = ((await res.json()) as { deviceToken: string }).deviceToken;
+});
+afterAll(() => db.close());
+
+const mut = (type: string, payload: unknown, id = uid()): MutationEnvelope => ({ id, seq: seq++, type, clientTs: Date.now(), schemaVersion: MUTATION_SCHEMA_VERSION, payload });
+const push = async (mutations: MutationEnvelope[]) => {
+  const res = await app.request("/sync/push", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ mutations }) });
+  return { status: res.status, body: (await res.json()) as { results: { id: string; status: string; reason?: string }[] } };
+};
+
+const shiftOpen = (shiftId: string, over = {}) => ({ shiftId, registerId: seed.registerId, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", label: "Pagi", openedAt: Date.now(), openingCash: 200000, ...over });
+const sale = (shiftId: string, over: Record<string, unknown> = {}) => ({
+  id: uid(), shiftId, registerId: seed.registerId, receiptNo: 1001, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", createdAt: Date.now(),
+  discountPercent: 0, subtotal: 44000, discount: 0, total: 44000,
+  items: [{ id: uid(), productId: seed.products["Kopi Susu"]!, name: "Kopi Susu", detail: "Reguler · gula normal", unitPrice: 22000, cost: 8000, qty: 2, lineTotal: 44000, modifiers: [{ groupName: "Ukuran", optionName: "Reguler", priceDelta: 0 }] }],
+  payment: { method: "tunai", amount: 44000, tendered: 50000, reference: null },
+  ...over,
+});
+const q = <T>(sql: string, p: unknown[] = []) => withTenant(db, seed.tenantId, async (tx) => (await tx.query<T>(sql, p)).rows);
+
+describe("POST /sync/push", () => {
+  const shiftId = uid();
+  let s1: ReturnType<typeof sale>;
+
+  it("menerapkan buka shift lalu penjualan tunai tepat sekali", async () => {
+    s1 = sale(shiftId);
+    const m1 = mut("shift.open", shiftOpen(shiftId));
+    const m2 = mut("sale.create", s1);
+    const r = await push([m1, m2]);
+    expect(r.body.results.map((x) => x.status)).toEqual(["applied", "applied"]);
+    expect(await q("SELECT id FROM transactions WHERE id = $1", [s1.id])).toHaveLength(1);
+    const [row] = await q<{ total: number; business_date: string; flags: string[]; receipt_no: number }>("SELECT total, business_date::text, flags, receipt_no FROM transactions WHERE id = $1", [s1.id]);
+    expect(row).toMatchObject({ total: 44000, flags: [], receipt_no: 1001 });
+    expect(row?.business_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(await q("SELECT cost, qty FROM transaction_items WHERE transaction_id = $1", [s1.id])).toEqual([{ cost: 8000, qty: 2 }]);
+    expect(await q("SELECT method, tendered FROM payments WHERE transaction_id = $1", [s1.id])).toEqual([{ method: "tunai", tendered: 50000 }]);
+  });
+
+  it("idempoten: mengirim ulang mutasi yang sama tidak menggandakan data", async () => {
+    const shift2 = uid();
+    const m1 = mut("shift.open", shiftOpen(shift2, { cashierId: seed.users.rina, cashierName: "Rina Lestari" }));
+    await push([m1]);
+    const s = sale(shift2, { receiptNo: 1100 });
+    const m = mut("sale.create", s);
+    expect((await push([m])).body.results[0]?.status).toBe("applied");
+    expect((await push([m])).body.results[0]?.status).toBe("duplicate");
+    expect((await push([m, m])).body.results.map((x) => x.status)).toEqual(["duplicate", "duplicate"]);
+    expect(await q("SELECT 1 FROM transactions WHERE id = $1", [s.id])).toHaveLength(1);
+    expect(await q("SELECT 1 FROM transaction_items WHERE transaction_id = $1", [s.id])).toHaveLength(1);
+  });
+
+  it("menandai total yang tidak cocok tetapi tetap menerima penjualan", async () => {
+    const [open] = await q<{ id: string }>("SELECT id FROM shifts LIMIT 1");
+    const bad = sale(open!.id, { receiptNo: 1200, total: 40000, payment: { method: "tunai", amount: 40000, tendered: 50000, reference: null } });
+    expect((await push([mut("sale.create", bad)])).body.results[0]?.status).toBe("applied");
+    const [row] = await q<{ flags: string[] }>("SELECT flags FROM transactions WHERE id = $1", [bad.id]);
+    expect(row?.flags).toContain("total_mismatch");
+  });
+
+  it("menandai nomor struk ganda dan tetap menerima", async () => {
+    const [open] = await q<{ id: string }>("SELECT id FROM shifts LIMIT 1");
+    const dup = sale(open!.id, { receiptNo: 1001 });
+    expect((await push([mut("sale.create", dup)])).body.results[0]?.status).toBe("applied");
+    expect((await q<{ flags: string[] }>("SELECT flags FROM transactions WHERE id = $1", [dup.id]))[0]?.flags).toContain("receipt_no_duplicate");
+  });
+
+  it("menolak payload tidak valid, laci salah, shift tidak ada, tipe tidak dikenal, dan versi baru", async () => {
+    const [open] = await q<{ id: string }>("SELECT id FROM shifts LIMIT 1");
+    const r = await push([
+      mut("sale.create", { id: "bukan-uuid" }),
+      mut("sale.create", sale(open!.id, { registerId: uid() })),
+      mut("sale.create", sale(uid(), { receiptNo: 1300 })),
+      mut("tipe.aneh", {}),
+      { ...mut("audit.log", {}), schemaVersion: 99 },
+    ]);
+    expect(r.body.results.map((x) => x.reason)).toEqual(["payload_invalid", "register_mismatch", "shift_not_found", "unknown_type", "schema_version_unsupported"]);
+    // ditolak yang sama dikirim ulang: tetap rejected dengan alasan yang sama
+    const again = mut("tipe.aneh", {});
+    await push([again]);
+    expect((await push([again])).body.results[0]).toMatchObject({ status: "rejected", reason: "unknown_type" });
+  });
+
+  it("shift kedua di laci yang sama diterima tetapi ditandai bentrok", async () => {
+    const extra = uid();
+    expect((await push([mut("shift.open", shiftOpen(extra, { cashierId: seed.users.rina, cashierName: "Rina Lestari" }))])).body.results[0]?.status).toBe("applied");
+    expect((await q<{ conflict: boolean }>("SELECT conflict FROM shifts WHERE id = $1", [extra]))[0]?.conflict).toBe(true);
+  });
+
+  it("log audit masuk, idempoten, dan tidak bisa diubah atau dihapus", async () => {
+    const a = { id: uid(), actorId: seed.users.dimas, actorName: "Dimas Pratama", action: "login", meta: {}, at: Date.now() };
+    await push([mut("audit.log", a)]);
+    expect(await q("SELECT 1 FROM audit_log WHERE id = $1", [a.id])).toHaveLength(1);
+    await expect(db.query("UPDATE audit_log SET action = 'x' WHERE id = $1", [a.id])).rejects.toThrow(/hanya-tambah/);
+    await expect(db.query("DELETE FROM audit_log WHERE id = $1", [a.id])).rejects.toThrow(/hanya-tambah/);
+  });
+
+  it("transaksi tidak bisa diubah (selain status) atau dihapus", async () => {
+    await expect(db.query("UPDATE transactions SET total = 1 WHERE id = $1", [s1.id])).rejects.toThrow(/tidak dapat diubah/);
+    await expect(db.query("DELETE FROM transactions WHERE id = $1", [s1.id])).rejects.toThrow(/hanya-tambah/);
+  });
+
+  it("memerlukan token perangkat dan perangkat pemilik tidak boleh mengirim penjualan", async () => {
+    expect((await app.request("/sync/push", { method: "POST", body: "{}" })).status).toBe(401);
+    const owner = await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "owner", name: "HP" });
+    const act = await app.request("/devices/activate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: owner.token }) });
+    const ownerToken = ((await act.json()) as { deviceToken: string }).deviceToken;
+    const [open] = await q<{ id: string }>("SELECT id FROM shifts LIMIT 1");
+    const res = await app.request("/sync/push", { method: "POST", headers: { Authorization: `Bearer ${ownerToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ mutations: [mut("sale.create", sale(open!.id, { receiptNo: 1400 }))] }) });
+    expect(((await res.json()) as { results: { reason: string }[] }).results[0]?.reason).toBe("register_mismatch");
+  });
+
+  it("snapshot memuat nomor struk terakhir laci dan jumlah laci outlet", async () => {
+    const snap = snapshotSchema.parse(await (await app.request("/sync/snapshot", { headers: { Authorization: `Bearer ${token}` } })).json());
+    expect(snap.register?.lastReceiptNo).toBeGreaterThanOrEqual(1001);
+    expect(snap.outlet.registerCount).toBe(1);
+  });
+});

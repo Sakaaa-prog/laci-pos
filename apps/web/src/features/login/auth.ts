@@ -1,5 +1,6 @@
 import { auditText, inLoginWindow, minuteOfDay, verifyPin, type AuditAction, type AuditMeta, type UserSnapshot } from "@laci/shared";
 import type { LaciDB, PinState } from "../../db/schema";
+import { enqueue } from "../../sync/outbox";
 
 export const MAX_FAILED_PINS = 5;
 export const LOCK_MS = 5 * 60_000;
@@ -18,8 +19,13 @@ export function isLocked(state: PinState | undefined, user: Pick<UserSnapshot, "
   return true;
 }
 
+/** Catat peristiwa audit lokal dan antrekan ke server (satu transaksi). */
 export async function writeAudit(db: LaciDB, actor: Pick<UserSnapshot, "id" | "name">, action: AuditAction, meta: AuditMeta = {}, at = Date.now()) {
-  await db.audit.add({ id: crypto.randomUUID(), at, actorId: actor.id, actorName: actor.name, action, meta });
+  const id = crypto.randomUUID();
+  await db.transaction("rw", [db.audit, db.outbox], async () => {
+    await db.audit.add({ id, at, actorId: actor.id, actorName: actor.name, action, meta });
+    await enqueue(db, "audit.log", { id, actorId: actor.id, actorName: actor.name, action, meta: Object.fromEntries(Object.entries(meta).filter(([, v]) => v !== undefined)), at });
+  });
 }
 export { auditText };
 

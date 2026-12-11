@@ -1,9 +1,10 @@
 import { db } from "../db/schema";
-import { apiFor, handleActivationUrl, refreshSnapshot } from "../sync/device";
+import { apiFor, handleActivationUrl } from "../sync/device";
+import { startSync } from "../sync/runner";
 
-/** Dijalankan sekali saat aplikasi dibuka: proses tautan aktivasi, lalu segarkan master data bila online. */
+/** Dijalankan sekali saat aplikasi dibuka: proses tautan aktivasi, lalu jalankan sinkronisasi (kirim antrean + segarkan master data). */
 export async function startup(): Promise<void> {
   const api = apiFor(db);
-  const out = await handleActivationUrl(db, api, window.location, window.history);
-  if (out.status === "none" && navigator.onLine) await refreshSnapshot(db, api);
+  await handleActivationUrl(db, api, window.location, window.history);
+  startSync(db, api);
 }

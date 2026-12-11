@@ -1,5 +1,6 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { UserSnapshot } from "@laci/shared";
+import type { CartLine } from "../features/jual/cart";
 
 export type Screen = "jual" | "riwayat" | "shift" | "ringkasan" | "audit";
 
@@ -11,6 +12,9 @@ interface Session {
   signIn(user: UserSnapshot, screen: Screen): void;
   signOut(notice?: string): void;
   go(screen: Screen): void;
+  /** Keranjang dikosongkan saat login dan logout (sesuai desain). */
+  cart: CartLine[];
+  setCart: Dispatch<SetStateAction<CartLine[]>>;
 }
 
 const Ctx = createContext<Session | null>(null);
@@ -24,20 +28,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserSnapshot | null>(null);
   const [screen, setScreen] = useState<Screen>("jual");
   const [notice, setNotice] = useState("");
+  const [cart, setCart] = useState<CartLine[]>([]);
   const value: Session = {
     user,
     screen,
     notice,
     signIn: (u, s) => {
       setUser(u);
+      setCart([]);
       setScreen(s);
       setNotice("");
     },
     signOut: (n = "") => {
       setUser(null);
+      setCart([]);
       setNotice(n);
     },
     go: setScreen,
+    cart,
+    setCart,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

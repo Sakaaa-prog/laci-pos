@@ -10,8 +10,8 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const snap = (over: Partial<Snapshot> = {}): Snapshot => ({
   cursor: 5,
   tenant: { id: uuid(1), name: "Kedai Pelita" },
-  outlet: { id: uuid(2), name: "Kedai Pelita", timezone: "Asia/Makassar" },
-  register: { id: uuid(3), name: "Laci 1", code: "L1" },
+  outlet: { id: uuid(2), name: "Kedai Pelita", timezone: "Asia/Makassar", registerCount: 1 },
+  register: { id: uuid(3), name: "Laci 1", code: "L1", lastReceiptNo: 0 },
   users: [{ id: uuid(4), name: "Dimas Pratama", role: "cashier", pinSalt: "s", pinHash: "h", active: true, pinUnlockedAt: null, schedule: { label: "Pagi 07:00–15:00", startMinute: 420, endMinute: 900 } }],
   categories: [{ id: uuid(5), name: "Kopi", sort: 0 }],
   products: [{ id: uuid(6), categoryId: uuid(5), name: "Kopi Susu", price: 22000, cost: 8000, barcode: null, sku: null, sort: 0 }],

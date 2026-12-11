@@ -21,6 +21,10 @@ dev.post("/__dev/link", async (c) => {
   const l = await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind, registerId: kind === "register" ? seed.registerId : undefined, name: kind === "register" ? "Tablet kasir" : "HP pemilik" });
   return c.json({ token: l.token, deviceId: l.deviceId });
 });
+dev.get("/__dev/stats", async (c) => {
+  const n = async (t: string) => Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${t}`)).rows[0]!.n);
+  return c.json({ transactions: await n("transactions"), shifts: await n("shifts"), audit: await n("audit_log"), payments: await n("payments") });
+});
 dev.route("/", createApp({ db }));
 
 const port = Number(process.env.PORT ?? 8787);

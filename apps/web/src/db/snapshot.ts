@@ -4,6 +4,7 @@ import type { LaciDB } from "./schema";
 /** Ganti seluruh master data lokal dengan snapshot server dalam satu transaksi (semua atau tidak sama sekali). */
 export async function applySnapshot(db: LaciDB, s: Snapshot): Promise<void> {
   await db.transaction("rw", [db.meta, db.users, db.categories, db.products, db.modifierGroups, db.modifierOptions, db.productModifierGroups], async () => {
+    const counter = Math.max(((await db.meta.get("receiptCounter"))?.value as number | undefined) ?? 0, s.register?.lastReceiptNo ?? 0);
     await Promise.all([db.users.clear(), db.categories.clear(), db.products.clear(), db.modifierGroups.clear(), db.modifierOptions.clear(), db.productModifierGroups.clear()]);
     await db.users.bulkPut(s.users);
     await db.categories.bulkPut(s.categories);
@@ -17,6 +18,7 @@ export async function applySnapshot(db: LaciDB, s: Snapshot): Promise<void> {
       { key: "register", value: s.register },
       { key: "cursor", value: s.cursor },
       { key: "snapshotAt", value: Date.now() },
+      { key: "receiptCounter", value: counter },
     ]);
   });
 }

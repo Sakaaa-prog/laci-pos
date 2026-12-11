@@ -1,4 +1,4 @@
-import { activateResponseSchema, snapshotSchema, type ActivateResponse, type Snapshot } from "@laci/shared";
+import { activateResponseSchema, pushResultSchema, snapshotSchema, type ActivateResponse, type MutationEnvelope, type PushResult, type Snapshot } from "@laci/shared";
 
 export class ApiError extends Error {
   constructor(
@@ -13,6 +13,7 @@ export interface Api {
   activate(token: string): Promise<ActivateResponse>;
   /** `token` dipakai saat aktivasi, sebelum token perangkat tersimpan. */
   snapshot(token?: string): Promise<Snapshot>;
+  push(mutations: MutationEnvelope[]): Promise<PushResult[]>;
 }
 
 export function createApi(opts: { baseUrl?: string; getToken: () => Promise<string | undefined>; fetchImpl?: typeof fetch }): Api {
@@ -27,6 +28,7 @@ export function createApi(opts: { baseUrl?: string; getToken: () => Promise<stri
   }
   return {
     activate: async (token) => activateResponseSchema.parse(await call("/devices/activate", { method: "POST", body: JSON.stringify({ token }) })),
+    push: async (mutations) => pushResultSchema.parse(await call("/sync/push", { method: "POST", body: JSON.stringify({ mutations }) })).results,
     snapshot: async (token) => snapshotSchema.parse(await call("/sync/snapshot", {}, token)),
   };
 }

@@ -1,7 +1,12 @@
+import { useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "../db/schema";
+import { db, type ShiftRow } from "../db/schema";
 import { LoginScreen } from "../features/login/LoginScreen";
 import { logout } from "../features/login/auth";
+import { JualScreen } from "../features/jual/JualScreen";
+import { ShiftScreen } from "../features/shift/ShiftScreen";
+import { cashierShiftLine } from "../features/shift/shift";
+import { kickSync } from "../sync/runner";
 import { ToastProvider, useToast } from "../ui/Toast";
 import { useViewportWidth } from "../ui/useNow";
 import { sizes } from "../design/tokens";
@@ -9,30 +14,54 @@ import { Shell } from "./Shell";
 import { SessionProvider, useSession } from "./session";
 
 const WIDE_ONLY = "Gunakan tablet atau layar yang lebih lebar untuk kasir."; // tambahan di luar desain (disetujui)
-const NO_SHIFTS = new Set<string>(); // diisi irisan 3 (shift)
+const NO_SHIFTS: ShiftRow[] = [];
+
+interface Meta {
+  tenant?: { name: string };
+  outlet?: { timezone: string; registerCount: number };
+  register?: { id: string; code: string } | null;
+}
 
 function Root() {
   const { user, screen, signOut } = useSession();
   const toast = useToast();
   const width = useViewportWidth();
-  const meta = useLiveQuery(async () => ({ tenant: (await db.meta.get("tenant"))?.value as { name: string } | undefined, outlet: (await db.meta.get("outlet"))?.value as { timezone: string } | undefined }), []);
+  const meta = useLiveQuery<Meta>(async () => ({
+    tenant: (await db.meta.get("tenant"))?.value as Meta["tenant"],
+    outlet: (await db.meta.get("outlet"))?.value as Meta["outlet"],
+    register: (await db.meta.get("register"))?.value as Meta["register"],
+  }), []);
+  const open = useLiveQuery(() => db.shifts.filter((s) => s.closedAt == null).toArray(), [], NO_SHIFTS);
+  const pending = useLiveQuery(() => db.transactions.where("sync").equals("pending").count(), [], 0);
+  const openIds = useMemo(() => new Set(open.map((s) => s.userId)), [open]);
+
   if (!meta?.tenant || !meta.outlet) return <div className="h-full" />; // perangkat belum diaktifkan: tidak ada layar di desain
-  const { name: tenantName } = meta.tenant;
-  const timeZone = meta.outlet.timezone;
+  const tenantName = meta.tenant.name;
+  const { timezone: timeZone, registerCount } = meta.outlet;
   const narrow = width < sizes.minTabletWidth;
 
-  if (!user) return <LoginScreen tenantName={tenantName} timeZone={timeZone} openShiftUserIds={NO_SHIFTS} landing={(u) => (u.role === "cashier" ? "shift" : "ringkasan")} />;
+  const landing = (u: { id: string; role: "owner" | "manager" | "cashier" }) => (u.role !== "cashier" ? "ringkasan" : open.some((s) => s.userId === u.id) ? "jual" : "shift");
+  if (!user) return <LoginScreen tenantName={tenantName} timeZone={timeZone} openShiftUserIds={openIds} landing={landing} />;
 
+  const myShift = open.find((s) => s.userId === user.id);
+  const otherShift = open.find((s) => s.userId !== user.id);
   const doLogout = async () => {
     await logout(db, user);
-    signOut();
+    signOut(user.role === "cashier" && myShift ? `Anda telah keluar. Shift ${user.name} masih berjalan; tutup shift sebelum serah terima.` : "");
     toast("Anda telah keluar.");
+    kickSync();
   };
-  const shiftLine = user.role === "cashier" ? `Kasir: ${user.name} · Shift belum dibuka` : `Pemilik: ${user.name}`;
+  const shiftLine = user.role === "cashier" ? cashierShiftLine(user, myShift, timeZone) : `Pemilik: ${user.name}`;
   const cashierOnPhone = narrow && user.role === "cashier";
+
+  let body: React.ReactNode = <div data-screen={screen} className="min-h-0 flex-1" />;
+  if (cashierOnPhone) body = <p className="p-6 text-muted">{WIDE_ONLY}</p>;
+  else if (screen === "jual" && user.role === "cashier") body = <JualScreen shift={myShift} timeZone={timeZone} registerCode={meta.register?.code ?? ""} registerCount={registerCount} />;
+  else if (screen === "shift") body = <ShiftScreen user={user} registerId={meta.register?.id ?? null} myShift={myShift} otherShift={otherShift} />;
+
   return (
-    <Shell tenantName={tenantName} timeZone={timeZone} shiftLine={shiftLine} onLogout={doLogout} showNav={!narrow}>
-      {cashierOnPhone ? <p className="p-6 text-muted">{WIDE_ONLY}</p> : <div data-screen={screen} className="min-h-0 flex-1" />}
+    <Shell tenantName={tenantName} timeZone={timeZone} shiftLine={shiftLine} pending={pending} onLogout={doLogout} showNav={!narrow}>
+      {body}
     </Shell>
   );
 }
