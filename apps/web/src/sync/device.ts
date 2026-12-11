@@ -2,6 +2,7 @@ import type { ActivateResponse } from "@laci/shared";
 import type { LaciDB } from "../db/schema";
 import { applySnapshot } from "../db/snapshot";
 import { ApiError, createApi, type Api } from "./api";
+import { expireOwnerAuth, getOwnerAuth } from "./ownerSession";
 
 export interface DeviceInfo {
   token: string;
@@ -15,7 +16,7 @@ export async function getDevice(db: LaciDB): Promise<DeviceInfo | undefined> {
 }
 
 export function apiFor(db: LaciDB, fetchImpl?: typeof fetch): Api {
-  return createApi({ getToken: async () => (await getDevice(db))?.token, fetchImpl, baseUrl: import.meta.env?.VITE_API_URL ?? "" });
+  return createApi({ getToken: async () => (await getDevice(db))?.token, getAuth: getOwnerAuth, onSessionExpired: expireOwnerAuth, fetchImpl, baseUrl: import.meta.env?.VITE_API_URL ?? "" });
 }
 
 export type ActivationOutcome = { status: "none" } | { status: "ok" } | { status: "failed" };

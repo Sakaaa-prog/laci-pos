@@ -8,7 +8,6 @@ import {
   cashMovementPayloadSchema,
   shiftClosePayloadSchema,
   shiftOpenPayloadSchema,
-  voidDecidePayloadSchema,
   voidRequestPayloadSchema,
   shiftSummary,
   type PayMethod,
@@ -114,16 +113,10 @@ const HANDLERS: Record<string, Handler> = {
     );
   },
 
-  "void.decide": async (tx, ctx, m) => {
-    const p = parse(voidDecidePayloadSchema, m.payload);
-    const decider = (await tx.query<{ role: string }>("SELECT role FROM users WHERE id = $1", [p.decidedBy])).rows[0];
-    if (!decider || decider.role === "cashier") throw new Reject("not_authorized");
-    const req = (await tx.query<{ status: string; transaction_id: string }>("SELECT status, transaction_id FROM void_requests WHERE id = $1", [p.requestId])).rows[0];
-    if (!req) throw new Reject("void_request_not_found");
-    if (req.status !== "pending") return; // keputusan ganda tidak berefek
-    const status = p.decision === "approve" ? "approved" : "rejected";
-    await tx.query("UPDATE void_requests SET status = $2, decided_by = $3, decided_by_name = $4, decided_at = $5 WHERE id = $1", [p.requestId, status, p.decidedBy, p.decidedByName, ts(p.at)]);
-    if (status === "approved") await tx.query("UPDATE transactions SET status = 'void', voided_at = $2 WHERE id = $1 AND status <> 'void'", [req.transaction_id, ts(p.at)]);
+  // Keputusan void wajib membawa bukti PIN pemilik yang diverifikasi server dan hanya berjalan online (POST /void/decide);
+  // lewat antrean offline ia tidak bisa membawa bukti, jadi selalu ditolak.
+  "void.decide": async () => {
+    throw new Reject("owner_proof_required");
   },
 
   "audit.log": async (tx, ctx, m) => {

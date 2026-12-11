@@ -1,4 +1,4 @@
-import { activateResponseSchema, pullResponseSchema, menuListSchema, menuSaveResponseSchema, monthlyReportSchema, ownerReportSchema, pushResultSchema, qrisChargeSchema, snapshotSchema, type ActivateResponse, type MenuInput, type PullResponse, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type QrisCharge, type Snapshot } from "@laci/shared";
+import { AUTH_HEADER, activateResponseSchema, pinLoginResponseSchema, voidDecideResponseSchema, type PinLoginResponse, type VoidDecideRequest, type VoidDecideResponse, pullResponseSchema, menuListSchema, menuSaveResponseSchema, monthlyReportSchema, ownerReportSchema, pushResultSchema, qrisChargeSchema, snapshotSchema, type ActivateResponse, type MenuInput, type PullResponse, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type QrisCharge, type Snapshot } from "@laci/shared";
 
 import { setOnline } from "./connectivity";
 
@@ -23,33 +23,43 @@ export interface Api {
   monthlyReport(): Promise<MonthlyReport>;
   /** Perubahan fakta gerai sejak `since` (ms jam server); hanya perangkat laci. */
   pull(since: number): Promise<PullResponse>;
-  /** Daftar kelola menu (hanya pemilik; `actorId` = pengguna yang sedang masuk). */
-  menuList(actorId: string): Promise<MenuList>;
+  /** Verifikasi PIN pemilik/manajer di server; hasilnya token bukti (hanya online). */
+  pinLogin(userId: string, pin: string): Promise<PinLoginResponse>;
+  /** Cabut token bukti di server saat keluar (upaya terbaik). */
+  authLogout(): Promise<void>;
+  /** Keputusan void oleh pemilik/manajer; hanya online dan wajib membawa bukti PIN. */
+  voidDecide(input: VoidDecideRequest): Promise<VoidDecideResponse>;
+  /** Daftar kelola menu (hanya pemilik; wajib bukti PIN). */
+  menuList(): Promise<MenuList>;
   /** Simpan menu (tambah atau ubah) beserta foto baru bila ada. Hanya online. */
   menuSave(input: MenuInput, photo: File | null): Promise<MenuSaveResponse>;
 }
 
-export function createApi(opts: { baseUrl?: string; getToken: () => Promise<string | undefined>; fetchImpl?: typeof fetch }): Api {
+export function createApi(opts: { baseUrl?: string; getToken: () => Promise<string | undefined>; getAuth?: () => string | undefined; onSessionExpired?: () => void; fetchImpl?: typeof fetch }): Api {
   const f = opts.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const base = opts.baseUrl ?? "";
   async function call(path: string, init: RequestInit = {}, tokenOverride?: string): Promise<unknown> {
     const token = tokenOverride ?? (await opts.getToken());
     let res: Response;
     try {
-      res = await f(base + path, { ...init, headers: { ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers } });
+      res = await f(base + path, { ...init, headers: { ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opts.getAuth?.() ? { [AUTH_HEADER]: opts.getAuth!() as string } : {}), ...init.headers } });
     } catch (e) {
       setOnline(false);
       throw e;
     }
     setOnline(true);
     const body = await res.json().catch(() => ({}));
+    if (res.status === 401 && (body as { error?: string }).error === "session_expired") opts.onSessionExpired?.();
     if (!res.ok) throw new ApiError(res.status, String((body as { error?: string }).error ?? "error"), (body as { message?: string }).message);
     return body;
   }
   return {
     activate: async (token) => activateResponseSchema.parse(await call("/devices/activate", { method: "POST", body: JSON.stringify({ token }) })),
     createQris: async (amount) => qrisChargeSchema.parse(await call("/payments/qris", { method: "POST", body: JSON.stringify({ amount }) })),
-    menuList: async (actorId) => menuListSchema.parse(await call("/menu", { headers: { "X-Laci-User": actorId } })),
+    pinLogin: async (userId, pin) => pinLoginResponseSchema.parse(await call("/auth/pin", { method: "POST", body: JSON.stringify({ userId, pin }) })),
+    authLogout: async () => void (await call("/auth/logout", { method: "POST", body: "{}" })),
+    voidDecide: async (input) => voidDecideResponseSchema.parse(await call("/void/decide", { method: "POST", body: JSON.stringify(input) })),
+    menuList: async () => menuListSchema.parse(await call("/menu")),
     menuSave: async (input, photo) => {
       const form = new FormData();
       form.set("data", JSON.stringify(input));

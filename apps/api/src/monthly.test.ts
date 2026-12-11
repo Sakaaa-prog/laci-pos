@@ -4,6 +4,7 @@ import { createApp } from "./app";
 import { migrate } from "./db/migrate";
 import { createOutlet, createRegister, linkDevice, seedKedaiPelita } from "./provisioning";
 import { createTestDb } from "./test-db";
+import { AUTH, userToken } from "./test-auth";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 let app: ReturnType<typeof createApp>;
@@ -12,12 +13,15 @@ let regToken: string;
 let ownerToken: string;
 let reg2Token: string;
 let seq = 0;
+let ownerAuth = "";
+let hpAuth = "";
+let cashierAuth = "";
 const uid = () => crypto.randomUUID();
 const activate = async (token: string) => ((await (await app.request("/devices/activate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })).json()) as { deviceToken: string }).deviceToken;
 const mut = (type: string, payload: unknown): MutationEnvelope => ({ id: uid(), seq: seq++, type, clientTs: Date.now(), schemaVersion: MUTATION_SCHEMA_VERSION, payload });
 const push = (token: string, mutations: MutationEnvelope[]) => app.request("/sync/push", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ mutations }) });
-const monthly = async (token: string | null) => {
-  const res = await app.request("/reports/monthly", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+const monthly = async (token: string | null, auth: string | null = ownerAuth) => {
+  const res = await app.request("/reports/monthly", { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(auth ? { [AUTH]: auth } : {}) } });
   return { status: res.status, body: (await res.json()) as unknown };
 };
 const sale = (shiftId: string, registerId: string, cashierId: string, receiptNo: number, total: number, createdAt: number) => ({
@@ -40,6 +44,9 @@ beforeAll(async () => {
   reg2Token = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: outlet2, kind: "register", registerId: reg2 as string, name: "Tablet 2" })).token);
   ownerToken = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "owner", name: "HP" })).token);
 
+  ownerAuth = await userToken(app, regToken, seed.users.hendra, "9999");
+  hpAuth = await userToken(app, ownerToken, seed.users.hendra, "9999");
+  cashierAuth = await userToken(app, regToken, seed.users.dimas, "1111");
   const s1 = uid();
   const s2 = uid();
   const open = (id: string, registerId: string) => mut("shift.open", { shiftId: id, registerId, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", label: "Pagi", openedAt: Date.now(), openingCash: 0 });
@@ -49,7 +56,8 @@ beforeAll(async () => {
   const v = sale(s1, seed.registerId, seed.users.dimas, 4, 9_000_000, on(3, 21)); // void, tidak dihitung
   const old = sale(s1, seed.registerId, seed.users.dimas, 5, 7_000_000, Date.UTC(year - 1, 5, 15, 4)); // tahun lalu
   const vreq = { id: uid(), transactionId: v.id, reason: "Salah", requestedBy: seed.users.dimas, requestedByName: "Dimas Pratama", at: Date.now() };
-  await push(regToken, [open(s1, seed.registerId), ...[a, b, c, v, old].map((x) => mut("sale.create", x)), mut("void.request", vreq), mut("void.decide", { requestId: vreq.id, decision: "approve", decidedBy: seed.users.hendra, decidedByName: "Hendra Wijaya", at: Date.now() })]);
+  await push(regToken, [open(s1, seed.registerId), ...[a, b, c, v, old].map((x) => mut("sale.create", x)), mut("void.request", vreq)]);
+  await app.request("/void/decide", { method: "POST", headers: { Authorization: `Bearer ${regToken}`, "Content-Type": "application/json", [AUTH]: ownerAuth }, body: JSON.stringify({ requestId: vreq.id, decision: "approve", auditId: uid(), receipt: "#3" }) });
   // gerai lain
   await push(reg2Token, [open(s2, reg2 as string), mut("sale.create", sale(s2, reg2 as string, seed.users.dimas, 1, 1_000_000, on(3, 7)))]);
 });
@@ -65,7 +73,7 @@ describe("GET /reports/monthly", () => {
   });
 
   it("HP pemilik menjumlahkan semua gerai", async () => {
-    const m = monthlyReportSchema.parse((await monthly(ownerToken)).body);
+    const m = monthlyReportSchema.parse((await monthly(ownerToken, hpAuth)).body);
     expect(m.months[2]).toBe(11_300_000);
   });
 
@@ -82,7 +90,10 @@ describe("GET /reports/monthly", () => {
     expect(after.months.filter((_, k) => k !== i)).toEqual(before.months.filter((_, k) => k !== i));
   });
 
-  it("menolak tanpa token", async () => {
+  it("menolak tanpa token perangkat, tanpa bukti PIN, dengan token kasir, dan dengan token milik perangkat lain", async () => {
     expect((await monthly(null)).status).toBe(401);
+    expect((await monthly(regToken, null)).status).toBe(401);
+    expect((await monthly(regToken, cashierAuth)).status).toBe(403);
+    expect((await monthly(regToken, hpAuth)).status).toBe(401);
   });
 });

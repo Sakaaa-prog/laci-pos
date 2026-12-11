@@ -1,6 +1,8 @@
 import { auditText, inLoginWindow, minuteOfDay, verifyPin, type AuditAction, type AuditMeta, type UserSnapshot } from "@laci/shared";
 import type { LaciDB, PinState } from "../../db/schema";
+import { ApiError, type Api } from "../../sync/api";
 import { enqueue } from "../../sync/outbox";
+import { setOwnerAuth } from "../../sync/ownerSession";
 
 export const MAX_FAILED_PINS = 5;
 export const LOCK_MS = 5 * 60_000;
@@ -8,9 +10,14 @@ export const LOCK_MS = 5 * 60_000;
 export const TEXT = {
   badPin: "PIN tidak sesuai. Silakan coba kembali.",
   locked: "Terlalu banyak percobaan. Coba lagi dalam 5 menit.", // tambahan di luar desain (disetujui)
+  ownerOffline: "Masuk sebagai pemilik memerlukan koneksi internet.", // tambahan di luar desain (disetujui)
 } as const;
 
 export type LoginResult = { kind: "ok"; outsideSchedule: boolean } | { kind: "bad" } | { kind: "locked" };
+export type OwnerLoginResult = LoginResult | { kind: "offline" };
+
+/** Peran selain kasir membuktikan PIN ke server; kasir memakai verifikasi lokal (bisa offline). */
+export const needsServerPin = (u: Pick<UserSnapshot, "role">) => u.role !== "cashier";
 
 /** Kunci berlaku bila belum lewat dan pemilik belum membukanya setelah kunci dipasang. */
 export function isLocked(state: PinState | undefined, user: Pick<UserSnapshot, "pinUnlockedAt">, now: number): boolean {
@@ -50,6 +57,26 @@ export async function attemptLogin(db: LaciDB, user: UserSnapshot, pin: string, 
   }
 
   await db.pinState.delete(user.id);
+  await writeAudit(db, user, "login", {}, t);
+  const outside = !inLoginWindow(minuteOfDay(now, timeZone), user.schedule);
+  if (outside) await writeAudit(db, user, "login_outside_schedule", { schedule: user.schedule?.label }, t);
+  return { kind: "ok", outsideSchedule: outside };
+}
+
+/**
+ * Masuk pemilik/manajer: PIN diverifikasi server (argon2id, kunci 5 kali salah → 5 menit di server). Hash PIN mereka tidak
+ * ada di perangkat, jadi tanpa koneksi tidak bisa masuk. Token bukti disimpan hanya di memori.
+ */
+export async function attemptOwnerLogin(db: LaciDB, api: Api, user: UserSnapshot, pin: string, now: Date, timeZone: string): Promise<OwnerLoginResult> {
+  if (!user.active) return { kind: "bad" };
+  try {
+    const r = await api.pinLogin(user.id, pin);
+    setOwnerAuth(r.token);
+  } catch (e) {
+    if (e instanceof ApiError) return e.status === 423 ? { kind: "locked" } : e.status === 401 ? { kind: "bad" } : { kind: "offline" };
+    return { kind: "offline" };
+  }
+  const t = now.getTime();
   await writeAudit(db, user, "login", {}, t);
   const outside = !inLoginWindow(minuteOfDay(now, timeZone), user.schedule);
   if (outside) await writeAudit(db, user, "login_outside_schedule", { schedule: user.schedule?.label }, t);

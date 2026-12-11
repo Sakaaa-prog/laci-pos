@@ -1,5 +1,6 @@
 import { formatRupiah, verifyPin, type UserSnapshot } from "@laci/shared";
 import type { LaciDB, TxRow, VoidRequestRow } from "../../db/schema";
+import { ApiError, type Api } from "../../sync/api";
 import { enqueue } from "../../sync/outbox";
 import { writeAudit } from "../login/auth";
 
@@ -42,18 +43,26 @@ export async function requestVoid(db: LaciDB, user: UserSnapshot, tx: TxRow, lab
   return "sent";
 }
 
-/** Keputusan pemilik/manajer. Menyetujui mengubah status transaksi menjadi void; menolak mengaktifkan kembali tombol void. */
-export async function decideVoid(db: LaciDB, user: UserSnapshot, req: VoidRequestRow, tx: TxRow, label: string, decision: "approve" | "reject", now = Date.now()): Promise<boolean> {
-  const done = await db.transaction("rw", [db.voidRequests, db.transactions, db.outbox], async () => {
-    const cur = await db.voidRequests.get(req.id);
-    if (!cur || cur.status !== "pending") return false;
-    await db.voidRequests.update(req.id, { status: decision === "approve" ? "approved" : "rejected", decidedBy: user.id, decidedByName: user.name, decidedAt: now });
-    if (decision === "approve") await db.transactions.update(tx.id, { status: "void" });
-    await enqueue(db, "void.decide", { requestId: req.id, decision, decidedBy: user.id, decidedByName: user.name, at: now });
-    return true;
+export type DecideResult = "done" | "gone" | "offline" | "expired";
+
+/**
+ * Keputusan pemilik/manajer: hanya online dan membawa bukti PIN yang diverifikasi server (bukan lewat antrean offline).
+ * Setelah server menerima, status lokal dan baris audit yang sama (ID dari klien) ditulis ke Dexie. Menyetujui mengubah
+ * status transaksi menjadi void; menolak mengaktifkan kembali tombol void. Transaksi tidak pernah dihapus.
+ */
+export async function decideVoid(db: LaciDB, api: Api, req: VoidRequestRow, tx: TxRow, label: string, decision: "approve" | "reject"): Promise<DecideResult> {
+  const cur = await db.voidRequests.get(req.id);
+  if (!cur || cur.status !== "pending") return "gone";
+  let res;
+  try {
+    res = await api.voidDecide({ requestId: req.id, decision, auditId: crypto.randomUUID(), receipt: label });
+  } catch (e) {
+    return e instanceof ApiError && e.status === 401 ? "expired" : e instanceof ApiError && e.status === 404 ? "gone" : "offline";
+  }
+  await db.transaction("rw", [db.voidRequests, db.transactions, db.audit], async () => {
+    await db.voidRequests.update(req.id, { status: res.status === "pending" ? "pending" : res.status, decidedByName: res.decidedByName ?? undefined, decidedAt: res.decidedAt ?? undefined });
+    if (res.status === "approved") await db.transactions.update(tx.id, { status: "void" });
+    if (res.audit) await db.audit.put(res.audit);
   });
-  if (!done) return false;
-  if (decision === "approve") await writeAudit(db, user, "void_approve", { receipt: label, total: tx.total, reason: req.reason }, now);
-  else await writeAudit(db, user, "void_reject", { receipt: label }, now);
-  return true;
+  return res.applied ? "done" : "gone";
 }

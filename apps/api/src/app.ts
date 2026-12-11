@@ -7,8 +7,11 @@ import { processPush } from "./modules/push";
 import { buildSnapshot } from "./modules/sync";
 import { buildMonthlyReport, buildOwnerReport } from "./modules/reports";
 import { pullChanges } from "./modules/pull";
+import { authenticateUser, revokeToken, verifyUserPin, type AuthUser } from "./modules/auth";
+import { decideVoid, VoidError } from "./modules/void";
 import { listMenu, MenuError, saveMenu } from "./modules/menu";
 import { MemoryObjectStorage, type ObjectStorage } from "./storage/objectStorage";
+import { AUTH_HEADER, pinLoginRequestSchema } from "@laci/shared";
 import { createLimiter, rateLimit } from "./lib/rateLimit";
 import { newMetrics, recordPush, renderMetrics } from "./lib/metrics";
 
@@ -18,7 +21,7 @@ export interface AppDeps {
   /** Penyimpanan objek untuk foto menu (bawaan: memori; server nyata memakai folder lokal atau S3). */
   storage?: ObjectStorage;
   /** Batas permintaan per menit (bawaan: aktivasi 20 per alamat, perangkat 1200, QRIS 60). Uji dapat memperkecilnya. */
-  limits?: { activatePerMin?: number; devicePerMin?: number; qrisPerMin?: number };
+  limits?: { activatePerMin?: number; devicePerMin?: number; qrisPerMin?: number; pinPerMin?: number };
   /** Bila diisi, `/ops/metrics` aktif dan menuntut `Authorization: Bearer <token>`. */
   opsToken?: string;
 }
@@ -28,7 +31,7 @@ type Env = { Variables: { device: DeviceContext } };
 export function createApp(deps: AppDeps) {
   const app = new Hono<Env>();
   // Autentikasi memakai token perangkat di header Authorization (bukan cookie), jadi CORS terbuka aman.
-  app.use("*", cors({ origin: process.env.CORS_ORIGIN ?? "*", allowHeaders: ["Authorization", "Content-Type", "X-Laci-User"] }));
+  app.use("*", cors({ origin: process.env.CORS_ORIGIN ?? "*", allowHeaders: ["Authorization", "Content-Type", AUTH_HEADER] }));
 
   app.get("/health", async (c) => {
     try {
@@ -53,6 +56,7 @@ export function createApp(deps: AppDeps) {
   const lim = deps.limits ?? {};
   const activateLimiter = createLimiter(lim.activatePerMin ?? 20, 60_000);
   const deviceLimiter = createLimiter(lim.devicePerMin ?? 1200, 60_000);
+  const pinLimiter = createLimiter(lim.pinPerMin ?? 30, 60_000);
   const qrisLimiter = createLimiter(lim.qrisPerMin ?? 60, 60_000);
   const clientIp = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const limited = (mw: ReturnType<typeof rateLimit>): MiddlewareHandler => async (c, next) => {
@@ -109,24 +113,65 @@ export function createApp(deps: AppDeps) {
     if (rejected.length) console.warn(JSON.stringify({ evt: "sync.push.rejected", device: c.get("device").deviceId, rejected: rejected.map((x) => x.reason) }));
     return c.json({ results: r.results });
   });
+  // Tindakan dan data pemilik: wajib token bukti PIN (hasil POST /auth/pin) dengan peran yang sesuai. Token kasir tidak cukup.
+  type Gate = { user: AuthUser; res?: undefined } | { user?: undefined; res: Response };
+  const gate = async (c: Context, roles: AuthUser["role"][]): Promise<Gate> => {
+    const user = await authenticateUser(deps.db, c.get("device") as DeviceContext, c.req.header(AUTH_HEADER));
+    if (!user) return { res: c.json({ error: "session_expired" }, 401) };
+    if (!roles.includes(user.role)) return { res: c.json({ error: "forbidden" }, 403) };
+    return { user };
+  };
+  const OWNER_OR_MANAGER: AuthUser["role"][] = ["owner", "manager"];
+
+  authed.post("/auth/pin", limited(rateLimit(pinLimiter, (c) => (c.get("device") as DeviceContext).deviceId)), async (c) => {
+    const body = pinLoginRequestSchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "invalid" }, 400);
+    const r = await verifyUserPin(deps.db, c.get("device"), body.data.userId, body.data.pin);
+    if (r.ok) return c.json({ token: r.token, expiresAt: r.expiresAt, user: r.user });
+    return r.reason === "locked" ? c.json({ error: "locked" }, 423) : c.json({ error: "bad_pin" }, 401);
+  });
+  authed.post("/auth/logout", async (c) => {
+    await revokeToken(deps.db, c.get("device"), c.req.header(AUTH_HEADER));
+    return c.json({ ok: true });
+  });
   authed.get("/reports/owner", async (c) => {
     const device = c.get("device");
     if (device.kind !== "owner") return c.json({ error: "forbidden" }, 403);
+    const g = await gate(c, OWNER_OR_MANAGER);
+    if (g.res) return g.res;
     return c.json(await buildOwnerReport(deps.db, device));
   });
-  authed.get("/reports/monthly", async (c) => c.json(await buildMonthlyReport(deps.db, c.get("device"))));
+  authed.get("/reports/monthly", async (c) => {
+    const g = await gate(c, OWNER_OR_MANAGER);
+    if (g.res) return g.res;
+    return c.json(await buildMonthlyReport(deps.db, c.get("device")));
+  });
+  authed.post("/void/decide", async (c) => {
+    const g = await gate(c, OWNER_OR_MANAGER);
+    if (g.res) return g.res;
+    try {
+      return c.json(await decideVoid(deps.db, c.get("device"), g.user, await c.req.json().catch(() => null)));
+    } catch (e) {
+      if (e instanceof VoidError) return c.json({ error: e.code }, e.status);
+      throw e;
+    }
+  });
   const menuFailure = (c: Context, e: unknown) => {
     if (e instanceof MenuError) return c.json({ error: e.code, message: e.message }, e.status);
     throw e;
   };
   authed.get("/menu", async (c) => {
+    const g = await gate(c, ["owner"]);
+    if (g.res) return g.res;
     try {
-      return c.json(await listMenu(deps.db, c.get("device"), c.req.header("X-Laci-User") ?? ""));
+      return c.json(await listMenu(deps.db, c.get("device"), g.user));
     } catch (e) {
       return menuFailure(c, e);
     }
   });
   authed.post("/menu", async (c) => {
+    const g = await gate(c, ["owner"]);
+    if (g.res) return g.res;
     if (Number(c.req.header("content-length") ?? 0) > 3 * 1024 * 1024) return c.json({ error: "photo_size" }, 413);
     try {
       const form = await c.req.parseBody().catch(() => null);
@@ -139,7 +184,7 @@ export function createApp(deps: AppDeps) {
       }
       const file = form.photo;
       const photo = file instanceof File && file.size > 0 ? { bytes: new Uint8Array(await file.arrayBuffer()) } : null;
-      return c.json(await saveMenu(deps.db, storage, c.get("device"), data, photo));
+      return c.json(await saveMenu(deps.db, storage, c.get("device"), g.user, data, photo));
     } catch (e) {
       return menuFailure(c, e);
     }

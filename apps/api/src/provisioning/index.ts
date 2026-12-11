@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { hashPin, randomSalt } from "@laci/shared";
 import type { SqlRunner } from "../db/sql";
+import { hashPinSecret } from "../lib/pinSecret";
 import { PLAN_LIMITS, type Plan } from "./plans";
 
 /**
@@ -49,8 +50,9 @@ export async function createUser(db: SqlRunner, a: NewUser): Promise<string> {
   if (!/^\d{4}$/.test(a.pin)) throw new Error("PIN harus 4 digit angka.");
   const salt = randomSalt();
   const hash = await hashPin(a.pin, salt);
+  const secret = await hashPinSecret(a.pin);
   return db.transaction(async (tx) => {
-    const id = await insertOne(tx, "INSERT INTO users (tenant_id, name, role, pin_salt, pin_hash) VALUES ($1,$2,$3,$4,$5) RETURNING id", [a.tenantId, a.name, a.role, salt, hash]);
+    const id = await insertOne(tx, "INSERT INTO users (tenant_id, name, role, pin_salt, pin_hash, pin_secret) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id", [a.tenantId, a.name, a.role, salt, hash, secret]);
     for (const o of a.outletIds) await tx.query("INSERT INTO user_outlets (tenant_id, user_id, outlet_id) VALUES ($1,$2,$3)", [a.tenantId, id, o]);
     if (a.schedule) {
       await tx.query("INSERT INTO work_schedules (tenant_id, user_id, label, start_minute, end_minute) VALUES ($1,$2,$3,$4,$5)", [

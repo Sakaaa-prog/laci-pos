@@ -5,6 +5,8 @@ import { db, type TxRow, type VoidRequestRow } from "../../db/schema";
 import { useSession } from "../../app/session";
 import { printReceipt } from "../../printing/actions";
 import { useToast } from "../../ui/Toast";
+import { apiFor } from "../../sync/device";
+import { TEXT } from "../login/auth";
 import { PRINT_FAILED } from "../jual/DoneDialog";
 import { receiptLabel } from "../jual/sales";
 import { FILTERS, METHOD_LABEL, visibleTransactions, type RiwayatFilter } from "./filter";
@@ -31,7 +33,9 @@ export function RiwayatScreen({ timeZone, tenantName, registerCode, registerCoun
   const isOwner = user.role !== "cashier";
   const rows = visibleTransactions(all, user, filter, timeZone, new Date(), new Set(pending.keys()));
   const decide = async (req: VoidRequestRow, t: TxRow, decision: "approve" | "reject") => {
-    if (!(await decideVoid(db, user, req, t, label(t), decision))) return;
+    const r = await decideVoid(db, apiFor(db), req, t, label(t), decision);
+    if (r === "offline") return toast(TEXT.ownerOffline); // tindakan pemilik hanya online
+    if (r !== "done") return; // sesi berakhir ditangani layar masuk; permintaan yang sudah diputuskan tidak berefek
     toast(decision === "approve" ? `Void ${label(t)} disetujui.` : `Permintaan void ${label(t)} ditolak.`);
   };
   const label = (t: TxRow) => receiptLabel(t.receiptNo, registerCode, registerCount);

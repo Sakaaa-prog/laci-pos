@@ -90,10 +90,10 @@ describe("layar Kelola menu", () => {
     fireEvent.click(within(dlg).getByRole("button", { name: "Simpan menu" }));
     await waitFor(() => expect(menuSave).toHaveBeenCalledTimes(1));
     const [input, photo] = menuSave.mock.calls[0] as [MenuInput, File | null];
-    expect(input).toMatchObject({ id: uuid(11), actorId: owner.id, name: "Kopi Susu", price: 24000, categoryId: uuid(1), hasModifiers: true, active: true, removePhoto: false });
+    expect(input).toMatchObject({ id: uuid(11), name: "Kopi Susu", price: 24000, categoryId: uuid(1), hasModifiers: true, active: true, removePhoto: false });
     expect(photo).toBeNull();
     await screen.findByText("Rp24.000");
-    expect(screen.getByRole("status").textContent).toBe("Menu disimpan.");
+    expect((await screen.findByRole("status")).textContent).toBe("Menu disimpan.");
     const rows = await db.audit.toArray();
     expect(rows).toHaveLength(1);
     expect(rows[0]!.id).toBe(input.auditId);

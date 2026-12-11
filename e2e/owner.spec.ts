@@ -19,10 +19,22 @@ test("HP pemilik: ringkasan bisnis lintas gerai, Hari ini / 7 hari, gerai dapat 
   await page.getByRole("button", { name: "7 hari" }).click();
   await expect(page.getByText("Omzet 7 hari terakhir")).toBeVisible();
   await expect(page.getByText("Perlu tindak lanjut")).toBeVisible();
-  // tanpa jaringan, laporan terakhir tetap tampil setelah muat ulang
+  // Masuk sebagai pemilik memerlukan server: tanpa jaringan (dan setelah muat ulang token di memori hilang) tidak bisa masuk.
   await page.context().setOffline(true);
   await page.reload();
   await login(page, "Hendra Wijaya", "9999");
+  await expect(page.getByText("Masuk sebagai pemilik memerlukan koneksi internet.")).toBeVisible();
+  await expect(page.getByText("Ringkasan bisnis")).toHaveCount(0);
+  // kembali online: PIN yang sama diverifikasi server dan ringkasan tampil lagi
+  await page.context().setOffline(false);
+  await login(page, "Hendra Wijaya", "9999");
   await expect(page.getByText("Ringkasan bisnis")).toBeVisible();
-  await expect(page.getByText("Omzet hari ini")).toBeVisible();
+});
+
+test("PIN pemilik salah ditolak server dengan teks desain", async ({ page }) => {
+  await activateDevice(page, "owner");
+  await page.goto("/");
+  await login(page, "Hendra Wijaya", "0000");
+  await expect(page.getByText("PIN tidak sesuai. Silakan coba kembali.")).toBeVisible();
+  await expect(page.getByText("Ringkasan bisnis")).toHaveCount(0);
 });

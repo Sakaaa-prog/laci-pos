@@ -117,9 +117,12 @@ Encoder ESC/POS meniru tata letak struk di desain (lebar 300 px, 32 karakter pad
 PIN 4 digit hanya punya 10.000 kemungkinan, jadi PIN bukan kredensial utama.
 
 - Perangkat didaftarkan lewat tautan aktivasi sekali pakai dan memegang token perangkat yang dapat dicabut. Hanya perangkat terpercaya menampilkan layar masuk.
-- PIN membuka pengguna di dalam perangkat. Hash PIN disimpan di perangkat untuk login offline (PBKDF2 lewat WebCrypto, garam per pengguna) dan argon2id di server.
-- Penguncian: 5 kali salah berturut-turut mengunci akun 5 menit. Penghitung ada di perangkat (berlaku offline) dan di server (digabung saat sinkron). Pemilik dapat membuka kunci; karena tidak ada layarnya di desain, pembukaan kunci lewat CLI sampai didesain.
-- Risiko yang diterima: bila perangkat dikuasai, hash lokal dapat ditebak offline. Mitigasi: KDF lambat, hanya pengguna di gerai itu yang ada di perangkat, token perangkat dicabut lewat CLI.
+- **Kasir** masuk offline: hash PBKDF2 (WebCrypto, garam per pengguna) ada di perangkat dan diverifikasi lokal. Penghitung kunci kasir ada di perangkat.
+- **Pemilik dan manajer** tidak pernah punya hash PIN di perangkat (snapshot mengirim `pinHash`/`pinSalt` kosong). PIN mereka diverifikasi server (`POST /auth/pin`) dengan argon2id (m=19 MiB, t=2, p=1; kolom `users.pin_secret`, tidak pernah dikirim ke klien). Pengguna lama tanpa hash argon2id ditingkatkan otomatis saat PIN pertama kali benar. Masuk sebagai pemilik wajib online.
+- **Penguncian di server**: 5 kali salah berturut-turut mengunci pengguna 5 menit untuk semua perangkat (baris pengguna dikunci selama pemeriksaan agar tebakan paralel tidak melewati batas); pemilik membuka kunci lewat `pin_unlocked_at` (CLI sampai didesain). `/auth/pin` juga dibatasi laju per perangkat.
+- **Bukti PIN**: verifikasi berhasil menerbitkan token acak 256 bit, terikat satu perangkat, berlaku 30 menit sejak pemakaian terakhir (maksimal 8 jam sejak terbit); hanya hash SHA-256 yang disimpan (`auth_tokens`, RLS per tenant). Dikirim lewat header `X-Laci-Auth` bersama token perangkat; di klien hanya di memori. Peran dibaca dari basis data pada setiap pemakaian, jadi pengguna yang diturunkan atau dinonaktifkan kehilangan akses seketika. Keluar mencabut token.
+- **Tindakan pemilik wajib bukti PIN dan hanya online**: persetujuan/penolakan void (`POST /void/decide`, bukan lagi lewat outbox; `void.decide` di `/sync/push` selalu ditolak `owner_proof_required`), kelola menu (`/menu`, hanya peran pemilik), laporan pemilik dan bulanan (pemilik atau manajer). ID pengguna di isi permintaan tidak dipercaya; token kasir ditolak 403 di semua endpoint ini, tanpa token 401 `session_expired`. Klien yang menerima `session_expired` kembali ke layar masuk.
+- Risiko yang diterima: bila perangkat kasir dikuasai, hash PBKDF2 kasir dapat ditebak offline. Mitigasi: KDF lambat, hanya pengguna di gerai itu yang ada di perangkat, token perangkat dicabut lewat CLI. Hash pemilik tidak ada di perangkat.
 
 ### 3.4 Hosting dan biaya
 
@@ -319,6 +322,7 @@ Tiap irisan berjalan dari UI sampai basis data dan bisa didemokan.
 | 18 | **Baris Riwayat.** Teks item tidak terpotong; status void dan alasan di baris sendiri. | Main: Riwayat | Uji tampilan pesanan 10 item dengan alasan panjang. |
 | 19 | **Omzet bulanan.** 12 bulan tahun berjalan dihitung server; void tidak dihitung. | Main: Ringkasan | Satuan juta rupiah, satu desimal, koma; bulan berjalan ikut bertambah. |
 | 20 | **Kelola menu pemilik.** Daftar, cari, filter, tambah, ubah, Ya/Tidak, foto (JPG/PNG, 2 MB), nonaktifkan; audit; penyimpanan objek. | Main: Menu | Hanya pemilik; harga lama di transaksi lama tidak berubah; katalog kasir diperbarui lewat snapshot. |
+| 21 | **Otentikasi sisi server untuk tindakan pemilik.** PIN pemilik/manajer argon2id di server, kunci 5×/5 menit di server, token bukti 30 menit, `void.decide`, menu, dan laporan pemilik wajib token; hanya online. | (tanpa perubahan tampilan) | Tanpa token 401; token kasir 403; kunci dan kedaluwarsa teruji; hash pemilik tidak ada di perangkat. |
 
 ### Menunggu desain (tidak dijadwalkan)
 
@@ -386,6 +390,8 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 | --- | --- | --- |
 | Pemberitahuan lebar layar | "Gunakan tablet atau layar yang lebih lebar untuk kasir." pada lebar < 768 px untuk kasir | Kasir v1 hanya tablet |
 | Penguncian PIN | 5 salah berturut-turut mengunci akun 5 menit; teks "Terlalu banyak percobaan. Coba lagi dalam 5 menit."; pemilik dapat membuka kunci (sementara lewat CLI) | PIN 4 digit mudah ditebak |
+| Masuk pemilik hanya online (disetujui pemilik produk) | "Masuk sebagai pemilik memerlukan koneksi internet." di area galat layar masuk bila server tidak terjangkau; teks yang sama muncul sebagai toast bila keputusan void dikirim tanpa koneksi (perlu ditinjau) | PIN pemilik diverifikasi server |
+| Sesi pemilik berakhir (disetujui pemilik produk) | "Sesi pemilik berakhir. Masuk kembali dengan PIN." di layar masuk setelah bukti PIN kedaluwarsa atau ditolak server | Token bukti PIN berumur pendek |
 | Tautan aktivasi perangkat | Satu rute teknis sekali pakai yang membuka layar masuk, tanpa layar baru | Perangkat harus terikat sebelum layar masuk muncul |
 | Font dihosting sendiri | Tampilan tidak berubah | Desain memuat font dari CDN; aplikasi harus jalan offline |
 | Layar masuk di lebar < 768 px | Kolom PIN turun di bawah daftar nama (flex-wrap) | Pemilik perlu masuk di HP, sedangkan desain layar masuk hanya untuk tablet |

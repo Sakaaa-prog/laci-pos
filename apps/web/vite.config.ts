@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-const apiProxy = Object.fromEntries(["/devices", "/sync", "/health", "/__dev", "/payments", "/reports", "/menu", "/media"].map((p) => [p, `http://localhost:${process.env.API_PORT ?? 8787}`]));
+const apiProxy = Object.fromEntries(["/devices", "/sync", "/health", "/__dev", "/payments", "/reports", "/menu", "/media", "/auth", "/void"].map((p) => [p, `http://localhost:${process.env.API_PORT ?? 8787}`]));
 
 export default defineConfig({
   plugins: [
@@ -17,7 +17,7 @@ export default defineConfig({
         navigateFallback: "/index.html",
         // Foto menu: kuncinya acak dan isinya tak pernah berubah, jadi cukup disimpan sekali agar tampil juga saat offline.
         runtimeCaching: [{ urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/media/"), handler: "CacheFirst", options: { cacheName: "foto-menu", expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } } }],
-        navigateFallbackDenylist: [/^\/media\//, /^\/menu/, /^\/reports/, /^\/sync/],
+        navigateFallbackDenylist: [/^\/media\//, /^\/menu/, /^\/reports/, /^\/sync/, /^\/auth/, /^\/void/],
       },
       manifest: {
         name: "Laci",

@@ -35,7 +35,7 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
       const c = await cached();
       if (alive && c.items.length) setList(c);
       try {
-        const fresh = await apiFor(db).menuList(user.id);
+        const fresh = await apiFor(db).menuList();
         await db.meta.put({ key: "menuList", value: fresh });
         if (alive) setList(fresh);
       } catch {
@@ -75,7 +75,7 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
     if (!form || saving) return;
     const problem = validateForm(form, list.items);
     if (problem) return setErr(problem);
-    const input: MenuInput = { id: form.id ?? crypto.randomUUID(), actorId: user.id, auditId: crypto.randomUUID(), name: form.name.trim(), price: parseInt(form.price, 10), categoryId: form.categoryId, hasModifiers: form.hasModifiers, active: form.active, removePhoto: form.removePhoto && !form.file };
+    const input: MenuInput = { id: form.id ?? crypto.randomUUID(), auditId: crypto.randomUUID(), name: form.name.trim(), price: parseInt(form.price, 10), categoryId: form.categoryId, hasModifiers: form.hasModifiers, active: form.active, removePhoto: form.removePhoto && !form.file };
     setSaving(true);
     try {
       const api = apiFor(db);

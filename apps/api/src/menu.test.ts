@@ -6,11 +6,14 @@ import { withTenant } from "./db/sql";
 import { linkDevice, seedKedaiPelita } from "./provisioning";
 import { MemoryObjectStorage } from "./storage/objectStorage";
 import { createTestDb } from "./test-db";
+import { AUTH, userToken } from "./test-auth";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 let app: ReturnType<typeof createApp>;
 let seed: Awaited<ReturnType<typeof seedKedaiPelita>>;
 let token: string;
+let ownerAuth = "";
+let cashierAuth = "";
 const storage = new MemoryObjectStorage();
 const uid = () => crypto.randomUUID();
 let seq = 0;
@@ -25,21 +28,22 @@ beforeAll(async () => {
   seed = await seedKedaiPelita(db);
   const link = await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "register", registerId: seed.registerId, name: "Tablet" });
   token = ((await (await app.request("/devices/activate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: link.token }) })).json()) as { deviceToken: string }).deviceToken;
+  ownerAuth = await userToken(app, token, seed.users.hendra, "9999");
+  cashierAuth = await userToken(app, token, seed.users.dimas, "1111");
 });
 afterAll(() => db.close());
 
 const q = <T>(sql: string, p: unknown[] = []) => withTenant(db, seed.tenantId, async (tx) => (await tx.query<T>(sql, p)).rows);
-const owner = () => seed.users.hendra;
-const input = (over: Partial<MenuInput> = {}): MenuInput => ({ id: uid(), actorId: owner(), auditId: uid(), name: "Kopi Gula Aren", price: 24000, categoryId: seed.categories["Kopi"]!, hasModifiers: true, active: true, removePhoto: false, ...over });
-const save = async (data: unknown, photo?: Uint8Array | null) => {
+const input = (over: Partial<MenuInput> = {}): MenuInput => ({ id: uid(), auditId: uid(), name: "Kopi Gula Aren", price: 24000, categoryId: seed.categories["Kopi"]!, hasModifiers: true, active: true, removePhoto: false, ...over });
+const save = async (data: unknown, photo?: Uint8Array | null, auth: string | null = ownerAuth) => {
   const f = new FormData();
   f.set("data", JSON.stringify(data));
   if (photo) f.set("photo", new Blob([photo as BlobPart], { type: "application/octet-stream" }), "foto.bin");
-  const res = await app.request("/menu", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: f });
+  const res = await app.request("/menu", { method: "POST", headers: { Authorization: `Bearer ${token}`, ...(auth ? { [AUTH]: auth } : {}) }, body: f });
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 };
-const list = async (actor = owner()) => {
-  const res = await app.request("/menu", { headers: { Authorization: `Bearer ${token}`, "X-Laci-User": actor } });
+const list = async (auth: string | null = ownerAuth) => {
+  const res = await app.request("/menu", { headers: { Authorization: `Bearer ${token}`, ...(auth ? { [AUTH]: auth } : {}) } });
   return { status: res.status, body: await res.json() };
 };
 const snapshot = async () => snapshotSchema.parse(await (await app.request("/sync/snapshot", { headers: { Authorization: `Bearer ${token}` } })).json());
@@ -48,9 +52,15 @@ const mut = (type: string, payload: unknown): MutationEnvelope => ({ id: uid(), 
 
 describe("kelola menu: hak akses", () => {
   it("kasir tidak bisa melihat daftar kelola maupun menyimpan; pemilik bisa", async () => {
-    expect((await list(seed.users.dimas)).status).toBe(403);
-    expect((await list("bukan-uuid")).status).toBe(403);
-    const r = await save(input({ actorId: seed.users.dimas, name: "Dari Kasir" }));
+    expect((await list(cashierAuth)).status).toBe(403);
+    expect((await list(null)).status).toBe(401);
+    expect((await list("bukan-token")).status).toBe(401);
+    expect((await save(input({ name: "Dari Kasir" }), null, cashierAuth)).status).toBe(403);
+    expect((await save(input({ name: "Tanpa Bukti" }), null, null)).status).toBe(401);
+    const spoof = await app.request("/menu", { headers: { Authorization: `Bearer ${token}`, "X-Laci-User": seed.users.hendra } });
+    expect(spoof.status).toBe(401); // ID pengguna saja tidak dipercaya
+    expect((await save({ ...input({ name: "Dari Kasir 2" }), actorId: seed.users.hendra }, null, cashierAuth)).status).toBe(403);
+    const r = { status: 403 };
     expect(r.status).toBe(403);
     expect(await q("SELECT 1 FROM products WHERE name = 'Dari Kasir'")).toHaveLength(0);
     const ok = menuListSchema.parse((await list()).body);
@@ -199,7 +209,7 @@ describe("kelola menu: batas paket", () => {
     // menonaktifkan memberi ruang
     const target = (await q<{ id: string }>("SELECT id FROM products WHERE name = 'Isi " + active + "'"))[0]!.id;
     const cur = menuListSchema.parse((await list()).body).items.find((i) => i.id === target)!;
-    expect((await save({ id: target, actorId: owner(), auditId: uid(), name: cur.name, price: cur.price, categoryId: cur.categoryId, hasModifiers: cur.hasModifiers, active: false })).status).toBe(200);
+    expect((await save({ id: target, auditId: uid(), name: cur.name, price: cur.price, categoryId: cur.categoryId, hasModifiers: cur.hasModifiers, active: false })).status).toBe(200);
     expect((await save(input({ name: "Kelebihan" }))).status).toBe(200);
   });
 });

@@ -2,7 +2,9 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { hashPin, randomSalt, type UserSnapshot } from "@laci/shared";
 import { LaciDB } from "../../db/schema";
-import { attemptLogin, isLocked, LOCK_MS, logout, userChip } from "./auth";
+import { ApiError, type Api } from "../../sync/api";
+import { clearOwnerAuth, getOwnerAuth } from "../../sync/ownerSession";
+import { attemptLogin, attemptOwnerLogin, isLocked, LOCK_MS, logout, needsServerPin, userChip } from "./auth";
 
 const TZ = "Asia/Makassar";
 let db: LaciDB;
@@ -22,6 +24,36 @@ beforeEach(async () => {
   owner = await mk("Hendra Wijaya", "owner", "9999", null);
 });
 
+const fakeApi = (pinLogin: Api["pinLogin"]) => ({ pinLogin }) as unknown as Api;
+
+describe("login pemilik/manajer (verifikasi server, hanya online)", () => {
+  beforeEach(() => clearOwnerAuth());
+
+  it("hanya selain kasir yang membuktikan PIN ke server; perangkat tidak memegang hash mereka", () => {
+    expect(needsServerPin(owner)).toBe(true);
+    expect(needsServerPin({ role: "manager" })).toBe(true);
+    expect(needsServerPin(dimas)).toBe(false);
+  });
+
+  it("PIN benar: token disimpan di memori saja, login tercatat di audit", async () => {
+    const r = await attemptOwnerLogin(db, fakeApi(async () => ({ token: "t-abc", expiresAt: 1, user: { id: owner.id, name: owner.name, role: "owner" } })), owner, "9999", at(10), TZ);
+    expect(r.kind).toBe("ok");
+    expect(getOwnerAuth()).toBe("t-abc");
+    expect(JSON.stringify(await db.meta.toArray())).not.toContain("t-abc");
+    expect((await db.audit.toArray()).map((a) => a.action)).toEqual(["login"]);
+  });
+
+  it("tanpa koneksi (galat jaringan) tidak bisa masuk dan tanpa token; 401 PIN salah; 423 terkunci (hitungan di server)", async () => {
+    const fail = (e: unknown) => fakeApi(async () => Promise.reject(e));
+    expect(await attemptOwnerLogin(db, fail(new TypeError("Failed to fetch")), owner, "9999", at(10), TZ)).toEqual({ kind: "offline" });
+    expect(await attemptOwnerLogin(db, fail(new ApiError(401, "bad_pin")), owner, "0000", at(10), TZ)).toEqual({ kind: "bad" });
+    expect(await attemptOwnerLogin(db, fail(new ApiError(423, "locked")), owner, "9999", at(10), TZ)).toEqual({ kind: "locked" });
+    expect(getOwnerAuth()).toBeUndefined();
+    expect(await db.audit.count()).toBe(0);
+    expect(await db.pinState.count()).toBe(0);
+  });
+});
+
 describe("attemptLogin", () => {
   it("PIN benar: berhasil dan mencatat Login berhasil", async () => {
     expect(await attemptLogin(db, dimas, "1111", at(14, 52), TZ)).toEqual({ kind: "ok", outsideSchedule: false });
@@ -37,7 +69,7 @@ describe("attemptLogin", () => {
   });
 
   it("pemilik tidak pernah di luar jadwal", async () => {
-    expect(await attemptLogin(db, owner, "9999", at(3, 0), TZ)).toEqual({ kind: "ok", outsideSchedule: false });
+    expect(await attemptOwnerLogin(db, fakeApi(async () => ({ token: "t-1", expiresAt: 1, user: { id: owner.id, name: owner.name, role: "owner" } })), owner, "9999", at(3, 0), TZ)).toEqual({ kind: "ok", outsideSchedule: false });
   });
 
   it("PIN salah: ditolak tanpa audit", async () => {

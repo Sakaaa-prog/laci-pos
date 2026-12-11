@@ -1,6 +1,10 @@
-import { createContext, useContext, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { createContext, useContext, useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { UserSnapshot } from "@laci/shared";
 import type { CartLine } from "../features/jual/cart";
+import { clearOwnerAuth, onOwnerAuthExpired } from "../sync/ownerSession";
+
+/** Teks baru (disetujui, ARCHITECTURE 9.3): token bukti PIN pemilik habis atau ditolak server. */
+export const OWNER_SESSION_ENDED = "Sesi pemilik berakhir. Masuk kembali dengan PIN.";
 
 export type Screen = "jual" | "riwayat" | "shift" | "ringkasan" | "menu" | "audit";
 
@@ -41,6 +45,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setDisc(0);
     setHeld([]);
   };
+  // Server menolak bukti PIN (kedaluwarsa atau dicabut): kembali ke layar masuk.
+  useEffect(
+    () =>
+      onOwnerAuthExpired(() => {
+        setUser(null);
+        setCart([]);
+        setDisc(0);
+        setHeld([]);
+        setNotice(OWNER_SESSION_ENDED);
+      }),
+    [],
+  );
   const value: Session = {
     user,
     screen,
@@ -52,6 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setNotice("");
     },
     signOut: (n = "") => {
+      clearOwnerAuth();
       setUser(null);
       reset();
       setNotice(n);

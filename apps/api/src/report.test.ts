@@ -5,6 +5,7 @@ import { migrate } from "./db/migrate";
 import { withTenant } from "./db/sql";
 import { createOutlet, createRegister, linkDevice, seedKedaiPelita } from "./provisioning";
 import { createTestDb } from "./test-db";
+import { AUTH, userToken } from "./test-auth";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 let app: ReturnType<typeof createApp>;
@@ -13,12 +14,14 @@ let ownerToken: string;
 let regToken: string;
 let outlet2: string;
 let seq = 0;
+let hpAuth = "";
+let cashierAuth = "";
 const uid = () => crypto.randomUUID();
 
 const activate = async (token: string) => ((await (await app.request("/devices/activate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })).json()) as { deviceToken: string }).deviceToken;
 const mut = (type: string, payload: unknown): MutationEnvelope => ({ id: uid(), seq: seq++, type, clientTs: Date.now(), schemaVersion: MUTATION_SCHEMA_VERSION, payload });
 const push = (token: string, mutations: MutationEnvelope[]) => app.request("/sync/push", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ mutations }) });
-const get = (token: string) => app.request("/reports/owner", { headers: { Authorization: `Bearer ${token}` } });
+const get = (token: string, auth: string | null = hpAuth) => app.request("/reports/owner", { headers: { Authorization: `Bearer ${token}`, ...(auth ? { [AUTH]: auth } : {}) } });
 const q = <T>(sql: string, p: unknown[] = []) => withTenant(db, seed.tenantId, async (tx) => (await tx.query<T>(sql, p)).rows);
 
 const item = (name: string, unitPrice: number, cost: number, qty: number) => ({ id: uid(), productId: null, name, detail: "", unitPrice, cost, qty, lineTotal: unitPrice * qty, modifiers: [] });
@@ -37,6 +40,9 @@ beforeAll(async () => {
   regToken = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "register", registerId: seed.registerId, name: "Tablet" })).token);
   const reg2Token = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: outlet2, kind: "register", registerId: reg2 as string, name: "Tablet 2" })).token);
   ownerToken = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "owner", name: "HP" })).token);
+  hpAuth = await userToken(app, ownerToken, seed.users.hendra, "9999");
+  const regOwnerAuth = await userToken(app, regToken, seed.users.hendra, "9999");
+  cashierAuth = await userToken(app, ownerToken, seed.users.dimas, "1111");
 
   // Kedai Pelita: 2 Kopi Susu (44.000 tunai) + 3 Es Teh (24.000 debit); satu penjualan void (tidak dihitung); shift ditutup kurang 15.000
   const s1 = uid();
@@ -45,7 +51,8 @@ beforeAll(async () => {
   const b = sale(s1, seed.registerId, seed.users.dimas, 2, [item("Es Teh Manis", 8000, 2000, 3)], "debit");
   const v = sale(s1, seed.registerId, seed.users.dimas, 3, [item("Nasi Goreng", 28000, 11000, 9)]);
   const vreq = { id: uid(), transactionId: v.id, reason: "Salah input", requestedBy: seed.users.dimas, requestedByName: "Dimas Pratama", at: Date.now() };
-  await push(regToken, [mut("shift.open", ds), mut("sale.create", a), mut("sale.create", b), mut("sale.create", v), mut("void.request", vreq), mut("void.decide", { requestId: vreq.id, decision: "approve", decidedBy: seed.users.hendra, decidedByName: "Hendra Wijaya", at: Date.now() })]);
+  await push(regToken, [mut("shift.open", ds), mut("sale.create", a), mut("sale.create", b), mut("sale.create", v), mut("void.request", vreq)]);
+  await app.request("/void/decide", { method: "POST", headers: { Authorization: `Bearer ${regToken}`, "Content-Type": "application/json", [AUTH]: regOwnerAuth }, body: JSON.stringify({ requestId: vreq.id, decision: "approve", auditId: uid(), receipt: "#3" }) });
   // satu permintaan void lain menunggu
   const w = sale(s1, seed.registerId, seed.users.dimas, 4, [item("Air Mineral", 5000, 2500, 1)]);
   await push(regToken, [mut("sale.create", w), mut("void.request", { id: uid(), transactionId: w.id, reason: "Retur barang", requestedBy: seed.users.dimas, requestedByName: "Dimas Pratama", at: Date.now() })]);
@@ -83,6 +90,9 @@ describe("GET /reports/owner", () => {
   it("hanya perangkat pemilik; tanpa token ditolak", async () => {
     expect((await get(regToken)).status).toBe(403);
     expect((await app.request("/reports/owner")).status).toBe(401);
+    expect((await get(ownerToken, null)).status).toBe(401); // perangkat pemilik tanpa bukti PIN
+    expect((await get(ownerToken, "ngawur")).status).toBe(401);
+    expect((await get(ownerToken, cashierAuth)).status).toBe(403); // token kasir tidak berlaku untuk laporan pemilik
   });
 
   it("tenant lain tidak ikut terhitung", async () => {

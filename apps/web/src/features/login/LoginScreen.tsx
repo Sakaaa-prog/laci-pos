@@ -6,7 +6,8 @@ import { useSession } from "../../app/session";
 import { useToast } from "../../ui/Toast";
 import { useNow } from "../../ui/useNow";
 import { PinDots, PinPad } from "../../ui/PinPad";
-import { attemptLogin, isLocked, roleLabel, scheduleLabel, TEXT, userChip, type ChipKind } from "./auth";
+import { attemptLogin, attemptOwnerLogin, isLocked, needsServerPin, roleLabel, scheduleLabel, TEXT, userChip, type ChipKind } from "./auth";
+import { apiFor } from "../../sync/device";
 
 const NO_PIN_STATES: PinState[] = [];
 const CHIP: Record<ChipKind, string> = {
@@ -50,13 +51,13 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
     setPin(next);
     busy.current = true;
     try {
-      const r = await attemptLogin(db, sel, next, new Date(), timeZone);
+      const r = needsServerPin(sel) ? await attemptOwnerLogin(db, apiFor(db), sel, next, new Date(), timeZone) : await attemptLogin(db, sel, next, new Date(), timeZone);
       if (r.kind === "ok") {
         signIn(sel, landing(sel));
         toast(`Selamat bertugas, ${sel.name.split(" ")[0]}.`);
       } else {
         setPin("");
-        setErr(r.kind === "locked" ? TEXT.locked : TEXT.badPin);
+        setErr(r.kind === "locked" ? TEXT.locked : r.kind === "offline" ? TEXT.ownerOffline : TEXT.badPin);
       }
     } finally {
       busy.current = false;

@@ -31,7 +31,7 @@ export async function buildSnapshot(db: SqlRunner, ctx: DeviceContext): Promise<
       outlet: { id: outlet.id, name: outlet.name, timezone: outlet.timezone, registerCount: n(outlet.register_count) },
       register: register && { id: register.id, name: register.name, code: register.code, lastReceiptNo: n(register.last_receipt_no) },
       users: users.map((u) => ({
-        id: u.id, name: u.name, role: u.role, pinSalt: u.pin_salt, pinHash: u.pin_hash, active: u.active, pinUnlockedAt: u.pin_unlocked_ms == null ? null : Math.round(Number(u.pin_unlocked_ms)),
+        id: u.id, name: u.name, role: u.role, pinSalt: u.role === "cashier" ? u.pin_salt : "", pinHash: u.role === "cashier" ? u.pin_hash : "", active: u.active, pinUnlockedAt: u.pin_unlocked_ms == null ? null : Math.round(Number(u.pin_unlocked_ms)),
         schedule: u.label == null ? null : { label: u.label, startMinute: n(u.start_minute), endMinute: n(u.end_minute) },
       })),
       categories: categories.map((c) => ({ id: c.id, name: c.name, sort: n(c.sort) })),

@@ -4,6 +4,7 @@ import { createApp } from "./app";
 import { migrate } from "./db/migrate";
 import { createOutlet, createRegister, linkDevice, seedKedaiPelita } from "./provisioning";
 import { createTestDb } from "./test-db";
+import { AUTH, userToken } from "./test-auth";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 let app: ReturnType<typeof createApp>;
@@ -91,7 +92,9 @@ describe("GET /sync/pull", () => {
 
   it("keputusan void dari tablet B (pemilik) sampai ke tablet A: status transaksi menjadi void dan permintaan disetujui", async () => {
     await new Promise((r) => setTimeout(r, 15));
-    expect(await push(tokenB, [mut("void.decide", { requestId: voidReq.id, decision: "approve", decidedBy: seed.users.hendra, decidedByName: "Hendra Wijaya", at: Date.now() })])).toEqual(["applied"]);
+    const ownerAuth = await userToken(app, tokenB, seed.users.hendra, "9999");
+    const d = await app.request("/void/decide", { method: "POST", headers: { Authorization: `Bearer ${tokenB}`, "Content-Type": "application/json", [AUTH]: ownerAuth }, body: JSON.stringify({ requestId: voidReq.id, decision: "approve", auditId: uid(), receipt: "#2" }) });
+    expect(d.status).toBe(200);
     const r = await ok(tokenA, cursor - PULL_OVERLAP_MS);
     expect(r.transactions.find((t) => t.id === a.sale2!.id)).toMatchObject({ status: "void" });
     expect(r.voidRequests.find((v) => v.id === voidReq.id)).toMatchObject({ status: "approved", decidedByName: "Hendra Wijaya" });

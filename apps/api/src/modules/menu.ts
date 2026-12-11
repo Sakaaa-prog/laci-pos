@@ -3,6 +3,7 @@ import { MENU_PHOTO_MAX_BYTES, menuChanges, menuInputSchema, menuListSchema, men
 import { withTenant, type SqlRunner } from "../db/sql";
 import { PLAN_LIMITS } from "../provisioning/plans";
 import type { ObjectStorage } from "../storage/objectStorage";
+import type { AuthUser } from "./auth";
 import type { DeviceContext } from "./devices";
 
 /** Galat yang dipetakan ke status HTTP oleh rute. */
@@ -26,22 +27,9 @@ const ITEM_SQL = `SELECT p.id, p.name, p.category_id, c.name AS category, p.pric
 
 const toItem = (r: Row) => ({ id: r.id, name: r.name, categoryId: r.category_id, category: r.category, price: Number(r.price), active: r.active, hasModifiers: r.has_mod, photoUrl: mediaUrl(r.photo_key) });
 
-/** Hanya pengguna berperan pemilik di gerai perangkat ini. Peran dicek di server, bukan hanya disembunyikan di UI. */
-async function requireOwner(tx: SqlRunner, ctx: DeviceContext, actorId: string): Promise<string> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(actorId)) throw new MenuError(403, "forbidden");
-  const u = (
-    await tx.query<{ name: string; role: string; active: boolean }>(
-      "SELECT u.name, u.role, u.active FROM users u JOIN user_outlets uo ON uo.user_id = u.id AND uo.outlet_id = $2 WHERE u.id = $1",
-      [actorId, ctx.outletId],
-    )
-  ).rows[0];
-  if (!u || !u.active || u.role !== "owner") throw new MenuError(403, "forbidden");
-  return u.name;
-}
-
-export async function listMenu(db: SqlRunner, ctx: DeviceContext, actorId: string): Promise<MenuList> {
+export async function listMenu(db: SqlRunner, ctx: DeviceContext, user: AuthUser): Promise<MenuList> {
+  if (user.role !== "owner") throw new MenuError(403, "forbidden");
   return withTenant(db, ctx.tenantId, async (tx) => {
-    await requireOwner(tx, ctx, actorId);
     const categories = (await tx.query<Row>("SELECT id, name, sort FROM categories ORDER BY sort, name")).rows;
     const items = (await tx.query<Row>(`${ITEM_SQL} ORDER BY p.sort, p.name`)).rows;
     return menuListSchema.parse({ categories: categories.map((c) => ({ id: c.id, name: c.name, sort: Number(c.sort) })), items: items.map(toItem) });
@@ -63,7 +51,9 @@ export function sniffImage(b: Uint8Array): { ext: "jpg" | "png"; type: string } 
  * Simpan menu (tambah atau ubah) oleh pemilik: produk, tautan pilihan, foto, jurnal perubahan, dan audit dalam satu
  * transaksi basis data. Harga lama di transaksi lama tidak berubah karena `transaction_items` menyalin harga.
  */
-export async function saveMenu(db: SqlRunner, storage: ObjectStorage, ctx: DeviceContext, rawInput: unknown, photo: PhotoUpload | null): Promise<MenuSaveResponse> {
+export async function saveMenu(db: SqlRunner, storage: ObjectStorage, ctx: DeviceContext, user: AuthUser, rawInput: unknown, photo: PhotoUpload | null): Promise<MenuSaveResponse> {
+  // Hanya pemilik; pengguna berasal dari token bukti PIN, bukan dari isi permintaan.
+  if (user.role !== "owner") throw new MenuError(403, "forbidden");
   const parsed = menuInputSchema.safeParse(rawInput);
   if (!parsed.success) throw new MenuError(400, "invalid");
   const input: MenuInput = parsed.data;
@@ -80,7 +70,7 @@ export async function saveMenu(db: SqlRunner, storage: ObjectStorage, ctx: Devic
   let oldKeyToDelete: string | null = null;
   try {
     const result = await withTenant(db, ctx.tenantId, async (tx): Promise<MenuSaveResponse> => {
-      const actorName = await requireOwner(tx, ctx, input.actorId);
+      const actorName = user.name;
       const cat = (await tx.query<{ name: string }>("SELECT name FROM categories WHERE id = $1", [input.categoryId])).rows[0];
       if (!cat) throw new MenuError(400, "category_not_found");
       const dupe = await tx.query("SELECT 1 FROM products WHERE lower(name) = lower($1) AND id <> $2", [input.name, input.id]);
@@ -116,10 +106,10 @@ export async function saveMenu(db: SqlRunner, storage: ObjectStorage, ctx: Devic
       const meta = before ? { name: before.name, changes: menuChanges(before, after).join(", ") } : { name: input.name, price: input.price, category: cat.name };
       const at = Date.now();
       // Baris audit dengan ID dari klien: pengiriman ulang permintaan yang sama tidak menggandakan baris.
-      await tx.query("INSERT INTO audit_log (id, tenant_id, actor_id, actor_name, action, meta, at, device_id) VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7 / 1000.0),$8) ON CONFLICT (id) DO NOTHING", [input.auditId, ctx.tenantId, input.actorId, actorName, action, JSON.stringify(meta), at, ctx.deviceId]);
+      await tx.query("INSERT INTO audit_log (id, tenant_id, actor_id, actor_name, action, meta, at, device_id) VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7 / 1000.0),$8) ON CONFLICT (id) DO NOTHING", [input.auditId, ctx.tenantId, user.id, actorName, action, JSON.stringify(meta), at, ctx.deviceId]);
 
       const item = (await tx.query<Row>(`${ITEM_SQL} WHERE p.id = $1`, [input.id])).rows[0]!;
-      return menuSaveResponseSchema.parse({ item: toItem(item), audit: { id: input.auditId, at, actorId: input.actorId, actorName, action, meta } });
+      return menuSaveResponseSchema.parse({ item: toItem(item), audit: { id: input.auditId, at, actorId: user.id, actorName, action, meta } });
     });
     if (oldKeyToDelete) await storage.delete(oldKeyToDelete).catch(() => undefined);
     return result;

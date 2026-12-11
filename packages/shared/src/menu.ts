@@ -27,7 +27,6 @@ export type MenuList = z.infer<typeof menuListSchema>;
 /** Isi formulir menu. `id` dibuat di klien; menyimpan dua kali dengan id sama tidak membuat menu ganda. */
 export const menuInputSchema = z.object({
   id,
-  actorId: id,
   /** ID baris audit, dibuat di klien agar baris yang sama bisa ditulis lokal dan tidak ganda saat ditarik. */
   auditId: id,
   name: z.string().trim().min(1).max(100),
