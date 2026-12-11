@@ -38,7 +38,8 @@ function Root() {
   }), []);
   const allOpen = useLiveQuery(() => db.shifts.filter((s) => s.closedAt == null).toArray(), [], NO_SHIFTS);
   // Satu laci satu shift: shift terbuka di laci lain (hasil tarik data) tidak memengaruhi laci ini.
-  const open = useMemo(() => (meta?.register?.id ? allOpen.filter((s) => s.registerId === meta.register!.id) : allOpen), [allOpen, meta?.register?.id]);
+  const registerId = meta?.register?.id;
+  const open = useMemo(() => (registerId ? allOpen.filter((s) => s.registerId === registerId) : allOpen), [allOpen, registerId]);
   const pending = useLiveQuery(() => db.transactions.where("sync").equals("pending").count(), [], 0);
   const openIds = useMemo(() => new Set(open.map((s) => s.userId)), [open]);
 
