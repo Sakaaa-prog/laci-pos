@@ -227,6 +227,24 @@ Tinjauan semua rute (/users, /push, /auth, /void, /menu, /media, /reports, /sync
 
 Penyebab dua tes web yang kehabisan waktu: hash PIN (PBKDF2 120.000 putaran) dan PGlite lambat saat `pnpm test` menjalankan tiga paket paralel di CPU yang sedang sibuk, dengan batas bawaan 5 detik. Perbaikan tanpa mengurangi cakupan: batas waktu tes 20-60 dtk (web, api, shared), proses uji dibatasi 3 per paket (`apps/web/vite.config.ts`, `apps/api/vitest.config.ts`), dan `pnpm test`/`build` dijalankan berurutan antarpaket, typecheck 2 paralel. Hasil: `pnpm test` 13,7 dtk menjadi 19,4 dtk (sedikit lebih lama, puncak memori lebih rendah dan tidak lagi gagal karena beban); semua 278 tes tetap berjalan. Cara tes hemat dicatat di `docs/UJI-MANUAL.md`. Ditemukan dan diperbaiki satu tes lain yang acak (`engine.test.ts`: dua gerakan kas pada milidetik yang sama urutannya tidak tentu; kini tidak bergantung urutan). E2E tidak diubah (sudah satu worker); karena irisan ini hanya konfigurasi tes, e2e penuh tidak diulang.
 
+## Cadangan dan pemulihan (butir 6)
+
+Dilewati: tidak ada `psql`, `pg_dump`, atau PostgreSQL di laptop (`which` kosong, tanpa Docker). Skrip `infra/backup.sh` dan `infra/restore-check.sh` tetap siap dan prosedurnya ada di `docs/DEPLOY.md`; masih menunggu PostgreSQL nyata (staging atau Docker). `.gitignore` kini juga mengabaikan `backups/` dan `*.dump`.
+
+## Audit kesiapan publik repo (butir 7)
+
+- Pemindaian berkas dan riwayat (41 commit): tidak ada kunci privat, token, sandi, atau berkas `.env`/`.pem` yang pernah masuk. Satu-satunya yang mirip adalah kunci contoh resmi AWS (`AKIAIOSFODNN7EXAMPLE`) di tes SigV4, yang memang kunci dokumentasi publik. PIN data contoh (1111/2222/9999) ada di kode pengembangan; CLI `seed` menolak jalan di produksi.
+- `.gitignore` benar (`.env`, `.env.*` kecuali `.env.example`, `.data/`, `dist/`, `backups/`, `*.dump`).
+- **Perlu keputusan pemilik sebelum repo dibuat publik:** semua commit memakai alamat email Gmail pribadi sebagai penulis (terlihat publik di riwayat). Opsi: pakai alamat noreply GitHub untuk commit berikutnya (`git config user.email`); menulis ulang riwayat butuh force push dan tidak saya lakukan.
+- Lisensi: belum dipilih; README mencatat bahwa ini menunggu keputusan pemilik. `README.md` dan `SECURITY.md` ditulis.
+
+## Ringkasan akhir sesi otomatis
+
+Selesai: layar Pengguna disempurnakan (jam server untuk kunci PIN, panduan uji manual); irisan 25 (penerapan), 26 (penyimpanan S3), 27 (pengerasan keamanan), 28 (stabilisasi tes); audit publik dan README/SECURITY.
+Dilewati: uji build Docker/Caddy (tidak ada Docker/Caddy), cadangan dan pemulihan sungguhan (tidak ada PostgreSQL), uji S3/R2 sungguhan (tanpa akun), e2e ulang setelah irisan 28 (hanya konfigurasi tes).
+Menunggu pemilik: lisensi, email penulis commit, kenaikan dependensi mayor (vitest 4, vite 6+, zod 4, node-server 2), staging nyata.
+Hasil terakhir: `pnpm check` hijau (shared 27, web 122, api 129 lulus/1 dilewati); e2e terakhir penuh (setelah irisan 27) 56 lulus.
+
 ## Keputusan otomatis
 
 - E2E dikeluarkan dari CI GitHub (sesuai permintaan: hanya lint, `pnpm check`, tes unit). Alasan: tanpa rahasia dan hemat menit; e2e tetap dijalankan lokal tiap irisan.
