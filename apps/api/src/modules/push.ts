@@ -5,7 +5,11 @@ import {
   MUTATION_SCHEMA_VERSION,
   pushRequestSchema,
   salePayloadSchema,
+  cashMovementPayloadSchema,
+  shiftClosePayloadSchema,
   shiftOpenPayloadSchema,
+  shiftSummary,
+  type PayMethod,
   type MutationEnvelope,
   type PushResult,
 } from "@laci/shared";
@@ -40,6 +44,27 @@ const HANDLERS: Record<string, Handler> = {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
       [p.shiftId, ctx.tenantId, ctx.outletId, p.registerId, p.cashierId, p.cashierName, p.label, ts(p.openedAt), p.openingCash, open.rows.length > 0, ctx.deviceId],
     );
+  },
+
+  "cash.movement": async (tx, ctx, m) => {
+    const p = parse(cashMovementPayloadSchema, m.payload);
+    requireRegister(ctx, p.registerId);
+    const shift = await tx.query("SELECT 1 FROM shifts WHERE id = $1", [p.shiftId]);
+    if (!shift.rows.length) throw new Reject("shift_not_found");
+    await tx.query("INSERT INTO cash_movements (id, tenant_id, shift_id, direction, amount, note, at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING", [p.id, ctx.tenantId, p.shiftId, p.direction, p.amount, p.note, ts(p.at)]);
+  },
+
+  "shift.close": async (tx, ctx, m) => {
+    const p = parse(shiftClosePayloadSchema, m.payload);
+    requireRegister(ctx, p.registerId);
+    const shift = (await tx.query<{ opening_cash: string; closed_at: string | null }>("SELECT opening_cash, closed_at FROM shifts WHERE id = $1", [p.shiftId])).rows[0];
+    if (!shift) throw new Reject("shift_not_found");
+    if (shift.closed_at) throw new Reject("shift_already_closed");
+    // Server menghitung ulang saldo seharusnya dengan aturan yang sama dengan klien (packages/shared).
+    const txs = (await tx.query<{ method: PayMethod; total: string; status: "completed" | "void" }>("SELECT p.method, t.total, t.status FROM transactions t JOIN payments p ON p.transaction_id = t.id WHERE t.shift_id = $1", [p.shiftId])).rows;
+    const moves = (await tx.query<{ direction: "in" | "out"; amount: string }>("SELECT direction, amount FROM cash_movements WHERE shift_id = $1", [p.shiftId])).rows;
+    const sum = shiftSummary(Number(shift.opening_cash), txs.map((t) => ({ method: t.method, total: Number(t.total), status: t.status })), moves.map((g) => ({ direction: g.direction, amount: Number(g.amount) })));
+    await tx.query("UPDATE shifts SET closed_at = $2, expected_cash = $3, counted_cash = $4, variance = $5 WHERE id = $1", [p.shiftId, ts(p.closedAt), sum.expected, p.countedCash, p.countedCash - sum.expected]);
   },
 
   "sale.create": async (tx, ctx, m) => {

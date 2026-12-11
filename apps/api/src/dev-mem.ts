@@ -23,7 +23,7 @@ dev.post("/__dev/link", async (c) => {
 });
 dev.get("/__dev/stats", async (c) => {
   const n = async (t: string) => Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${t}`)).rows[0]!.n);
-  return c.json({ transactions: await n("transactions"), shifts: await n("shifts"), audit: await n("audit_log"), payments: await n("payments"), lastPayments: (await db.query<{ method: string; reference: string | null; provider_ref: string | null }>("SELECT p.method, p.reference, p.provider_ref FROM payments p JOIN transactions t ON t.id = p.transaction_id ORDER BY t.client_created_at DESC, t.receipt_no DESC LIMIT 5")).rows });
+  return c.json({ transactions: await n("transactions"), shifts: await n("shifts"), audit: await n("audit_log"), payments: await n("payments"), closedShifts: Number((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM shifts WHERE closed_at IS NOT NULL")).rows[0]!.n), lastClosed: (await db.query<{ expected_cash: string; counted_cash: string }>("SELECT expected_cash, counted_cash FROM shifts WHERE closed_at IS NOT NULL ORDER BY closed_at DESC LIMIT 1")).rows[0] ?? null, lastPayments: (await db.query<{ method: string; reference: string | null; provider_ref: string | null }>("SELECT p.method, p.reference, p.provider_ref FROM payments p JOIN transactions t ON t.id = p.transaction_id ORDER BY t.client_created_at DESC, t.receipt_no DESC LIMIT 5")).rows });
 });
 dev.route("/", createApp({ db }));
 

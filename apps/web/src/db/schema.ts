@@ -24,6 +24,17 @@ export interface ShiftRow {
   openedAt: number;
   closedAt: number | null;
   openingCash: number;
+  /** Diisi saat shift ditutup: kas fisik dan saldo seharusnya. */
+  countedCash?: number;
+  expectedCash?: number;
+}
+export interface CashMovementRow {
+  id: string;
+  shiftId: string;
+  direction: "in" | "out";
+  amount: number;
+  note: string;
+  at: number;
 }
 export type SyncState = "pending" | "synced" | "rejected";
 export interface TxRow {
@@ -88,6 +99,7 @@ export class LaciDB extends Dexie {
   transactions!: Table<TxRow, string>;
   outbox!: Table<OutboxRow, number>;
   rejected!: Table<RejectedRow, string>;
+  cashMovements!: Table<CashMovementRow, string>;
 
   constructor(name = "laci") {
     super(name);
@@ -102,6 +114,7 @@ export class LaciDB extends Dexie {
     });
     this.version(2).stores({ audit: "id, at", pinState: "userId" });
     this.version(3).stores({ shifts: "id, userId, closedAt", transactions: "id, shiftId, createdAt, receiptNo, sync", outbox: "++seq", rejected: "mutationId" });
+    this.version(4).stores({ cashMovements: "id, shiftId" });
   }
 }
 

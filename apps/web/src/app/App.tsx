@@ -57,7 +57,7 @@ function Root() {
   let body: React.ReactNode = <div data-screen={screen} className="min-h-0 flex-1" />;
   if (cashierOnPhone) body = <p className="p-6 text-muted">{WIDE_ONLY}</p>;
   else if (screen === "jual" && user.role === "cashier") body = <JualScreen shift={myShift} timeZone={timeZone} registerCode={meta.register?.code ?? ""} registerCount={registerCount} />;
-  else if (screen === "shift") body = <ShiftScreen user={user} registerId={meta.register?.id ?? null} myShift={myShift} otherShift={otherShift} />;
+  else if (screen === "shift") body = <ShiftScreen user={user} registerId={meta.register?.id ?? null} myShift={myShift} otherShift={otherShift} timeZone={timeZone} />;
 
   return (
     <Shell tenantName={tenantName} timeZone={timeZone} shiftLine={shiftLine} pending={pending} onLogout={doLogout} showNav={!narrow}>

@@ -52,6 +52,27 @@ export const shiftOpenPayloadSchema = z.object({
 });
 export type ShiftOpenPayload = z.infer<typeof shiftOpenPayloadSchema>;
 
+export const cashMovementPayloadSchema = z.object({
+  id,
+  shiftId: id,
+  registerId: id,
+  direction: z.enum(["in", "out"]),
+  amount: rupiah.min(1),
+  note: z.string(),
+  at: z.number(),
+});
+export type CashMovementPayload = z.infer<typeof cashMovementPayloadSchema>;
+
+export const shiftClosePayloadSchema = z.object({
+  shiftId: id,
+  registerId: id,
+  closedAt: z.number(),
+  countedCash: rupiah.min(0),
+  /** Saldo seharusnya menurut perangkat; server menghitung ulang dan menyimpan hitungannya sendiri. */
+  expectedCash: z.number().int(),
+});
+export type ShiftClosePayload = z.infer<typeof shiftClosePayloadSchema>;
+
 export const auditPayloadSchema = z.object({
   id,
   actorId: id,

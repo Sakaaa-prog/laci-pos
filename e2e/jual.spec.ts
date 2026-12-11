@@ -212,3 +212,59 @@ test("QRIS: kode dari penyedia, konfirmasi manual, nonaktif saat offline", async
   await expect(page.getByRole("button", { name: "Dana QRIS telah diterima" })).toBeDisabled();
   await context.setOffline(false);
 });
+
+test("shift lengkap: ringkasan kas, kas masuk dan keluar, tutup shift dengan selisih, catatan di layar masuk", async ({ page }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await toPay(page, /Es Teh Manis/, "Rp8.000");
+  await page.getByRole("button", { name: "Uang pas" }).click();
+  await page.getByRole("button", { name: "Terima tunai" }).click();
+  await page.getByRole("button", { name: "Transaksi baru" }).click();
+  await toPay(page, /Es Teh Manis/, "Rp8.000");
+  await page.getByRole("button", { name: "Transfer", exact: true }).click();
+  await page.getByLabel("Nama pengirim atau nomor referensi").fill("Bu Maya");
+  await page.getByRole("button", { name: "Dana transfer telah diterima" }).click();
+  await page.getByRole("button", { name: "Transaksi baru" }).click();
+
+  await page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Shift" }).click();
+  const row = (label: string) => page.locator("div.flex.justify-between", { hasText: label }).first();
+  await expect(row("Modal awal")).toContainText("Rp200.000");
+  await expect(row("Penjualan tunai")).toContainText("Rp8.000");
+  await expect(page.getByText("Belum ada pencatatan kas masuk atau keluar.")).toBeVisible();
+  await page.getByRole("button", { name: "Kas masuk", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Isi jumlah rupiah terlebih dahulu.");
+  await page.getByLabel("Jumlah rupiah").fill("50000");
+  await page.getByLabel("Keterangan").fill("Tambah receh");
+  await page.getByRole("button", { name: "Kas masuk", exact: true }).click();
+  await expect(page.getByText("+Rp50.000", { exact: true })).toBeVisible();
+  await page.getByLabel("Jumlah rupiah").fill("20000");
+  await page.getByRole("button", { name: "Kas keluar", exact: true }).click();
+  await expect(page.getByText("-Rp20.000").first()).toBeVisible();
+  await expect(page.getByText("Tambah receh")).toBeVisible();
+  await expect(page.getByText("Rp238.000").first()).toBeVisible(); // 200.000 + 8.000 + 50.000 − 20.000
+  await expect(page.getByText("Transfer").first()).toBeVisible();
+  await expect(page.getByText("1 transaksi")).toBeVisible();
+
+  const close = page.getByRole("button", { name: "Tutup shift dan kirim laporan" });
+  await expect(close).toBeDisabled();
+  await page.getByLabel("Kas fisik (Rp)").or(page.getByPlaceholder("Kas fisik (Rp)")).fill("230000");
+  await expect(page.getByText("Selisih kurang Rp8.000 dari saldo seharusnya")).toBeVisible();
+  await page.getByPlaceholder("Kas fisik (Rp)").fill("238000");
+  await expect(page.getByText("Sesuai. Tidak ada selisih kas.")).toBeVisible();
+  await page.getByPlaceholder("Kas fisik (Rp)").fill("240000");
+  await expect(page.getByText("Selisih lebih Rp2.000 dari saldo seharusnya")).toBeVisible();
+  await page.getByPlaceholder("Kas fisik (Rp)").fill("230000");
+  await close.click();
+  await expect(page.getByText("Shift Dimas Pratama ditutup. Selisih kurang Rp8.000 dari saldo seharusnya. Laporan telah dikirim ke pemilik.")).toBeVisible();
+
+  // server menyimpan hitungan yang sama
+  await expect
+    .poll(async () => ((await (await fetch("http://localhost:8787/__dev/stats")).json()) as { lastClosed: { expected_cash: number; counted_cash: number } | null }).lastClosed, { timeout: 30_000 })
+    .toEqual({ expected_cash: 238000, counted_cash: 230000 });
+
+  // pemilik melihat daftar shift
+  await login(page, "Hendra Wijaya", "9999");
+  await page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Shift" }).click();
+  await expect(page.getByText("Daftar shift hari ini")).toBeVisible();
+  await expect(page.getByText("Kurang Rp8.000")).toBeVisible();
+  await expect(page.getByText("Ditutup")).toBeVisible();
+});

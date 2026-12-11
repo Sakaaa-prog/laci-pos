@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MUTATION_SCHEMA_VERSION, snapshotSchema, type MutationEnvelope } from "@laci/shared";
+import { MUTATION_SCHEMA_VERSION, shiftSummary, snapshotSchema, type MutationEnvelope } from "@laci/shared";
 import { createApp } from "./app";
 import { migrate } from "./db/migrate";
 import { withTenant } from "./db/sql";
@@ -161,5 +161,39 @@ describe("POST /payments/qris", () => {
     expect((await push([mut("sale.create", s), mut("sale.create", d)])).body.results.map((r) => r.status)).toEqual(["applied", "applied"]);
     expect(await q("SELECT method, reference, provider_ref FROM payments WHERE transaction_id = $1", [s.id])).toEqual([{ method: "qris", reference: null, provider_ref: "mock-abc" }]);
     expect(await q("SELECT method, reference FROM payments WHERE transaction_id = $1", [d.id])).toEqual([{ method: "debit", reference: "4821" }]);
+  });
+});
+
+describe("shift.close dan cash.movement", () => {
+  it("server menghitung saldo seharusnya sama dengan klien, termasuk void dan non-tunai", async () => {
+    const sid = uid();
+    const reg = { registerId: seed.registerId };
+    const closeShiftOpen = mut("shift.open", shiftOpen(sid, { openingCash: 100000 }));
+    // shift lain di laci yang sama masih terbuka dari tes sebelumnya: terima sebagai bentrok
+    const t1 = sale(sid, { receiptNo: 2001 });
+    const t2 = sale(sid, { receiptNo: 2002, payment: { method: "qris", amount: 44000, tendered: null, reference: null, providerRef: "mock-x" } });
+    const t3 = sale(sid, { receiptNo: 2003 });
+    const r = await push([
+      closeShiftOpen,
+      mut("sale.create", t1),
+      mut("sale.create", t2),
+      mut("sale.create", t3),
+      mut("cash.movement", { id: uid(), shiftId: sid, ...reg, direction: "in", amount: 30000, note: "Tambah receh", at: Date.now() }),
+      mut("cash.movement", { id: uid(), shiftId: sid, ...reg, direction: "out", amount: 12000, note: "Beli es", at: Date.now() }),
+    ]);
+    expect(r.body.results.every((x) => x.status === "applied")).toBe(true);
+    await withTenant(db, seed.tenantId, (tx) => tx.query("UPDATE transactions SET status = 'void', voided_at = now() WHERE id = $1", [t3.id]));
+    const clientExpected = shiftSummary(100000, [{ method: "tunai", total: 44000, status: "completed" }, { method: "qris", total: 44000, status: "completed" }, { method: "tunai", total: 44000, status: "void" }], [{ direction: "in", amount: 30000 }, { direction: "out", amount: 12000 }]).expected;
+    expect(clientExpected).toBe(162000);
+    const close = mut("shift.close", { shiftId: sid, ...reg, closedAt: Date.now(), countedCash: 160000, expectedCash: clientExpected });
+    expect((await push([close])).body.results[0]?.status).toBe("applied");
+    const [row] = await q<{ expected_cash: string; counted_cash: string; variance: string; closed_at: string }>("SELECT expected_cash, counted_cash, variance, closed_at FROM shifts WHERE id = $1", [sid]);
+    expect(Number(row?.expected_cash)).toBe(clientExpected);
+    expect(Number(row?.variance)).toBe(-2000);
+    expect(row?.closed_at).not.toBeNull();
+    // kirim ulang = duplikat; tutup lagi dengan id mutasi lain ditolak
+    expect((await push([close])).body.results[0]?.status).toBe("duplicate");
+    const again = (await push([mut("shift.close", { shiftId: sid, ...reg, closedAt: Date.now(), countedCash: 1, expectedCash: 1 })])).body.results[0];
+    expect(again).toMatchObject({ status: "rejected", reason: "shift_already_closed" });
   });
 });

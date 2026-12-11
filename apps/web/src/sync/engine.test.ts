@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MutationEnvelope, PushResult } from "@laci/shared";
 import { LaciDB, type ShiftRow } from "../db/schema";
 import { createSale, receiptLabel } from "../features/jual/sales";
-import { openShift } from "../features/shift/shift";
+import { addCashMovement, closeShift, openShift, summarizeShift } from "../features/shift/shift";
 import type { Api } from "./api";
 import { flush } from "./engine";
 
@@ -71,6 +71,28 @@ describe("openShift", () => {
     await openShift(db, user, REG, 200000);
     await expect(openShift(db, { ...user, id: "00000000-0000-4000-8000-000000000002" }, REG, 0)).rejects.toThrow();
     expect((await db.audit.toArray()).map((a) => a.action)).toEqual(["shift_open"]);
+  });
+});
+
+describe("kas dan tutup shift", () => {
+  it("ringkasan lokal, tutup shift, dan antrean mutasi", async () => {
+    const shift = await openShift(db, user, REG, 200000);
+    await sale(shift);
+    await addCashMovement(db, { shift, user, direction: "in", amount: 50000, note: "" });
+    await addCashMovement(db, { shift, user, direction: "out", amount: 20000, note: "Beli es batu" });
+    const { summary, movements } = await summarizeShift(db, shift);
+    expect(summary).toMatchObject({ tunai: 16000, cashIn: 50000, cashOut: -20000, expected: 246000 });
+    expect(movements.map((m) => m.note)).toEqual(["Kas masuk", "Beli es batu"]);
+    const text = await closeShift(db, user, shift, 240000);
+    expect(text).toBe("Selisih kurang Rp6.000 dari saldo seharusnya");
+    const closed = await db.shifts.get(shift.id);
+    expect(closed).toMatchObject({ countedCash: 240000, expectedCash: 246000 });
+    expect(closed?.closedAt).not.toBeNull();
+    const types = (await db.outbox.toArray()).map((o) => o.type);
+    expect(types.filter((t) => t === "cash.movement")).toHaveLength(2);
+    expect(types).toContain("shift.close");
+    const audit = (await db.audit.toArray()).map((a) => a.action);
+    expect(audit).toEqual(expect.arrayContaining(["cash_in", "cash_out", "shift_close"]));
   });
 });
 
