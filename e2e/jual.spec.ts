@@ -45,7 +45,8 @@ test("buka shift lalu penjualan tunai pertama: tiga ketukan, tersimpan di server
   const after = await stats();
   expect(after.shifts - before.shifts).toBe(1);
   expect(after.payments - before.payments).toBe(1);
-  expect(after.audit - before.audit).toBe(2); // login dan shift dibuka
+  // login dan shift dibuka; di luar jadwal Pagi (07:00-15:00) ada satu baris tambahan "Login di luar jadwal", jadi hasil tidak bergantung jam uji
+  expect([2, 3]).toContain(after.audit - before.audit);
 });
 
 test("produk bermodifier: lembar pilihan, harga, dan detail baris", async ({ page }) => {

@@ -63,7 +63,13 @@ test("PIN salah menampilkan teks desain; Hapus dan Kosongkan bekerja", async ({ 
 
 test("lima kali salah mengunci 5 menit", async ({ page }) => {
   await page.getByRole("button", { name: /Rina Lestari/ }).click();
-  for (let i = 0; i < 5; i++) await enterPin(page, "0000");
+  for (let i = 0; i < 4; i++) {
+    await enterPin(page, "0000");
+    await expect(page.getByText("PIN tidak sesuai. Silakan coba kembali.")).toBeVisible(); // tunggu verifikasi sebelum percobaan berikutnya
+    await page.getByRole("button", { name: "Kosongkan", exact: true }).click(); // hapus galat agar percobaan berikut menunggu galat baru
+    await expect(page.getByText("PIN tidak sesuai. Silakan coba kembali.")).toHaveCount(0);
+  }
+  await enterPin(page, "0000");
   const lockText = page.getByText(/^Terlalu banyak percobaan\. Coba lagi dalam 0[0-5]:\d\d\.$/);
   await expect(lockText).toBeVisible(); // hitung mundur
   for (const k of ["1", "5", "Hapus", "Kosongkan"]) await expect(page.getByRole("button", { name: k, exact: true })).toBeDisabled(); // tombol redup
