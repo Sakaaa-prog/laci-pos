@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { activateDevice } from "./helpers";
 
 test("PWA terpasang, manifest valid, dan terbuka tanpa jaringan", async ({ page, context }) => {
+  await activateDevice(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Laci" })).toBeVisible();
+  await expect(page.getByText("Masuk ke Kedai Pelita")).toBeVisible();
 
   // Tunggu service worker aktif dan mengendalikan halaman.
   await page.evaluate(async () => {
@@ -23,7 +25,7 @@ test("PWA terpasang, manifest valid, dan terbuka tanpa jaringan", async ({ page,
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Laci" })).toBeVisible();
+  await expect(page.getByText("Masuk ke Kedai Pelita")).toBeVisible();
 
   // Font dihosting sendiri: Space Grotesk 700 harus termuat dari cache saat offline.
   const loaded = await page.evaluate(async () => {

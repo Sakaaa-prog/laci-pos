@@ -9,6 +9,8 @@ export const userSnapshotSchema = z.object({
   pinSalt: z.string(),
   pinHash: z.string(),
   active: z.boolean(),
+  /** Waktu (ms) pemilik membuka kunci PIN; null bila belum pernah. */
+  pinUnlockedAt: z.number().nullable(),
   schedule: z.object({ label: z.string(), startMinute: z.number().int(), endMinute: z.number().int() }).nullable(),
 });
 

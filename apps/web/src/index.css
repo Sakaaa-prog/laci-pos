@@ -27,13 +27,27 @@
   --color-warn-dot: #B45309;
   --color-nav-muted: #C9D3CE;
   --color-chart-bar: #5F8F7E;
+  --text-xs--line-height: 1.35;
+  --text-sm--line-height: 1.35;
+  --text-base--line-height: 1.35;
+  --text-lg--line-height: 1.35;
+  --text-xl--line-height: 1.35;
+  --text-2xl--line-height: 1.35;
+  --text-3xl--line-height: 1.35;
+  --text-4xl--line-height: 1.35;
   --font-sans: Inter, system-ui, sans-serif;
   --font-display: "Space Grotesk", sans-serif;
 }
 
-html, body, #root { height: 100%; margin: 0; }
-body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.35; }
-button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
-button:focus-visible, input:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
-button:disabled { cursor: not-allowed; opacity: .45; }
+@layer base {
+  html, body, #root { height: 100%; margin: 0; }
+  body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.35; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  button:disabled { cursor: not-allowed; opacity: .45; }
+}
+
 .num { font-variant-numeric: tabular-nums; }
+
+.ghost:hover { background: #F2F5F3; }
+.tile:hover { border-color: var(--color-accent) !important; }

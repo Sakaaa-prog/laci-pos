@@ -1,0 +1,47 @@
+import { expect, type Page } from "@playwright/test";
+
+export async function linkToken(kind: "register" | "owner" = "register"): Promise<string> {
+  const r = await fetch(`http://localhost:8787/__dev/link?kind=${kind}`, { method: "POST" });
+  return ((await r.json()) as { token: string }).token;
+}
+
+/** Aktifkan perangkat lewat tautan sekali pakai dan tunggu snapshot tersimpan. */
+export async function activateDevice(page: Page, kind: "register" | "owner" = "register") {
+  await page.goto(`/aktivasi?t=${await linkToken(kind)}`);
+  await page.waitForURL((u) => u.pathname === "/");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const open = indexedDB.open("laci");
+            open.onsuccess = () => {
+              const db = open.result;
+              if (!db.objectStoreNames.contains("products")) return resolve(0);
+              const c = db.transaction("products", "readonly").objectStore("products").count();
+              c.onsuccess = () => resolve(c.result);
+            };
+          }),
+      ),
+    )
+    .toBe(14);
+}
+
+export async function enterPin(page: Page, pin: string) {
+  for (const d of pin) await page.getByRole("button", { name: d, exact: true }).click();
+}
+
+export async function login(page: Page, name: string, pin: string) {
+  await page.getByRole("button", { name: new RegExp(name) }).click();
+  await enterPin(page, pin);
+}
+
+/** Tunggu service worker aktif dan mengendalikan halaman (syarat uji offline). */
+export async function waitForServiceWorker(page: Page) {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise<void>((r) => navigator.serviceWorker.addEventListener("controllerchange", () => r(), { once: true }));
+    }
+  });
+}

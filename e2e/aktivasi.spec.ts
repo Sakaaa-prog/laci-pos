@@ -1,9 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-
-async function linkToken(kind: "register" | "owner" = "register"): Promise<string> {
-  const r = await fetch(`http://localhost:8787/__dev/link?kind=${kind}`, { method: "POST" });
-  return ((await r.json()) as { token: string }).token;
-}
+import { linkToken } from "./helpers";
 
 const count = (page: Page, table: string) =>
   page.evaluate(

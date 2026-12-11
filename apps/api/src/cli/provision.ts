@@ -1,6 +1,6 @@
 import { createPgRunner } from "../db/pg";
 import { migrate } from "../db/migrate";
-import { createOutlet, createRegister, createTenant, createUser, linkDevice, revokeDevice, seedKedaiPelita } from "../provisioning";
+import { createOutlet, createRegister, createTenant, createUser, linkDevice, revokeDevice, seedKedaiPelita, unlockPin } from "../provisioning";
 
 const HELP = `Provisioning Laci (alat internal, bukan layar). Butuh DATABASE_URL.
 
@@ -11,6 +11,7 @@ const HELP = `Provisioning Laci (alat internal, bukan layar). Butuh DATABASE_URL
   user:create    --tenant T --outlet O --name N --role owner|manager|cashier --pin 1234
   device:link    --tenant T --outlet O --kind register|owner [--register R] --name N [--ttl 30]
   device:revoke  --device D
+  pin:unlock     --user U                      Pemilik membuka kunci PIN (berlaku di perangkat setelah sinkron)
 Tautan aktivasi: \${APP_URL}/aktivasi?t=<token> (sekali pakai, kedaluwarsa singkat).`;
 
 function flags(argv: string[]): Record<string, string> {
@@ -62,6 +63,10 @@ async function main() {
         console.log(`Perangkat ${r.deviceId}\nTautan (berlaku sampai ${r.expiresAt.toISOString()}):\n${appUrl}/aktivasi?t=${r.token}`);
         break;
       }
+      case "pin:unlock":
+        await unlockPin(db, need(f, "user"));
+        console.log("Kunci PIN dibuka.");
+        break;
       case "device:revoke":
         await revokeDevice(db, need(f, "device"));
         console.log("Perangkat dicabut.");

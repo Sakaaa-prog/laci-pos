@@ -370,6 +370,8 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 | Teks dialog void vs perilaku | Void tidak menghapus transaksi | Teks dialog: "Masukkan PIN untuk menghapus riwayat transaksi." Perilaku tetap void: transaksi ada, berstatus Void, tampil di filter Void. Teks dipakai apa adanya; pemilik produk akan merevisi teks di desain. |
 | Jadwal masuk | Login di luar jadwal tercatat | Chip "Di luar jadwal"; jendela masuk dimulai 30 menit sebelum jam mulai |
 | Tombol status jaringan | Indikator | Tombol simulasi di prototipe; implementasi hanya indikator |
+| Petunjuk PIN prototipe di layar masuk | Tidak ada | Teks "Untuk prototipe: PIN Dimas 1111, ..." tidak dibawa ke aplikasi (membocorkan PIN). |
+| Tinggi bilah atas | Tidak ditentukan | Desain memakai content-box (64 px + garis 1 px); aplikasi memakai border-box (total 64 px). Selisih 1 px. |
 | Bahasa void di dialog PIN | "Konfirmasi PIN kasir" | Teks dialog: "Masukkan PIN untuk menghapus riwayat transaksi." Dipakai apa adanya. |
 
 ### 9.3 Tambahan di luar desain (harus dilaporkan)
@@ -380,6 +382,8 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 | Penguncian PIN | 5 salah berturut-turut mengunci akun 5 menit; teks "Terlalu banyak percobaan. Coba lagi dalam 5 menit."; pemilik dapat membuka kunci (sementara lewat CLI) | PIN 4 digit mudah ditebak |
 | Tautan aktivasi perangkat | Satu rute teknis sekali pakai yang membuka layar masuk, tanpa layar baru | Perangkat harus terikat sebelum layar masuk muncul |
 | Font dihosting sendiri | Tampilan tidak berubah | Desain memuat font dari CDN; aplikasi harus jalan offline |
+| Layar masuk di lebar < 768 px | Kolom PIN turun di bawah daftar nama (flex-wrap) | Pemilik perlu masuk di HP, sedangkan desain layar masuk hanya untuk tablet |
+| Perangkat belum diaktifkan | Layar kosong, tanpa teks | Tidak ada layar di desain; kegagalan aktivasi hanya di konsol |
 
 ### 9.4 Ketidakkonsistenan dalam desain
 

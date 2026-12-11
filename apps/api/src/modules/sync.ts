@@ -12,7 +12,7 @@ export async function buildSnapshot(db: SqlRunner, ctx: DeviceContext): Promise<
     const outlet = (await q("SELECT id, name, timezone FROM outlets WHERE id = $1", [ctx.outletId]))[0]!;
     const register = ctx.registerId ? ((await q("SELECT id, name, code FROM registers WHERE id = $1", [ctx.registerId]))[0] ?? null) : null;
     const users = await q(
-      `SELECT u.id, u.name, u.role, u.pin_salt, u.pin_hash, u.active, s.label, s.start_minute, s.end_minute
+      `SELECT u.id, u.name, u.role, u.pin_salt, u.pin_hash, u.active, (extract(epoch from u.pin_unlocked_at) * 1000)::float8 AS pin_unlocked_ms, s.label, s.start_minute, s.end_minute
          FROM users u JOIN user_outlets uo ON uo.user_id = u.id AND uo.outlet_id = $1
          LEFT JOIN work_schedules s ON s.user_id = u.id
         ORDER BY (u.role = 'owner'), u.name`,
@@ -31,7 +31,7 @@ export async function buildSnapshot(db: SqlRunner, ctx: DeviceContext): Promise<
       outlet,
       register,
       users: users.map((u) => ({
-        id: u.id, name: u.name, role: u.role, pinSalt: u.pin_salt, pinHash: u.pin_hash, active: u.active,
+        id: u.id, name: u.name, role: u.role, pinSalt: u.pin_salt, pinHash: u.pin_hash, active: u.active, pinUnlockedAt: u.pin_unlocked_ms == null ? null : Math.round(Number(u.pin_unlocked_ms)),
         schedule: u.label == null ? null : { label: u.label, startMinute: n(u.start_minute), endMinute: n(u.end_minute) },
       })),
       categories: categories.map((c) => ({ id: c.id, name: c.name, sort: n(c.sort) })),

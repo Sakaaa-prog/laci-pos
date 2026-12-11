@@ -146,6 +146,14 @@ export async function revokeDevice(db: SqlRunner, deviceId: string): Promise<voi
   await db.query("UPDATE devices SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL", [deviceId]);
 }
 
+export async function unlockPin(db: SqlRunner, userId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const r = await tx.query<{ tenant_id: string }>("UPDATE users SET pin_unlocked_at = now() WHERE id = $1 RETURNING tenant_id", [userId]);
+    if (!r.rows[0]) throw new Error("Pengguna tidak ditemukan.");
+    await logChange(tx, r.rows[0].tenant_id, "user", userId);
+  });
+}
+
 const MIN = (h: number, m = 0) => h * 60 + m;
 
 /** Data contoh "Kedai Pelita" dari docs/design/Main.dc.html. PIN contoh: Dimas 1111, Rina 2222, Pemilik 9999 (hanya untuk pengembangan). */

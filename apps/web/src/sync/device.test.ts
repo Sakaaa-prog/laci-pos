@@ -12,7 +12,7 @@ const snap = (over: Partial<Snapshot> = {}): Snapshot => ({
   tenant: { id: uuid(1), name: "Kedai Pelita" },
   outlet: { id: uuid(2), name: "Kedai Pelita", timezone: "Asia/Makassar" },
   register: { id: uuid(3), name: "Laci 1", code: "L1" },
-  users: [{ id: uuid(4), name: "Dimas Pratama", role: "cashier", pinSalt: "s", pinHash: "h", active: true, schedule: { label: "Pagi 07:00–15:00", startMinute: 420, endMinute: 900 } }],
+  users: [{ id: uuid(4), name: "Dimas Pratama", role: "cashier", pinSalt: "s", pinHash: "h", active: true, pinUnlockedAt: null, schedule: { label: "Pagi 07:00–15:00", startMinute: 420, endMinute: 900 } }],
   categories: [{ id: uuid(5), name: "Kopi", sort: 0 }],
   products: [{ id: uuid(6), categoryId: uuid(5), name: "Kopi Susu", price: 22000, cost: 8000, barcode: null, sku: null, sort: 0 }],
   modifierGroups: [{ id: uuid(7), name: "Ukuran", selection: "single", required: true, sort: 0 }],

@@ -3,7 +3,7 @@ import { snapshotSchema, verifyPin } from "@laci/shared";
 import { createApp } from "./app";
 import { migrate } from "./db/migrate";
 import { withTenant } from "./db/sql";
-import { createCategory, createOutlet, createProduct, createRegister, createTenant, linkDevice, revokeDevice, seedKedaiPelita } from "./provisioning";
+import { createCategory, createOutlet, createProduct, createRegister, createTenant, linkDevice, revokeDevice, seedKedaiPelita, unlockPin } from "./provisioning";
 import { createTestDb } from "./test-db";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
@@ -43,6 +43,18 @@ describe("data contoh Kedai Pelita", () => {
     expect(dimas.schedule).toEqual({ label: "Pagi 07:00–15:00", startMinute: 420, endMinute: 900 });
     expect(await verifyPin("1111", dimas.pinSalt, dimas.pinHash)).toBe(true);
     expect(snap.users.find((u) => u.role === "owner")?.schedule).toBeNull();
+  });
+});
+
+describe("buka kunci PIN", () => {
+  it("menandai waktu buka kunci yang muncul di snapshot", async () => {
+    const { body } = await activate();
+    const get = async () => snapshotSchema.parse(await (await app.request("/sync/snapshot", { headers: { Authorization: `Bearer ${body.deviceToken}` } })).json());
+    expect((await get()).users.find((u) => u.id === seed.users.dimas)?.pinUnlockedAt).toBeNull();
+    const before = Date.now();
+    await unlockPin(db, seed.users.dimas);
+    const at = (await get()).users.find((u) => u.id === seed.users.dimas)?.pinUnlockedAt;
+    expect(at).toBeGreaterThanOrEqual(before - 1000);
   });
 });
 

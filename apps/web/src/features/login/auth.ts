@@ -1,0 +1,67 @@
+import { auditText, inLoginWindow, minuteOfDay, verifyPin, type AuditAction, type AuditMeta, type UserSnapshot } from "@laci/shared";
+import type { LaciDB, PinState } from "../../db/schema";
+
+export const MAX_FAILED_PINS = 5;
+export const LOCK_MS = 5 * 60_000;
+
+export const TEXT = {
+  badPin: "PIN tidak sesuai. Silakan coba kembali.",
+  locked: "Terlalu banyak percobaan. Coba lagi dalam 5 menit.", // tambahan di luar desain (disetujui)
+} as const;
+
+export type LoginResult = { kind: "ok"; outsideSchedule: boolean } | { kind: "bad" } | { kind: "locked" };
+
+/** Kunci berlaku bila belum lewat dan pemilik belum membukanya setelah kunci dipasang. */
+export function isLocked(state: PinState | undefined, user: Pick<UserSnapshot, "pinUnlockedAt">, now: number): boolean {
+  if (!state?.lockedUntil || state.lockedUntil <= now) return false;
+  if (user.pinUnlockedAt != null && state.lockedAt != null && user.pinUnlockedAt > state.lockedAt) return false;
+  return true;
+}
+
+export async function writeAudit(db: LaciDB, actor: Pick<UserSnapshot, "id" | "name">, action: AuditAction, meta: AuditMeta = {}, at = Date.now()) {
+  await db.audit.add({ id: crypto.randomUUID(), at, actorId: actor.id, actorName: actor.name, action, meta });
+}
+export { auditText };
+
+/**
+ * Coba masuk dengan PIN. Bekerja offline (hash PIN ada di perangkat). Lima kali salah berturut-turut mengunci
+ * akun 5 menit. Login yang berhasil dicatat; di luar jendela jadwal dicatat satu baris tambahan.
+ */
+export async function attemptLogin(db: LaciDB, user: UserSnapshot, pin: string, now: Date, timeZone: string): Promise<LoginResult> {
+  const t = now.getTime();
+  const state = await db.pinState.get(user.id);
+  if (isLocked(state, user, t)) return { kind: "locked" };
+
+  const ok = user.active && (await verifyPin(pin, user.pinSalt, user.pinHash));
+  if (!ok) {
+    const failed = (state && (!state.lockedUntil || state.lockedUntil > t || user.pinUnlockedAt != null) ? state.failed : 0) + 1;
+    if (failed >= MAX_FAILED_PINS) {
+      await db.pinState.put({ userId: user.id, failed: 0, lockedUntil: t + LOCK_MS, lockedAt: t });
+      return { kind: "locked" };
+    }
+    await db.pinState.put({ userId: user.id, failed, lockedUntil: state?.lockedUntil ?? null, lockedAt: state?.lockedAt ?? null });
+    return { kind: "bad" };
+  }
+
+  await db.pinState.delete(user.id);
+  await writeAudit(db, user, "login", {}, t);
+  const outside = !inLoginWindow(minuteOfDay(now, timeZone), user.schedule);
+  if (outside) await writeAudit(db, user, "login_outside_schedule", { schedule: user.schedule?.label }, t);
+  return { kind: "ok", outsideSchedule: outside };
+}
+
+export async function logout(db: LaciDB, user: UserSnapshot, now = Date.now()) {
+  await writeAudit(db, user, "logout", {}, now);
+}
+
+export type ChipKind = "shift" | "owner" | "now" | "outside";
+
+/** Chip status di kartu pengguna (urutan dan teks dari desain). */
+export function userChip(user: UserSnapshot, hasOpenShift: boolean, minute: number): { kind: ChipKind; label: string } {
+  if (hasOpenShift) return { kind: "shift", label: "Shift berjalan" };
+  if (user.role === "owner") return { kind: "owner", label: "Pemilik" };
+  return inLoginWindow(minute, user.schedule) ? { kind: "now", label: "Jadwal sekarang" } : { kind: "outside", label: "Di luar jadwal" };
+}
+
+export const roleLabel = (r: UserSnapshot["role"]) => (r === "owner" ? "Pemilik" : r === "manager" ? "Manajer" : "Kasir");
+export const scheduleLabel = (u: UserSnapshot) => (u.role === "owner" ? "Akses penuh" : (u.schedule?.label ?? "Tanpa jadwal"));

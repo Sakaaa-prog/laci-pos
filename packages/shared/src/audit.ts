@@ -1,0 +1,41 @@
+import { formatRupiah } from "./money";
+
+/** Aksi audit. Teks Indonesia dirender dari templat ini agar log lama tetap terbaca bila templat disempurnakan. */
+export type AuditAction =
+  | "login"
+  | "login_outside_schedule"
+  | "logout"
+  | "shift_open"
+  | "shift_close"
+  | "cash_in"
+  | "cash_out"
+  | "void_request"
+  | "void_approve"
+  | "void_reject";
+
+export type AuditMeta = Record<string, string | number | null | undefined>;
+
+export function auditText(action: AuditAction, m: AuditMeta = {}): string {
+  switch (action) {
+    case "login":
+      return "Login berhasil";
+    case "login_outside_schedule":
+      return `Login di luar jadwal (${m.schedule})`;
+    case "logout":
+      return "Logout";
+    case "shift_open":
+      return `Shift dibuka dengan modal awal ${formatRupiah(Number(m.modal))}`;
+    case "shift_close":
+      return `Shift ditutup. Kas fisik ${formatRupiah(Number(m.counted))}, saldo seharusnya ${formatRupiah(Number(m.expected))}. ${m.diffText}`;
+    case "cash_in":
+      return `Kas masuk ${formatRupiah(Number(m.amount))}: ${m.note}`;
+    case "cash_out":
+      return `Kas keluar ${formatRupiah(Number(m.amount))}: ${m.note}`;
+    case "void_request":
+      return `Permintaan void ${m.receipt} dikirim, alasan: ${m.reason}. Menunggu persetujuan pemilik`;
+    case "void_approve":
+      return `Menyetujui void ${m.receipt} (${formatRupiah(Number(m.total))}), alasan: ${m.reason}`;
+    case "void_reject":
+      return `Menolak void ${m.receipt}, transaksi tetap aktif`;
+  }
+}
