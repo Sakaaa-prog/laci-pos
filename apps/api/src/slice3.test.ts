@@ -137,3 +137,29 @@ describe("POST /sync/push", () => {
     expect(snap.outlet.registerCount).toBe(1);
   });
 });
+
+describe("POST /payments/qris", () => {
+  const call = (body: unknown, auth = true) => app.request("/payments/qris", { method: "POST", headers: { "Content-Type": "application/json", ...(auth ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+  it("membuat tagihan QRIS tiruan berlaku 5 menit", async () => {
+    const res = await call({ amount: 31000 });
+    expect(res.status).toBe(200);
+    const b = (await res.json()) as { providerRef: string; payload: string; expiresAt: number };
+    expect(b.providerRef).toMatch(/^mock-/);
+    expect(b.payload).toContain("31000");
+    expect(b.expiresAt - Date.now()).toBeGreaterThan(4 * 60_000);
+    expect(b.expiresAt - Date.now()).toBeLessThanOrEqual(5 * 60_000);
+  });
+  it("menolak nominal tidak valid dan permintaan tanpa token", async () => {
+    expect((await call({ amount: 0 })).status).toBe(400);
+    expect((await call({ amount: 10.5 })).status).toBe(400);
+    expect((await call({ amount: 1000 }, false)).status).toBe(401);
+  });
+  it("penjualan non-tunai menyimpan referensi dan referensi penyedia", async () => {
+    const [open] = await q<{ id: string }>("SELECT id FROM shifts LIMIT 1");
+    const s = sale(open!.id, { receiptNo: 1300, payment: { method: "qris", amount: 44000, tendered: null, reference: null, providerRef: "mock-abc" } });
+    const d = sale(open!.id, { receiptNo: 1301, payment: { method: "debit", amount: 44000, tendered: null, reference: "4821" } });
+    expect((await push([mut("sale.create", s), mut("sale.create", d)])).body.results.map((r) => r.status)).toEqual(["applied", "applied"]);
+    expect(await q("SELECT method, reference, provider_ref FROM payments WHERE transaction_id = $1", [s.id])).toEqual([{ method: "qris", reference: null, provider_ref: "mock-abc" }]);
+    expect(await q("SELECT method, reference FROM payments WHERE transaction_id = $1", [d.id])).toEqual([{ method: "debit", reference: "4821" }]);
+  });
+});

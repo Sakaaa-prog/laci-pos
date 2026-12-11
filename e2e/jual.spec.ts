@@ -159,3 +159,56 @@ test("cari, kategori, tampilan ringkas, diskon 10%, tahan dan panggil pesanan", 
   await expect(page.getByText("Antrean:")).toHaveCount(0);
   await expect(page.getByText("Keranjang kosong.")).toBeVisible();
 });
+
+const lastPayments = async () => ((await (await fetch("http://localhost:8787/__dev/stats")).json()) as { lastPayments: { method: string; reference: string | null; provider_ref: string | null }[] }).lastPayments;
+
+async function toPay(page: Page, product: RegExp, total: string) {
+  await page.getByRole("button", { name: product }).click();
+  await page.getByRole("button", { name: `Bayar ${total}` }).click();
+}
+
+test("debit dan transfer wajib referensi dan tersimpan di server", async ({ page }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await toPay(page, /Es Teh Manis/, "Rp8.000");
+  await page.getByRole("button", { name: "Debit", exact: true }).click();
+  await expect(page.getByText("Pembayaran debit melalui mesin EDC")).toBeVisible();
+  await expect(page.getByText("Proses pembayaran sebesar Rp8.000 pada mesin EDC")).toBeVisible();
+  const confirm = page.getByRole("button", { name: "Pembayaran debit disetujui" });
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel("Nomor referensi atau 4 digit akhir kartu").fill("4821");
+  await confirm.click();
+  const dlg = page.getByRole("dialog", { name: "Pembayaran berhasil" });
+  await expect(dlg).toContainText("Debit");
+  await expect(dlg.getByText("Total dibayar")).toBeVisible();
+  await dlg.getByRole("button", { name: "Transaksi baru" }).click();
+  await expect.poll(async () => (await lastPayments())[0]?.reference, { timeout: 30_000 }).toBe("4821");
+
+  await toPay(page, /Es Teh Manis/, "Rp8.000");
+  await page.getByRole("button", { name: "Transfer", exact: true }).click();
+  await expect(page.getByText("Rekening tujuan: BCA 123 456 7890 a.n. Kedai Pelita.")).toBeVisible();
+  await page.getByLabel("Nama pengirim atau nomor referensi").fill("Transfer Bu Maya");
+  await page.getByRole("button", { name: "Dana transfer telah diterima" }).click();
+  await page.getByRole("button", { name: "Transaksi baru" }).click();
+  await expect.poll(async () => (await lastPayments())[0]?.reference, { timeout: 30_000 }).toBe("Transfer Bu Maya");
+});
+
+test("QRIS: kode dari penyedia, konfirmasi manual, nonaktif saat offline", async ({ page, context }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await waitForServiceWorker(page);
+  await toPay(page, /Es Teh Manis/, "Rp8.000");
+  await page.getByRole("button", { name: "QRIS", exact: true }).click();
+  await expect(page.getByText("Minta pelanggan memindai kode QRIS.")).toBeVisible();
+  await expect(page.getByText("Kode berlaku 5 menit dan hanya untuk tagihan ini. Konfirmasi setelah dana diterima.")).toBeVisible();
+  const confirm = page.getByRole("button", { name: "Dana QRIS telah diterima" });
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await page.getByRole("button", { name: "Transaksi baru" }).click();
+  await expect.poll(async () => (await lastPayments())[0]?.provider_ref ?? "", { timeout: 30_000 }).toMatch(/^mock-/);
+
+  await toPay(page, /Es Teh Manis/, "Rp8.000");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "QRIS", exact: true }).click();
+  await expect(page.getByText("QRIS memerlukan koneksi internet. Perangkat sedang offline; gunakan metode lain.")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Dana QRIS telah diterima" })).toBeDisabled();
+  await context.setOffline(false);
+});

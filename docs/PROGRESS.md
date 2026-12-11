@@ -35,3 +35,8 @@ Berhenti dan lapor bila: irisan berikutnya "menunggu desain"; keputusan tak bisa
 - Selesai: pencarian (nama, SKU, barcode; Enter pada barcode persis langsung menambah), chip kategori, toggle foto/ringkas (tinggi 148/84 px), diskon 10% (hitung ulang server), Tahan pesanan + Antrean (tukar saat keranjang terisi, seperti desain), Urungkan 4,5 dtk dari irisan 3. Keranjang, diskon, dan antrean dikosongkan saat login/logout. Uji harga snapshot (struk lama tidak berubah) dan e2e alur tahan/panggil.
 - Keputusan kecil: filter, kata kunci, dan tampilan foto disimpan di state layar Jual (reset saat pindah layar), sedangkan keranjang/antrean/diskon di sesi; modifier Gula bernama tetap "gula …".
 - Untuk irisan 6: PayDialog hanya Tunai; tambah QRIS/Debit/Transfer lewat `PaymentProvider` mock (QRIS hanya online, konfirmasi manual), kolom referensi sesuai desain.
+
+### Irisan 6: Pembayaran non-tunai (selesai)
+- Selesai: dialog bayar dengan Tunai/QRIS/Debit/Transfer sesuai desain; antarmuka `PaymentProvider` + `MockPaymentProvider` di server, `POST /payments/qris` (hanya perangkat laci, kode berlaku 5 menit, dibuat ulang saat kedaluwarsa); QRIS nonaktif offline dengan teks desain; debit/transfer wajib referensi dan tersimpan di `payments.reference`; `provider_ref` QRIS tersimpan. Uji API + e2e.
+- Keputusan kecil: kisi QR memakai rumus gambar desain (bukan kode yang bisa dipindai; penyedia nyata menggantinya nanti); teks rekening "BCA 123 456 7890 a.n. Kedai Pelita" persis desain (masih tertanam, belum dari data tenant; perlu keputusan saat pilot); konfirmasi QRIS tetap manual.
+- Untuk irisan 7: shift penuh (kas masuk/keluar, tutup shift, selisih, ringkasan) per desain Main layar Shift; endpoint push `shift.close`, `cash.movement`.

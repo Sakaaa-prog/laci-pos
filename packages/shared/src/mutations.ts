@@ -80,3 +80,6 @@ export const pushResultSchema = z.object({
   results: z.array(z.object({ id, status: z.enum(["applied", "duplicate", "rejected"]), reason: z.string().optional() })),
 });
 export type PushResult = z.infer<typeof pushResultSchema>["results"][number];
+
+export const qrisChargeSchema = z.object({ providerRef: z.string(), payload: z.string(), expiresAt: z.number() });
+export type QrisCharge = z.infer<typeof qrisChargeSchema>;
