@@ -390,8 +390,8 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 | Font dihosting sendiri | Tampilan tidak berubah | Desain memuat font dari CDN; aplikasi harus jalan offline |
 | Layar masuk di lebar < 768 px | Kolom PIN turun di bawah daftar nama (flex-wrap) | Pemilik perlu masuk di HP, sedangkan desain layar masuk hanya untuk tablet |
 | Perangkat belum diaktifkan | Layar kosong, tanpa teks | Tidak ada layar di desain; kegagalan aktivasi hanya di konsol |
-| Kegagalan unggah foto menu (menunggu persetujuan) | "Foto harus berformat JPG atau PNG." bila berkas bukan JPG/PNG | Desain hanya punya "Ukuran foto maksimal 2 MB." |
-| Kegagalan simpan menu (menunggu persetujuan) | "Menu belum tersimpan. Pastikan perangkat online, lalu coba lagi." (offline atau galat server); batas paket memakai pesan server "Batas paket tercapai: maksimal 50 produk." | Edit master data hanya online; desain tidak punya teks kegagalan |
+| Kegagalan unggah foto menu (disetujui pemilik produk) | "Foto harus berformat JPG atau PNG." bila berkas bukan JPG/PNG | Desain hanya punya "Ukuran foto maksimal 2 MB." |
+| Kegagalan simpan menu (disetujui pemilik produk) | "Menu belum tersimpan. Pastikan perangkat online, lalu coba lagi." (offline atau galat server); batas paket memakai pesan server "Batas paket tercapai: maksimal 50 produk." | Edit master data hanya online; desain tidak punya teks kegagalan |
 | Gagal cetak struk (disetujui pemilik produk) | Toast "Struk belum tercetak. Periksa sambungan printer Bluetooth, lalu coba lagi."; label tombol tidak berubah | Desain hanya memodelkan cetak yang selalu berhasil; kegagalan printer nyata harus diberi tahu |
 | Layar Owner tanpa catatan "Data contoh untuk prototipe." | Catatan kaki itu tidak ditampilkan | Teks itu khusus prototipe; angka di aplikasi dihitung dari data nyata (dilaporkan kepada pemilik produk) |
 
