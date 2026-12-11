@@ -14,7 +14,10 @@ import { createSale, receiptLabel } from "./sales";
 
 /** Layar Jual: grid produk di kiri, keranjang 392 px di kanan (Main.dc.html). */
 export function JualScreen({ shift, timeZone, registerCode, registerCount }: { shift: ShiftRow | undefined; timeZone: string; registerCode: string; registerCount: number }) {
-  const { user, cart, setCart } = useSession();
+  const { user, cart, setCart, disc, setDisc, held, setHeld } = useSession();
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState("Semua");
+  const [photos, setPhotos] = useState(true);
   const toast = useToast();
   const data = useLiveQuery(async () => {
     const [categories, products, groups, options, links] = await Promise.all([db.categories.orderBy("sort").toArray(), db.products.orderBy("sort").toArray(), db.modifierGroups.orderBy("sort").toArray(), db.modifierOptions.toArray(), db.productModifierGroups.toArray()]);
@@ -33,9 +36,11 @@ export function JualScreen({ shift, timeZone, registerCode, registerCount }: { s
       .filter((g): g is NonNullable<typeof g> => !!g)
       .sort((a, b) => a.sort - b.sort)
       .map((g) => ({ ...g, options: data.options.filter((o) => o.groupId === g.id).sort((a, b) => a.sort - b.sort) }));
+  const needle = q.trim().toLowerCase();
+  const shown = data.products.filter((p) => (cat === "Semua" || catName.get(p.categoryId) === cat) && (!needle || p.name.toLowerCase().includes(needle) || p.barcode === q.trim() || p.sku?.toLowerCase() === needle));
   const inCart = new Map<string, number>();
   for (const l of cart) inCart.set(l.productId, (inCart.get(l.productId) ?? 0) + l.qty);
-  const totals = cartTotals(cart.map((l) => ({ unitPrice: l.unit, qty: l.qty })), 0);
+  const totals = cartTotals(cart.map((l) => ({ unitPrice: l.unit, qty: l.qty })), disc);
   const empty = cart.length === 0;
   const sheetProduct = data.products.find((p) => p.id === sheetFor);
 
@@ -55,23 +60,55 @@ export function JualScreen({ shift, timeZone, registerCode, registerCount }: { s
   return (
     <div className="flex min-h-0 flex-1">
       <section className="flex min-w-0 flex-1 flex-col gap-3.5 px-6 py-5">
+        <div className="flex gap-2.5">
+          <input
+            aria-label="Cari produk atau pindai barcode"
+            placeholder="Cari produk atau pindai barcode"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              // Pemindai fisik mengetik barcode lalu Enter: bila cocok persis, langsung masuk keranjang.
+              const hit = e.key === "Enter" && q.trim() ? data.products.find((p) => p.barcode === q.trim()) : undefined;
+              if (hit) {
+                tap(hit);
+                setQ("");
+              }
+            }}
+            className="box-border h-12 min-w-0 flex-1 rounded-[10px] border border-control bg-white px-4 text-ink"
+          />
+          <button aria-pressed={photos} onClick={() => setPhotos(!photos)} className={`h-12 rounded-[10px] border px-4 text-sm font-semibold ${photos ? "border-accent bg-accent-soft text-accent-ink" : "border-control bg-white text-ink"}`}>
+            {photos ? "Tampilan dengan foto" : "Tampilan ringkas"}
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {["Semua", ...data.categories.map((c) => c.name)].map((c) => (
+            <button key={c} aria-pressed={cat === c} onClick={() => setCat(c)} className={`h-11 rounded-[22px] border px-[18px] text-sm font-semibold ${cat === c ? "border-accent bg-accent-soft text-accent-ink" : "border-control bg-white text-ink"}`}>
+              {c}
+            </button>
+          ))}
+        </div>
         <div className="grid min-h-0 flex-1 grid-cols-4 content-start gap-3 overflow-auto p-0.5">
-          {data.products.map((p) => {
+          {shown.map((p) => {
             const st = styleFor(catName.get(p.categoryId) ?? "");
-            const q = inCart.get(p.id);
+            const n = inCart.get(p.id);
             return (
-              <button key={p.id} onClick={() => tap(p)} className={`tile relative box-border flex h-[148px] flex-col overflow-hidden rounded-xl border bg-white text-left ${q ? "border-accent" : "border-line"}`}>
-                <span className="flex h-[68px] flex-none items-center justify-center" style={{ background: st.tint, color: st.ink }}>
-                  {st.icon}
-                </span>
+              <button key={p.id} onClick={() => tap(p)} className={`tile relative box-border flex flex-col overflow-hidden rounded-xl border bg-white text-left ${photos ? "h-[148px]" : "h-[84px]"} ${n ? "border-accent" : "border-line"}`}>
+                {photos && (
+                  <span className="flex h-[68px] flex-none items-center justify-center" style={{ background: st.tint, color: st.ink }}>
+                    {st.icon}
+                  </span>
+                )}
                 <span className="flex flex-1 flex-col justify-between px-3 py-2.5">
-                  <span className="text-sm font-semibold">{p.name}</span>
+                  <span className="text-sm font-semibold" style={{ paddingRight: n && !photos ? 28 : 0 }}>
+                    {p.name}
+                  </span>
                   <span className="num text-sm">{formatRupiah(p.price)}</span>
                 </span>
-                {q ? <span className="num absolute top-2 right-2 box-border flex h-6 min-w-6 items-center justify-center rounded-xl bg-accent px-1 text-[13px] font-bold text-white">×{q}</span> : null}
+                {n ? <span className="num absolute top-2 right-2 box-border flex h-6 min-w-6 items-center justify-center rounded-xl bg-accent px-1 text-[13px] font-bold text-white">×{n}</span> : null}
               </button>
             );
           })}
+          {shown.length === 0 && <div className="col-span-full py-6 text-muted">Produk tidak ditemukan. Ubah kata kunci atau pilih kategori Semua.</div>}
         </div>
       </section>
 
@@ -80,7 +117,37 @@ export function JualScreen({ shift, timeZone, registerCode, registerCount }: { s
           <div className="font-display text-lg font-bold">
             Pesanan <span className="num font-sans text-sm font-medium text-muted">{cartCount(cart) ? `· ${cartCount(cart)} item` : ""}</span>
           </div>
+          <button
+            disabled={empty}
+            onClick={() => {
+              setHeld([...held, cart]);
+              setCart([]);
+              setDisc(0);
+              toast("Pesanan ditahan. Dapat dipanggil kembali dari Antrean.");
+            }}
+            className="ghost h-11 rounded-[10px] border border-control px-3.5 text-sm font-semibold"
+          >
+            Tahan pesanan
+          </button>
         </div>
+        {held.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-line-soft bg-[#F6F8F7] px-5 py-2.5">
+            <span className="text-[13px] text-muted">Antrean:</span>
+            {held.map((h, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  const back = held[i]!;
+                  setHeld(empty ? held.filter((_, j) => j !== i) : held.map((x, j) => (j === i ? cart : x)));
+                  setCart(back);
+                }}
+                className="h-11 rounded-[10px] border border-control bg-white px-3 text-[13px] font-semibold"
+              >
+                #{i + 1} · {cartCount(h)} item
+              </button>
+            ))}
+          </div>
+        )}
         <div className="min-h-0 flex-1 overflow-auto px-5">
           {empty && (
             <div className="py-8 text-center text-muted">
@@ -113,6 +180,15 @@ export function JualScreen({ shift, timeZone, registerCode, registerCount }: { s
             <span>Subtotal</span>
             <span className="num">{formatRupiah(totals.subtotal)}</span>
           </div>
+          {totals.discount > 0 && (
+            <div className="flex justify-between text-sm text-[#0B5B42]">
+              <span>Diskon 10%</span>
+              <span className="num">-{formatRupiah(totals.discount)}</span>
+            </div>
+          )}
+          <button disabled={empty} onClick={() => setDisc(disc ? 0 : 10)} className="ghost h-11 rounded-[10px] border border-dashed border-[#9AA6A0] text-sm font-semibold">
+            {disc ? "Batalkan diskon 10%" : "Terapkan diskon 10%"}
+          </button>
           <div className="mt-0.5 flex items-baseline justify-between">
             <span className="font-semibold">Total</span>
             <span className="num font-display text-3xl font-bold">{formatRupiah(totals.total)}</span>
@@ -139,9 +215,10 @@ export function JualScreen({ shift, timeZone, registerCode, registerCount }: { s
           total={totals.total}
           onClose={() => setPaying(false)}
           onConfirm={async (p) => {
-            const tx = await createSale(db, { shift, cashier: user, cart, discountPercent: 0, payment: p });
+            const tx = await createSale(db, { shift, cashier: user, cart, discountPercent: disc, payment: p });
             kickSync();
             setCart([]);
+            setDisc(0);
             setPaying(false);
             setDone(tx);
           }}

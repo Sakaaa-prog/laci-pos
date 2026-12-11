@@ -47,6 +47,25 @@ describe("createSale", () => {
   });
 });
 
+describe("harga snapshot dan diskon", () => {
+  it("struk lama tidak berubah setelah harga produk diubah", async () => {
+    await db.products.put({ id: line.productId, categoryId: "c", name: "Es Teh Manis", price: 8000, cost: 2000, sort: 1, barcode: null, sku: null, active: true } as never);
+    const shift = await openShift(db, user, REG, 0);
+    const tx = await sale(shift);
+    await db.products.update(line.productId, { price: 12000 });
+    const saved = await db.transactions.get(tx.id);
+    expect(saved?.total).toBe(16000);
+    expect(saved?.items[0]?.unitPrice).toBe(8000);
+  });
+  it("diskon 10% tersimpan dan dikirim bersama penjualan", async () => {
+    const shift = await openShift(db, user, REG, 0);
+    const tx = await createSale(db, { shift, cashier: user, cart: [line], discountPercent: 10, payment: { method: "tunai", tendered: 20000, reference: null } });
+    expect(tx).toMatchObject({ subtotal: 16000, discount: 1600, total: 14400, discountPercent: 10 });
+    const m = (await db.outbox.toArray()).find((o) => o.type === "sale.create")!.payload as { discount: number; total: number };
+    expect([m.discount, m.total]).toEqual([1600, 14400]);
+  });
+});
+
 describe("openShift", () => {
   it("menolak shift kedua di laci yang sama dan mencatat audit", async () => {
     await openShift(db, user, REG, 200000);

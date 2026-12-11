@@ -15,6 +15,11 @@ interface Session {
   /** Keranjang dikosongkan saat login dan logout (sesuai desain). */
   cart: CartLine[];
   setCart: Dispatch<SetStateAction<CartLine[]>>;
+  /** Diskon keranjang (0 atau 10) dan antrean pesanan ditahan; ikut dikosongkan saat login dan logout. */
+  disc: number;
+  setDisc: Dispatch<SetStateAction<number>>;
+  held: CartLine[][];
+  setHeld: Dispatch<SetStateAction<CartLine[][]>>;
 }
 
 const Ctx = createContext<Session | null>(null);
@@ -29,24 +34,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [screen, setScreen] = useState<Screen>("jual");
   const [notice, setNotice] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [disc, setDisc] = useState(0);
+  const [held, setHeld] = useState<CartLine[][]>([]);
+  const reset = () => {
+    setCart([]);
+    setDisc(0);
+    setHeld([]);
+  };
   const value: Session = {
     user,
     screen,
     notice,
     signIn: (u, s) => {
       setUser(u);
-      setCart([]);
+      reset();
       setScreen(s);
       setNotice("");
     },
     signOut: (n = "") => {
       setUser(null);
-      setCart([]);
+      reset();
       setNotice(n);
     },
     go: setScreen,
     cart,
     setCart,
+    disc,
+    setDisc,
+    held,
+    setHeld,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

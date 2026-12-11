@@ -121,3 +121,41 @@ test("pil jaringan mengikuti koneksi sungguhan dan antrean tahan muat ulang saat
   await expect(page.getByText("Online", { exact: true })).toBeVisible({ timeout: 45_000 });
   await expect.poll(async () => (await stats()).transactions - before.transactions, { timeout: 45_000 }).toBe(1);
 });
+
+test("cari, kategori, tampilan ringkas, diskon 10%, tahan dan panggil pesanan", async ({ page }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await page.getByLabel("Cari produk atau pindai barcode").fill("zzzz");
+  await expect(page.getByText("Produk tidak ditemukan. Ubah kata kunci atau pilih kategori Semua.")).toBeVisible();
+  await page.getByLabel("Cari produk atau pindai barcode").fill("teh");
+  await expect(page.getByRole("button", { name: /Es Teh Manis/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Kopi Susu/ })).toHaveCount(0);
+  await page.getByLabel("Cari produk atau pindai barcode").fill("");
+  await page.getByRole("button", { name: "Makanan", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Es Teh Manis/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Semua", exact: true }).click();
+  await page.getByRole("button", { name: "Tampilan dengan foto" }).click();
+  await expect(page.getByRole("button", { name: "Tampilan ringkas" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Es Teh Manis/ })).toHaveCSS("height", "84px");
+
+  await page.getByRole("button", { name: /Es Teh Manis/ }).click();
+  await page.getByRole("button", { name: "Terapkan diskon 10%" }).click();
+  await expect(page.getByText("Diskon 10%", { exact: true })).toBeVisible();
+  await expect(page.getByText("-Rp800")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bayar Rp7.200" })).toBeVisible();
+  await page.getByRole("button", { name: "Batalkan diskon 10%" }).click();
+  await expect(page.getByRole("button", { name: "Bayar Rp8.000" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Tahan pesanan" }).click();
+  await expect(page.getByRole("status")).toHaveText("Pesanan ditahan. Dapat dipanggil kembali dari Antrean.");
+  await expect(page.getByText("Keranjang kosong.")).toBeVisible();
+  await page.getByRole("button", { name: "#1 · 1 item" }).click();
+  await expect(page.getByRole("button", { name: "Bayar Rp8.000" })).toBeVisible();
+  await expect(page.getByText("Antrean:")).toHaveCount(0);
+
+  // antrean dan keranjang dikosongkan saat keluar
+  await page.getByRole("button", { name: "Tahan pesanan" }).click();
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await login(page, "Dimas Pratama", "1111");
+  await expect(page.getByText("Antrean:")).toHaveCount(0);
+  await expect(page.getByText("Keranjang kosong.")).toBeVisible();
+});

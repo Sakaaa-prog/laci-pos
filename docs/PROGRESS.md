@@ -30,3 +30,8 @@ Berhenti dan lapor bila: irisan berikutnya "menunggu desain"; keputusan tak bisa
 - Selesai: deteksi koneksi sungguhan (`sync/connectivity.ts`: hasil fetch API + ping `/health` tiap 8 dtk, bukan `navigator.onLine`), pil "Online" / "Offline · n tertunda", backoff 2→60 dtk pada kirim ulang, `navigator.storage.persist()`, uji kekacauan API (3 benih × 40 penjualan: jaringan putus, jawaban hilang, paket ganda → tepat N transaksi), e2e pil dan antrean tahan muat ulang saat offline.
 - Keputusan kecil: "ditutup paksa" disimulasikan dengan muat ulang halaman karena antrean ada di IndexedDB yang ditulis satu transaksi dengan datanya; Background Sync tidak dipakai (timer + event online sudah cukup di Chrome tablet); pencacah tertunda = transaksi `sync=pending`.
 - Untuk irisan 5: keranjang penuh (cari, chip kategori, toggle foto, diskon 10%, tahan/antrean, Urungkan sudah ada); pembayaran non-tunai di irisan 6.
+
+### Irisan 5: Keranjang lengkap (selesai)
+- Selesai: pencarian (nama, SKU, barcode; Enter pada barcode persis langsung menambah), chip kategori, toggle foto/ringkas (tinggi 148/84 px), diskon 10% (hitung ulang server), Tahan pesanan + Antrean (tukar saat keranjang terisi, seperti desain), Urungkan 4,5 dtk dari irisan 3. Keranjang, diskon, dan antrean dikosongkan saat login/logout. Uji harga snapshot (struk lama tidak berubah) dan e2e alur tahan/panggil.
+- Keputusan kecil: filter, kata kunci, dan tampilan foto disimpan di state layar Jual (reset saat pindah layar), sedangkan keranjang/antrean/diskon di sesi; modifier Gula bernama tetap "gula …".
+- Untuk irisan 6: PayDialog hanya Tunai; tambah QRIS/Debit/Transfer lewat `PaymentProvider` mock (QRIS hanya online, konfirmasi manual), kolom referensi sesuai desain.
