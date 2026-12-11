@@ -9,7 +9,7 @@ export const VOID_REASONS = ["Salah input", "Pelanggan membatalkan", "Retur bara
 export const VOID_TEXT = {
   needReason: "Pilih atau tulis alasan terlebih dahulu.",
   badPin: "PIN tidak sesuai. Silakan coba kembali.",
-  pinPrompt: "Masukkan PIN untuk menghapus riwayat transaksi.",
+  pinPrompt: "Masukkan PIN untuk mengajukan pembatalan (void) transaksi.",
   info: (total: number) => `Nilai transaksi ${formatRupiah(total)}. Transaksi tidak dihapus; statusnya menjadi Void dan tercatat di log audit.`,
 } as const;
 

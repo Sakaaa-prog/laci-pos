@@ -6,7 +6,7 @@ import { useConnectivity } from "../../sync/connectivity";
 import { useToast } from "../../ui/Toast";
 import { METHOD_LABEL } from "../riwayat/filter";
 
-export const PRINT_FAILED = "Struk belum tercetak. Periksa printer; transaksi tetap tersimpan dan struk dapat dicetak ulang dari Riwayat."; // tambahan di luar desain (menunggu persetujuan)
+export const PRINT_FAILED = "Struk belum tercetak. Periksa sambungan printer Bluetooth, lalu coba lagi."; // tambahan di luar desain (disetujui pemilik produk, ARCHITECTURE 9.3)
 
 /** Layar sukses pembayaran: cetak struk, WhatsApp, dan transaksi baru. */
 export function DoneDialog({ tx, label, tenantName, timeZone, onNew }: { tx: TxRow; label: string; tenantName: string; timeZone: string; onNew: () => void }) {

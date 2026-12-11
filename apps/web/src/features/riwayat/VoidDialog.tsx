@@ -23,7 +23,7 @@ export function VoidDialog({ tx, label, user, onClose }: { tx: TxRow; label: str
             </svg>
           </div>
           <div className="font-display text-[22px] font-bold">Permintaan telah dikirim</div>
-          <div className="text-sm text-muted">Penghapusan transaksi {label} menunggu persetujuan pemilik. Permintaan diteruskan ke dasbor pemilik beserta notifikasi.</div>
+          <div className="text-sm text-muted">Pembatalan (void) transaksi {label} menunggu persetujuan pemilik. Permintaan diteruskan ke pemilik beserta notifikasi.</div>
           <button onClick={onClose} className="h-[52px] w-full rounded-xl bg-accent font-bold text-white">
             Mengerti
           </button>

@@ -367,12 +367,12 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 | Konfirmasi QRIS | Dinamis | Konfirmasi manual oleh kasir |
 | Antrean tahan dan keranjang saat logout | Tidak ditentukan | Dikosongkan saat login dan logout |
 | Tempat persetujuan void | Menu Riwayat | Layar Main: Riwayat (final). Kartu Owner menyebut "log audit" dan tetap hanya peringatan. |
-| Teks dialog void vs perilaku | Void tidak menghapus transaksi | Teks dialog: "Masukkan PIN untuk menghapus riwayat transaksi." Perilaku tetap void: transaksi ada, berstatus Void, tampil di filter Void. Teks dipakai apa adanya; pemilik produk akan merevisi teks di desain. |
+| Teks dialog void vs perilaku | Void tidak menghapus transaksi | Desain 11 Des 2026 sudah direvisi: "Masukkan PIN untuk mengajukan pembatalan (void) transaksi." Perbedaan ini selesai. |
 | Jadwal masuk | Login di luar jadwal tercatat | Chip "Di luar jadwal"; jendela masuk dimulai 30 menit sebelum jam mulai |
 | Tombol status jaringan | Indikator | Tombol simulasi di prototipe; implementasi hanya indikator |
 | Petunjuk PIN prototipe di layar masuk | Tidak ada | Teks "Untuk prototipe: PIN Dimas 1111, ..." tidak dibawa ke aplikasi (membocorkan PIN). |
 | Tinggi bilah atas | Tidak ditentukan | Desain memakai content-box (64 px + garis 1 px); aplikasi memakai border-box (total 64 px). Selisih 1 px. |
-| Bahasa void di dialog PIN | "Konfirmasi PIN kasir" | Teks dialog: "Masukkan PIN untuk menghapus riwayat transaksi." Dipakai apa adanya. |
+| Bahasa void di dialog PIN | "Konfirmasi PIN kasir" | Teks dialog direvisi pemilik produk menjadi "Masukkan PIN untuk mengajukan pembatalan (void) transaksi." |
 
 ### 9.3 Tambahan di luar desain (harus dilaporkan)
 
@@ -384,12 +384,12 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 | Font dihosting sendiri | Tampilan tidak berubah | Desain memuat font dari CDN; aplikasi harus jalan offline |
 | Layar masuk di lebar < 768 px | Kolom PIN turun di bawah daftar nama (flex-wrap) | Pemilik perlu masuk di HP, sedangkan desain layar masuk hanya untuk tablet |
 | Perangkat belum diaktifkan | Layar kosong, tanpa teks | Tidak ada layar di desain; kegagalan aktivasi hanya di konsol |
-| Gagal cetak struk (menunggu persetujuan) | Toast "Struk belum tercetak. Periksa printer; transaksi tetap tersimpan dan struk dapat dicetak ulang dari Riwayat."; label tombol tidak berubah | Desain hanya memodelkan cetak yang selalu berhasil; kegagalan printer nyata harus diberi tahu |
+| Gagal cetak struk (disetujui pemilik produk) | Toast "Struk belum tercetak. Periksa sambungan printer Bluetooth, lalu coba lagi."; label tombol tidak berubah | Desain hanya memodelkan cetak yang selalu berhasil; kegagalan printer nyata harus diberi tahu |
 | Layar Owner tanpa catatan "Data contoh untuk prototipe." | Catatan kaki itu tidak ditampilkan | Teks itu khusus prototipe; angka di aplikasi dihitung dari data nyata (dilaporkan kepada pemilik produk) |
 
 ### 9.4 Ketidakkonsistenan dalam desain
 
-- Teks dialog void memakai kata "menghapus riwayat transaksi", sedangkan transaksi tidak pernah dihapus (statusnya menjadi Void). Keputusan: teks dipakai apa adanya, perilaku tetap void; pemilik produk akan merevisi teks di desain.
+- (Selesai) Teks dialog void kini "mengajukan pembatalan (void)"; titik ganda catatan tutup shift juga sudah diperbaiki di desain.
 - Prototipe tidak memverifikasi nilai PIN pada pengajuan void. Implementasi memverifikasi PIN kasir yang sedang masuk (sesuai PRD).
 - Rentang jam grafik "Omzet per jam" di prototipe tetap 07 sampai 14. Keputusan: implementasi memakai jam pertama transaksi atau 07 (mana yang lebih awal) sampai jam berjalan.
 

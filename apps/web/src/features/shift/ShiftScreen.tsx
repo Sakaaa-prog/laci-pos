@@ -169,7 +169,7 @@ function ActiveShift({ user, shift, timeZone }: { user: UserSnapshot; shift: Shi
             onClick={async () => {
               const text = await closeShift(db, user, shift, countedN);
               kickSync();
-              signOut(`Shift ${user.name} ditutup. ${text}. Laporan telah dikirim ke pemilik.`);
+              signOut(`Shift ${user.name} ditutup. ${text.replace(/\.$/, "")}. Laporan telah dikirim ke pemilik.`);
             }}
             className="h-[52px] rounded-xl bg-ink font-bold text-white"
           >
