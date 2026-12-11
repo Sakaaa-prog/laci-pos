@@ -1,0 +1,65 @@
+# Produksi sederhana satu server. Seluruh nilai dari .env (salin dari .env.example). Pakai:
+#   docker compose -f infra/docker-compose.prod.yml --env-file .env up -d --build
+# Urutan: db sehat -> migrate selesai -> api -> web (Caddy, HTTPS otomatis bila SITE_ADDRESS berupa nama domain).
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?isi POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?isi POSTGRES_DB}
+    volumes: ["laci-db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build: { context: .., dockerfile: infra/Dockerfile.api }
+    command: ["pnpm", "migrate"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?isi DATABASE_URL}
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: { context: .., dockerfile: infra/Dockerfile.api }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?isi DATABASE_URL}
+      PORT: "8787"
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      APP_URL: ${APP_URL:-}
+      OPS_TOKEN: ${OPS_TOKEN:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      OBJECT_DIR: /data/objects
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+    volumes: ["laci-objects:/data/objects"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build: { context: .., dockerfile: infra/Dockerfile.web }
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?isi SITE_ADDRESS}
+      API_UPSTREAM: api:8787
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy-data:/data", "caddy-config:/config"]
+    depends_on: [api]
+
+volumes:
+  laci-db:
+  laci-objects:
+  caddy-data:
+  caddy-config:

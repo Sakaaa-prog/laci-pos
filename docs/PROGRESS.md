@@ -207,4 +207,14 @@ Keputusan disetujui: (1) kunci PIN kasir tetap lokal per perangkat, (2) selisih 
 
 ## Keputusan otomatis
 
+- E2E dikeluarkan dari CI GitHub (sesuai permintaan: hanya lint, `pnpm check`, tes unit). Alasan: tanpa rahasia dan hemat menit; e2e tetap dijalankan lokal tiap irisan.
+- Wadah API menjalankan TypeScript lewat `tsx` (seperti `pnpm start`) alih-alih mengompilasi. Alasan: `build` API hanya mengecek tipe; paling kecil risikonya dan mudah dibatalkan.
+- `docker compose up -d` bawaan tetap hanya menyalakan Postgres (aplikasi di profil `app`). Alasan: tidak mengubah perintah di CLAUDE.md.
+
 (Dicatat selama pengerjaan tanpa pemilik produk di tempat; tiap butir: keputusan dan alasan.)
+
+## Irisan 25: Penerapan produksi
+
+Selesai: `infra/Dockerfile.api`, `infra/Dockerfile.web` (build PWA lalu Caddy), `infra/Caddyfile` (HSTS, CSP, nosniff; meneruskan /devices /sync /health /payments /reports /menu /media /auth /void /push /users; `/ops` dan `/__dev` tidak), `infra/docker-compose.yml` (db saja secara bawaan; profil `app` menambah migrate, api, web), `infra/docker-compose.prod.yml`, `.env.example`, `.dockerignore`, `docs/DEPLOY.md`, dan CI yang hanya menjalankan `pnpm check` tanpa rahasia (e2e dikeluarkan dari CI).
+Dilewati: build image, `caddy validate`, dan jalan di server (tidak ada Docker/Caddy di laptop). Yang diperiksa: sintaks YAML, pemasangan pnpm dari manifes saja di luar Docker, `.env.example` tidak diabaikan git.
+Catatan: pemasangan memakai `--config.strict-dep-builds=false` karena pnpm menolak skrip build esbuild yang belum disetujui.

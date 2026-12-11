@@ -1,12 +1,21 @@
 name: CI
+# Hanya lint, typecheck, tes unit, dan build lewat `pnpm check`. Tanpa rahasia, tanpa e2e (e2e dijalankan lokal), izin hanya baca.
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -15,13 +24,4 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
-      - uses: browser-actions/setup-chrome@v1
-        with:
-          chrome-version: stable
-      - run: pnpm e2e
-        env:
-          CI: "true"
+      - run: pnpm check

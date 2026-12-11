@@ -1,0 +1,33 @@
+# Reverse proxy Laci: menyajikan PWA dan meneruskan rute API ke server API.
+# SITE_ADDRESS: nama domain (HTTPS otomatis lewat Let's Encrypt) atau ":80" / "http://localhost:8080" untuk lokal.
+# API_UPSTREAM: alamat server API, mis. api:8787.
+{$SITE_ADDRESS:http://localhost:8080} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+
+	# Rute API (daftar sama dengan apps/web/proxyPaths.ts; /ops dan /__dev sengaja tidak diteruskan).
+	@api path /devices /devices/* /sync /sync/* /health /payments /payments/* /reports /reports/* /menu /menu/* /media /media/* /auth /auth/* /void /void/* /push /push/* /users /users/*
+	handle @api {
+		reverse_proxy {$API_UPSTREAM:api:8787}
+	}
+
+	handle {
+		root * /srv
+		# Service worker dan manifes tidak boleh tertahan di cache peramban.
+		@sw path /sw.js /sw-notif.js /registerSW.js /manifest.webmanifest
+		header @sw Cache-Control "no-cache"
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

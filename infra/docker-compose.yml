@@ -1,4 +1,7 @@
-# PostgreSQL lokal untuk pengembangan API. Uji otomatis memakai PGlite (tanpa Docker).
+# Pengembangan lokal. `docker compose -f infra/docker-compose.yml up -d` hanya menyalakan PostgreSQL (seperti sebelumnya).
+# Seluruh aplikasi (API + web lewat Caddy di http://localhost:8080):
+#   docker compose -f infra/docker-compose.yml --profile app up --build
+# Uji otomatis memakai PGlite (tanpa Docker). Nilai bawaan di bawah hanya untuk laptop pengembang, bukan produksi.
 services:
   db:
     image: postgres:16
@@ -6,7 +9,44 @@ services:
       POSTGRES_USER: laci
       POSTGRES_PASSWORD: laci
       POSTGRES_DB: laci
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes: ["laci-db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U laci -d laci"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    profiles: ["app"]
+    build: { context: .., dockerfile: infra/Dockerfile.api }
+    command: ["pnpm", "migrate"]
+    environment:
+      DATABASE_URL: postgres://laci:laci@db:5432/laci
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    profiles: ["app"]
+    build: { context: .., dockerfile: infra/Dockerfile.api }
+    environment:
+      DATABASE_URL: postgres://laci:laci@db:5432/laci
+      PORT: "8787"
+      CORS_ORIGIN: http://localhost:8080
+      OBJECT_DIR: /data/objects
+    volumes: ["laci-objects:/data/objects"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    profiles: ["app"]
+    build: { context: .., dockerfile: infra/Dockerfile.web }
+    environment:
+      SITE_ADDRESS: http://localhost:8080
+      API_UPSTREAM: api:8787
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: [api]
+
 volumes:
   laci-db:
+  laci-objects:
