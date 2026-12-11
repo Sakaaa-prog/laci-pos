@@ -114,7 +114,7 @@ test("pil jaringan mengikuti koneksi sungguhan dan antrean tahan muat ulang saat
 
   // aplikasi dimuat ulang (mirip ditutup paksa) saat masih offline: antrean tetap ada
   await page.reload();
-  await login(page, "Dimas Pratama", "1111");
+  await expect(page.getByText("Masuk ke Kedai Pelita")).toHaveCount(0); // sesi kasir dengan shift berjalan bertahan setelah muat ulang
   await expect(page.getByText(/Offline · \d+ tertunda/)).toBeVisible({ timeout: 20_000 });
   expect((await stats()).transactions).toBe(before.transactions);
 

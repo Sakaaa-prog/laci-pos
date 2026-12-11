@@ -13,7 +13,7 @@ export function PinDots({ length }: { length: number }) {
 /** Tombol angka PIN. `wide` = tata letak 6 kolom di dialog void; `fluid` = 3 kolom selebar wadah di lembar PIN HP pemilik; bawaan 3 kolom 76 px di layar masuk. */
 export function PinPad({ onKey, disabled = false, wide = false, fluid = false }: { onKey: (k: (typeof KEYS)[number]) => void; disabled?: boolean; wide?: boolean; fluid?: boolean }) {
   return (
-    <div className={fluid ? "grid w-full grid-cols-[repeat(3,minmax(0,1fr))] gap-2" : wide ? "grid w-full grid-cols-6 gap-2" : "grid grid-cols-[repeat(3,76px)] gap-2"}>
+    <div data-pinpad="" className={fluid ? "grid w-full grid-cols-[repeat(3,minmax(0,1fr))] gap-2" : wide ? "grid w-full grid-cols-6 gap-2" : "grid grid-cols-[repeat(3,76px)] gap-2"}>
       {KEYS.map((k) => (
         <button
           key={k}

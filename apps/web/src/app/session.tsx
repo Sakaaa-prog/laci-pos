@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { UserSnapshot } from "@laci/shared";
 import type { CartLine } from "../features/jual/cart";
+import { db } from "../db/schema";
 import { clearOwnerAuth, onOwnerAuthExpired } from "../sync/ownerSession";
+import { clearSession, restoreSession, saveSession } from "./sessionStore";
 
 /** Teks baru (disetujui, ARCHITECTURE 9.3): token bukti PIN pemilik habis atau ditolak server. */
 export const OWNER_SESSION_ENDED = "Sesi pemilik berakhir. Masuk kembali dengan PIN.";
@@ -9,6 +11,8 @@ export const OWNER_SESSION_ENDED = "Sesi pemilik berakhir. Masuk kembali dengan 
 export type Screen = "jual" | "riwayat" | "shift" | "ringkasan" | "menu" | "audit";
 
 interface Session {
+  /** false selama sesi kasir tersimpan masih dipulihkan saat aplikasi dibuka (hindari kilatan layar masuk). */
+  ready: boolean;
   user: UserSnapshot | null;
   screen: Screen;
   /** Catatan hijau di layar masuk (mis. setelah tutup shift). */
@@ -36,6 +40,7 @@ export const useSession = () => {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserSnapshot | null>(null);
   const [screen, setScreen] = useState<Screen>("jual");
+  const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [disc, setDisc] = useState(0);
@@ -45,10 +50,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setDisc(0);
     setHeld([]);
   };
+  // Muat ulang halaman (ganti mode desktop/mobile, pembaruan PWA): kasir yang shiftnya masih berjalan tetap masuk.
+  useEffect(() => {
+    let cancelled = false;
+    void restoreSession(db)
+      .catch(() => null)
+      .then((r) => {
+        if (cancelled) return;
+        if (r) {
+          setUser(r.user);
+          setScreen(r.screen);
+        }
+        setReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  useEffect(() => {
+    if (ready && user) saveSession(user, screen);
+  }, [ready, user, screen]);
   // Server menolak bukti PIN (kedaluwarsa atau dicabut): kembali ke layar masuk.
   useEffect(
     () =>
       onOwnerAuthExpired(() => {
+        clearSession();
         setUser(null);
         setCart([]);
         setDisc(0);
@@ -58,6 +84,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [],
   );
   const value: Session = {
+    ready,
     user,
     screen,
     notice,
@@ -69,6 +96,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     signOut: (n = "") => {
       clearOwnerAuth();
+      clearSession();
       setUser(null);
       reset();
       setNotice(n);

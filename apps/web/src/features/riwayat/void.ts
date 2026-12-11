@@ -2,6 +2,7 @@ import { formatRupiah, verifyPin, type UserSnapshot } from "@laci/shared";
 import type { LaciDB, TxRow, VoidRequestRow } from "../../db/schema";
 import { ApiError, type Api } from "../../sync/api";
 import { enqueue } from "../../sync/outbox";
+import { kickSync } from "../../sync/runner";
 import { writeAudit } from "../login/auth";
 
 export const VOID_REASONS = ["Salah input", "Pelanggan membatalkan", "Retur barang"] as const;
@@ -40,6 +41,7 @@ export async function requestVoid(db: LaciDB, user: UserSnapshot, tx: TxRow, lab
   });
   if (!added) return "duplicate";
   await writeAudit(db, user, "void_request", { receipt: label, reason: why }, now);
+  kickSync(); // kirim segera agar pemilik melihatnya tanpa menunggu putaran sinkron berikutnya
   return "sent";
 }
 

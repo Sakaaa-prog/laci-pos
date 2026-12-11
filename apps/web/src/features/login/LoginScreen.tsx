@@ -80,8 +80,8 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 p-4">
-      <div className="flex w-[760px] max-w-full flex-wrap overflow-hidden rounded-2xl border border-line bg-white">
-        <div className="flex min-w-[300px] flex-1 flex-col gap-3 border-r border-line-soft p-7">
+      <div data-card="login" className="@container flex w-[760px] max-w-full flex-wrap overflow-hidden rounded-2xl border border-line bg-white">
+        <div className="flex min-w-[300px] flex-1 flex-col gap-3 border-line-soft p-7 @min-[600px]:border-r">
           <div>
             <div className="font-display text-2xl font-bold">Masuk ke {tenantName}</div>
             <div className="text-sm text-muted">Pilih nama Anda, lalu masukkan PIN 4 digit.</div>
@@ -109,7 +109,7 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
             );
           })}
         </div>
-        <div className="flex w-[300px] shrink-0 flex-col items-center gap-3 bg-surface-alt p-7">
+        <div data-panel="pin" className="flex w-full shrink-0 flex-col items-center gap-3 bg-surface-alt p-7 @min-[600px]:w-[300px]">
           <div className="text-center font-semibold">{sel ? `PIN untuk ${sel.name}` : "Pilih nama terlebih dahulu"}</div>
           <PinDots length={pin.length} />
           <div className="min-h-5 text-center text-[13px] font-semibold text-danger">{lockedNow ? TEXT.lockedIn(lockUntil - tick) : err}</div>

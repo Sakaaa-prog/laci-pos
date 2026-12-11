@@ -127,3 +127,14 @@ test("HP pemilik: lima PIN salah mengunci lembar PIN dengan hitung mundur dari s
     await fetch(`${API}/__dev/unlock`, { method: "POST" });
   }
 });
+
+test("HP pemilik: void baru muncul segera saat koneksi pulih tanpa menunggu polling 60 detik", async ({ page }) => {
+  await seedVoids([]);
+  await activateDevice(page, "owner");
+  await page.goto("/");
+  await login(page, "Hendra Wijaya", "9999");
+  await expect(page.getByText("Tidak ada permintaan void.")).toBeVisible();
+  await seedVoids([{ items: [{ name: "Teh Tarik", price: 15000, qty: 1 }], reason: "Salah input" }]);
+  await page.evaluate(() => window.dispatchEvent(new Event("online"))); // koneksi pulih / aplikasi dibuka lagi
+  await expect(page.getByText("#1 · Kedai Pelita")).toBeVisible({ timeout: 5000 });
+});

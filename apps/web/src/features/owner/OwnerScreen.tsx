@@ -50,9 +50,16 @@ export function OwnerScreen({ timeZone }: { timeZone: string }) {
     alive.current = true;
     void load();
     const id = setInterval(load, 60_000);
+    // Segarkan segera saat koneksi pulih atau aplikasi kembali terlihat (tidak menunggu putaran 60 detik).
+    const refresh = () => void load();
+    const onVisible = () => !document.hidden && refresh();
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive.current = false;
       clearInterval(id);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [load]);
 

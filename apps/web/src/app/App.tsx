@@ -29,7 +29,7 @@ interface Meta {
 }
 
 function Root() {
-  const { user, screen, signOut } = useSession();
+  const { user, screen, signOut, ready } = useSession();
   const toast = useToast();
   const width = useViewportWidth();
   const meta = useLiveQuery<Meta>(async () => ({
@@ -44,7 +44,7 @@ function Root() {
   const pending = useLiveQuery(() => db.transactions.where("sync").equals("pending").count(), [], 0);
   const openIds = useMemo(() => new Set(open.map((s) => s.userId)), [open]);
 
-  if (!meta?.tenant || !meta.outlet) return <div className="h-full" />; // perangkat belum diaktifkan: tidak ada layar di desain
+  if (!ready || !meta?.tenant || !meta.outlet) return <div className="h-full" />; // perangkat belum diaktifkan: tidak ada layar di desain
   const tenantName = meta.tenant.name;
   const { timezone: timeZone, registerCount } = meta.outlet;
   const narrow = width < sizes.minTabletWidth;

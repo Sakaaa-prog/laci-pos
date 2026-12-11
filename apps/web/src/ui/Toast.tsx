@@ -20,7 +20,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={show}>
       {children}
       {t && (
-        <div role="status" className="fixed bottom-6 left-1/2 z-50 flex min-h-12 max-w-[760px] -translate-x-1/2 items-center gap-3 rounded-xl bg-ink py-1.5 pr-2 pl-[18px] text-white shadow-[0_6px_20px_rgba(0,0,0,.25)]">
+        <div role="status" className="fixed bottom-6 left-1/2 z-50 flex min-h-12 w-max max-w-[min(760px,calc(100vw-32px))] -translate-x-1/2 items-center gap-3 rounded-xl bg-ink py-1.5 pr-2 pl-[18px] text-white shadow-[0_6px_20px_rgba(0,0,0,.25)]">
           <span className="text-sm font-medium">{t.msg}</span>
           {t.undo && (
             <button
