@@ -1,0 +1,8 @@
+{
+  "_catatan": "Anggaran ukuran build PWA (byte). Nilai terukur ditambah ±15% ruang gerak agar perubahan kecil tidak menggagalkan build; naikkan dengan sadar bila fitur baru memang menambah ukuran. Diperiksa oleh scripts/check-budget.mjs setelah `vite build`.",
+  "entryJsGzip": 140000,
+  "lazyJsGzipTotal": 25000,
+  "cssGzip": 9000,
+  "precacheTotal": 1050000,
+  "precacheEntries": 60
+}

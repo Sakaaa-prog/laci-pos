@@ -1,14 +1,9 @@
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type ShiftRow } from "../db/schema";
 import { LoginScreen } from "../features/login/LoginScreen";
 import { logout } from "../features/login/auth";
 import { JualScreen } from "../features/jual/JualScreen";
-import { AuditScreen } from "../features/audit/AuditScreen";
-import { MenuScreen } from "../features/menu/MenuScreen";
-import { UsersScreen } from "../features/users/UsersScreen";
-import { OwnerScreen } from "../features/owner/OwnerScreen";
-import { RingkasanScreen } from "../features/ringkasan/RingkasanScreen";
 import { RiwayatScreen } from "../features/riwayat/RiwayatScreen";
 import { ShiftScreen } from "../features/shift/ShiftScreen";
 import { cashierShiftLine } from "../features/shift/shift";
@@ -19,6 +14,13 @@ import { useViewportWidth } from "../ui/useNow";
 import { sizes } from "../design/tokens";
 import { Shell } from "./Shell";
 import { SessionProvider, useSession } from "./session";
+
+// Layar khusus pemilik dimuat malas (potongan kode terpisah); semuanya tetap di-precache oleh service worker sehingga tetap jalan offline.
+const AuditScreen = lazy(() => import("../features/audit/AuditScreen").then((m) => ({ default: m.AuditScreen })));
+const MenuScreen = lazy(() => import("../features/menu/MenuScreen").then((m) => ({ default: m.MenuScreen })));
+const UsersScreen = lazy(() => import("../features/users/UsersScreen").then((m) => ({ default: m.UsersScreen })));
+const OwnerScreen = lazy(() => import("../features/owner/OwnerScreen").then((m) => ({ default: m.OwnerScreen })));
+const RingkasanScreen = lazy(() => import("../features/ringkasan/RingkasanScreen").then((m) => ({ default: m.RingkasanScreen })));
 
 const WIDE_ONLY = "Gunakan tablet atau layar yang lebih lebar untuk kasir."; // tambahan di luar desain (disetujui)
 const NO_SHIFTS: ShiftRow[] = [];
@@ -78,7 +80,7 @@ function Root() {
 
   return (
     <Shell tenantName={tenantName} timeZone={timeZone} shiftLine={shiftLine} pending={pending} onLogout={doLogout} showNav={!narrow}>
-      {body}
+      <Suspense fallback={<div data-screen={screen} className="min-h-0 flex-1" />}>{body}</Suspense>
     </Shell>
   );
 }
