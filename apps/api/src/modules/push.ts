@@ -91,8 +91,8 @@ const HANDLERS: Record<string, Handler> = {
       [p.id, ctx.tenantId, ctx.outletId, p.registerId, p.shiftId, p.cashierId, p.cashierName, ctx.deviceId, p.receiptNo, p.discountPercent, p.subtotal, p.discount, p.total, businessDate(ts(p.createdAt), tz), ts(p.createdAt), [...new Set(flags)]],
     );
     for (const i of p.items) {
-      await tx.query("INSERT INTO transaction_items (id, tenant_id, transaction_id, product_id, name, detail, unit_price, cost, qty, line_total) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [
-        i.id, ctx.tenantId, p.id, i.productId, i.name, i.detail, i.unitPrice, i.cost, i.qty, i.lineTotal,
+      await tx.query("INSERT INTO transaction_items (id, tenant_id, transaction_id, product_id, name, detail, unit_price, qty, line_total) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [
+        i.id, ctx.tenantId, p.id, i.productId, i.name, i.detail, i.unitPrice, i.qty, i.lineTotal,
       ]);
       for (const mod of i.modifiers) {
         await tx.query("INSERT INTO transaction_item_modifiers (tenant_id, item_id, group_name, option_name, price_delta) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, i.id, mod.groupName, mod.optionName, mod.priceDelta]);

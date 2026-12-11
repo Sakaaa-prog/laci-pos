@@ -147,7 +147,7 @@ Aturan umum: ID berupa UUIDv7 (dibuat di klien untuk data transaksional). Uang b
 | Tabel | Kolom kunci |
 | --- | --- |
 | `categories` | nama, urutan (desain: Kopi, Non-kopi, Makanan, Camilan; "Semua" adalah filter, bukan data) |
-| `products` | nama, kategori, harga, harga modal, barcode, SKU, aktif, urutan |
+| `products` | nama, kategori, harga, barcode, SKU, aktif, urutan |
 | `modifier_groups` | nama (Ukuran, Gula, Tambahan), `selection` (`single`/`multi`), wajib |
 | `modifier_options` | grup, nama, selisih harga, bawaan (Reguler, Normal), urutan |
 | `product_modifier_groups` | produk, grup |
@@ -159,7 +159,7 @@ Kolom foto ditambahkan saat desain CRUD produk ada (desain memakai ikon per kate
 | Tabel | Kolom kunci | Catatan |
 | --- | --- | --- |
 | `transactions` | ID klien, outlet, register, shift, kasir, perangkat, `receipt_no` (integer per laci), `discount_percent`, subtotal, diskon, total, `business_date`, `client_created_at`, `server_received_at`, `device_seq`, `status` (`completed`/`void`) | Tampil sebagai `#n`; awalan laci hanya bila outlet punya lebih dari satu laci. Unik `(register_id, receipt_no)`. Trigger menolak perubahan kolom selain `status`. |
-| `transaction_items` | transaksi, produk, nama, `detail` (teks tampil), harga satuan, **harga modal saat itu**, kuantitas, total baris | Salinan harga membuat laporan dan struk lama tetap benar; harga modal dibutuhkan untuk laba kotor. |
+| `transaction_items` | transaksi, produk, nama, `detail` (teks tampil), harga satuan, kuantitas, total baris | Salinan harga membuat laporan dan struk lama tetap benar. Harga modal dan laba kotor dihapus (irisan 17, desain 11 Des 2026). |
 | `transaction_item_modifiers` | item, grup, opsi, selisih harga | Snapshot nama dan harga. |
 | `payments` | transaksi, `method` (`tunai`/`qris`/`debit`/`transfer`), jumlah, uang diterima, referensi, `provider_ref` | Satu pembayaran per transaksi di v1. |
 
@@ -189,7 +189,7 @@ Kas seharusnya = modal awal + penjualan tunai + kas masuk − kas keluar (transa
 
 ### 4.7 Laporan
 
-Dihitung dari `transactions`, `transaction_items`, dan `payments` dengan indeks `(outlet_id, business_date)`; transaksi void dikecualikan. Laba kotor = jumlah (harga satuan − harga modal saat itu) × kuantitas, setelah diskon. Tabel rollup baru ditambahkan bila pengukuran menunjukkan perlu; 5.000 transaksi per hari per outlet masih nyaman untuk agregasi langsung.
+Dihitung dari `transactions`, `transaction_items`, dan `payments` dengan indeks `(outlet_id, business_date)`; transaksi void dikecualikan. Tabel rollup baru ditambahkan bila pengukuran menunjukkan perlu; 5.000 transaksi per hari per outlet masih nyaman untuk agregasi langsung.
 
 ## 5. Strategi sinkronisasi offline
 
@@ -310,7 +310,7 @@ Tiap irisan berjalan dari UI sampai basis data dan bisa didemokan.
 | 9 | **Cetak struk dan WhatsApp.** Cetak Bluetooth (transport hasil spike) dan kirim teks struk lewat `wa.me`. | Main: layar sukses, struk | Cetak berhasil pada printer yang lolos spike. Kegagalan printer tidak menghalangi transaksi dan tidak menghilangkan struk. Label berubah menjadi "Struk dicetak" seperti desain. |
 | 10 | **Void.** Pengajuan dengan alasan (pilihan atau teks) dan PIN kasir, dialog "Permintaan telah dikirim", status "Void menunggu persetujuan (alasan)", Setujui atau Tolak oleh pemilik. | Main: dialog void, Riwayat | Transaksi tetap aktif sampai disetujui. Ditolak mengaktifkan kembali tombol void. Setiap langkah masuk audit. Void ganda tidak berefek. Transaksi tidak pernah terhapus. |
 | 11 | **Layar Audit pemilik.** | Main: Audit | Teks baris sama dengan contoh di desain untuk semua jenis peristiwa. Hanya hari ini. Uji trigger membuktikan log tidak dapat diubah. |
-| 12 | **Ringkasan pemilik di tablet.** Omzet, jumlah transaksi, rata-rata, laba kotor, omzet per jam, produk terlaris, metode pembayaran. | Main: Ringkasan | Angka cocok dengan hitungan tangan dari data uji. Void tidak dihitung. Laba kotor memakai harga modal saat itu. |
+| 12 | **Ringkasan pemilik di tablet.** Omzet, jumlah transaksi, rata-rata, omzet per jam, produk terlaris, metode pembayaran. | Main: Ringkasan | Angka cocok dengan hitungan tangan dari data uji. Void tidak dihitung. Laba kotor dihapus dari desain (irisan 17). |
 | 13 | **Ringkasan bisnis di HP (Owner).** Hari ini / 7 hari, total, per gerai yang bisa dibuka, "Perlu tindak lanjut". | Owner | Angka dihitung server lintas gerai. Peringatan selisih kas dan jumlah void tertunda muncul sesuai data. Tampil hanya pada lebar HP untuk pemilik. |
 | 14 | **Kesiapan pilot.** Cadangan dan uji pemulihan, pemantauan sinkron, pembatasan laju, uji beban 5.000 transaksi per hari, notifikasi push untuk pemilik (opsional). | Dialog "Permintaan telah dikirim" | Pemulihan dari cadangan berhasil di staging. Uji beban lulus. Kegagalan sinkron di bawah 0,5% pada uji kekacauan. Tanpa push, lencana permintaan void di Riwayat tetap berfungsi. |
 

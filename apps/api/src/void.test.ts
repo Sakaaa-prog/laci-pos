@@ -35,7 +35,7 @@ const shiftId = uid();
 const sale = (receiptNo: number) => ({
   id: uid(), shiftId, registerId: seed.registerId, receiptNo, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", createdAt: Date.now(),
   discountPercent: 0, subtotal: 10000, discount: 0, total: 10000,
-  items: [{ id: uid(), productId: null, name: "Air Mineral", detail: "", unitPrice: 10000, cost: 4000, qty: 1, lineTotal: 10000, modifiers: [] }],
+  items: [{ id: uid(), productId: null, name: "Air Mineral", detail: "", unitPrice: 10000, qty: 1, lineTotal: 10000, modifiers: [] }],
   payment: { method: "tunai", amount: 10000, tendered: 10000, reference: null },
 });
 const request = (transactionId: string, reason = "Salah input") => ({ id: uid(), transactionId, reason, requestedBy: seed.users.dimas, requestedByName: "Dimas Pratama", at: Date.now() });

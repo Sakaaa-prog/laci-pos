@@ -43,7 +43,6 @@ export async function createSale(db: LaciDB, s: NewSale): Promise<TxRow> {
         name: l.name,
         detail: l.detail,
         unitPrice: l.unit,
-        cost: l.cost,
         qty: l.qty,
         lineTotal: l.unit * l.qty,
         modifiers: l.modifiers,

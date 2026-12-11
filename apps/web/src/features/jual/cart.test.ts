@@ -6,7 +6,7 @@ const groups: ModifierGroupView[] = [
   { id: "gula", name: "Gula", selection: "single", required: true, options: [{ id: "normal", name: "Normal", priceDelta: 0, isDefault: true }, { id: "kurang", name: "Kurang", priceDelta: 0, isDefault: false }] },
   { id: "tambahan", name: "Tambahan", selection: "multi", required: false, options: [{ id: "shot", name: "Shot tambahan", priceDelta: 5000, isDefault: false }, { id: "oat", name: "Susu oat", priceDelta: 6000, isDefault: false }] },
 ];
-const base = { productId: "p1", name: "Kopi Susu", detail: "", unit: 22000, cost: 8000, modifiers: [] };
+const base = { productId: "p1", name: "Kopi Susu", detail: "", unit: 22000, modifiers: [] };
 
 describe("keranjang", () => {
   it("menggabungkan baris dengan produk dan pilihan yang sama", () => {

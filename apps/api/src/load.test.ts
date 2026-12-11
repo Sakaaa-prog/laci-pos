@@ -38,7 +38,7 @@ describe.skipIf(!process.env.LOAD)("uji beban", () => {
     const mut = (type: string, payload: unknown): MutationEnvelope => ({ id: crypto.randomUUID(), seq: seq++, type, clientTs: Date.now(), schemaVersion: MUTATION_SCHEMA_VERSION, payload });
     const all: MutationEnvelope[] = [mut("shift.open", { shiftId, registerId: seed.registerId, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", label: "Pagi", openedAt: Date.now(), openingCash: 0 })];
     for (let i = 0; i < N; i++) {
-      const items = [1, 2].map((k) => ({ id: crypto.randomUUID(), productId: null, name: `Produk ${k}`, detail: "", unitPrice: 10000, cost: 4000, qty: 1, lineTotal: 10000, modifiers: k === 1 ? [{ groupName: "Ukuran", optionName: "Reguler", priceDelta: 0 }] : [] }));
+      const items = [1, 2].map((k) => ({ id: crypto.randomUUID(), productId: null, name: `Produk ${k}`, detail: "", unitPrice: 10000, qty: 1, lineTotal: 10000, modifiers: k === 1 ? [{ groupName: "Ukuran", optionName: "Reguler", priceDelta: 0 }] : [] }));
       all.push(mut("sale.create", { id: crypto.randomUUID(), shiftId, registerId: seed.registerId, receiptNo: i + 1, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", createdAt: Date.now(), discountPercent: 0, subtotal: 20000, discount: 0, total: 20000, items, payment: { method: i % 3 ? "tunai" : "qris", amount: 20000, tendered: i % 3 ? 20000 : null, reference: null } }));
     }
 

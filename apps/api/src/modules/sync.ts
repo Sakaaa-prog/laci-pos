@@ -19,7 +19,7 @@ export async function buildSnapshot(db: SqlRunner, ctx: DeviceContext): Promise<
       [ctx.outletId],
     );
     const categories = await q("SELECT id, name, sort FROM categories ORDER BY sort, name");
-    const products = await q("SELECT id, category_id, name, price, cost, barcode, sku, sort FROM products WHERE active ORDER BY sort, name");
+    const products = await q("SELECT id, category_id, name, price, barcode, sku, sort FROM products WHERE active ORDER BY sort, name");
     const groups = await q("SELECT id, name, selection, required, sort FROM modifier_groups ORDER BY sort");
     const options = await q("SELECT id, group_id, name, price_delta, is_default, sort FROM modifier_options ORDER BY sort");
     const pmg = await q("SELECT product_id, group_id FROM product_modifier_groups");
@@ -35,7 +35,7 @@ export async function buildSnapshot(db: SqlRunner, ctx: DeviceContext): Promise<
         schedule: u.label == null ? null : { label: u.label, startMinute: n(u.start_minute), endMinute: n(u.end_minute) },
       })),
       categories: categories.map((c) => ({ id: c.id, name: c.name, sort: n(c.sort) })),
-      products: products.map((p) => ({ id: p.id, categoryId: p.category_id, name: p.name, price: n(p.price), cost: n(p.cost), barcode: p.barcode, sku: p.sku, sort: n(p.sort) })),
+      products: products.map((p) => ({ id: p.id, categoryId: p.category_id, name: p.name, price: n(p.price), barcode: p.barcode, sku: p.sku, sort: n(p.sort) })),
       modifierGroups: groups.map((g) => ({ id: g.id, name: g.name, selection: g.selection, required: g.required, sort: n(g.sort) })),
       modifierOptions: options.map((o) => ({ id: o.id, groupId: o.group_id, name: o.name, priceDelta: n(o.price_delta), isDefault: o.is_default, sort: n(o.sort) })),
       productModifierGroups: pmg.map((m) => ({ productId: m.product_id, groupId: m.group_id })),

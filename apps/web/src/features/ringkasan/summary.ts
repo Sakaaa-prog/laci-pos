@@ -14,7 +14,6 @@ export interface Summary {
   omzet: number;
   count: number;
   average: number;
-  profit: number;
   hours: HourBar[];
   top: { name: string; qty: number; pct: number }[];
   methods: { method: (typeof METHODS)[number]; amount: number; pct: number }[];
@@ -28,15 +27,12 @@ export function shortRupiah(n: number): string {
 }
 
 /**
- * Ringkasan hari ini dari transaksi (void tidak dihitung). Omzet = jumlah total setelah diskon. Laba kotor = omzet −
- * harga modal saat transaksi × kuantitas (harga modal ikut tersimpan di tiap baris, jadi perubahan harga modal
- * kemudian tidak mengubah angka lama). Grafik jam: 07 sampai 14 seperti desain, diperluas bila ada penjualan di luar rentang itu.
+ * Ringkasan hari ini dari transaksi (void tidak dihitung). Omzet = jumlah total setelah diskon. Grafik jam: 07 sampai 14 seperti desain, diperluas bila ada penjualan di luar rentang itu.
  */
 export function summarize(all: TxRow[], timeZone: string, now = new Date()): Summary {
   const today = businessDate(now, timeZone);
   const live = all.filter((t) => t.status !== "void" && businessDate(new Date(t.createdAt), timeZone) === today);
   const omzet = live.reduce((a, t) => a + t.total, 0);
-  const cost = live.reduce((a, t) => a + t.items.reduce((b, i) => b + i.cost * i.qty, 0), 0);
 
   const nowHour = hourIn(now.getTime(), timeZone);
   const saleHours = live.map((t) => hourIn(t.createdAt, timeZone));
@@ -56,5 +52,5 @@ export function summarize(all: TxRow[], timeZone: string, now = new Date()): Sum
     return { method, amount, pct: omzet ? Math.round((amount / omzet) * 100) : 0 };
   });
 
-  return { omzet, count: live.length, average: live.length ? Math.round(omzet / live.length) : 0, profit: omzet - cost, hours, top, methods };
+  return { omzet, count: live.length, average: live.length ? Math.round(omzet / live.length) : 0, hours, top, methods };
 }

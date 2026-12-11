@@ -28,7 +28,6 @@ export const snapshotSchema = z.object({
       categoryId: id,
       name: z.string(),
       price: z.number().int(),
-      cost: z.number().int(),
       barcode: z.string().nullable(),
       sku: z.string().nullable(),
       sort: z.number().int(),

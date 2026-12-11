@@ -75,7 +75,6 @@ export interface NewProduct {
   categoryId: string;
   name: string;
   price: number;
-  cost?: number;
   barcode?: string;
   sku?: string;
   sort?: number;
@@ -88,8 +87,8 @@ export async function createProduct(db: SqlRunner, a: NewProduct): Promise<strin
     if (!plan) throw new Error("Tenant tidak ditemukan.");
     const n = Number((await tx.query<{ n: number }>("SELECT count(*)::int AS n FROM products WHERE tenant_id = $1 AND active", [a.tenantId])).rows[0]!.n);
     if (n >= PLAN_LIMITS[plan].products) throw new Error(`Batas paket tercapai: maksimal ${PLAN_LIMITS[plan].products} produk.`);
-    const id = await insertOne(tx, "INSERT INTO products (tenant_id, category_id, name, price, cost, barcode, sku, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id", [
-      a.tenantId, a.categoryId, a.name, a.price, a.cost ?? 0, a.barcode ?? null, a.sku ?? null, a.sort ?? 0,
+    const id = await insertOne(tx, "INSERT INTO products (tenant_id, category_id, name, price, barcode, sku, sort) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id", [
+      a.tenantId, a.categoryId, a.name, a.price, a.barcode ?? null, a.sku ?? null, a.sort ?? 0,
     ]);
     for (const g of a.modifierGroupIds ?? []) await tx.query("INSERT INTO product_modifier_groups (tenant_id, product_id, group_id) VALUES ($1,$2,$3)", [a.tenantId, id, g]);
     await logChange(tx, a.tenantId, "product", id);
@@ -172,15 +171,15 @@ export async function seedKedaiPelita(db: SqlRunner) {
   const gula = await createModifierGroup(db, { tenantId, name: "Gula", selection: "single", required: true, sort: 1, options: [{ name: "Normal", isDefault: true }, { name: "Kurang" }, { name: "Tanpa" }] });
   const tambahan = await createModifierGroup(db, { tenantId, name: "Tambahan", selection: "multi", sort: 2, options: [{ name: "Shot tambahan", priceDelta: 5000 }, { name: "Susu oat", priceDelta: 6000 }] });
   const mods = [ukuran, gula, tambahan];
-  const P: [string, number, number, string, boolean][] = [
-    ["Kopi Susu", 22000, 8000, "Kopi", true], ["Americano", 18000, 5000, "Kopi", true], ["Latte", 26000, 9500, "Kopi", true], ["Cappuccino", 26000, 9500, "Kopi", true],
-    ["Matcha Latte", 28000, 12000, "Non-kopi", true], ["Teh Tarik", 15000, 4500, "Non-kopi", true], ["Es Teh Manis", 8000, 2000, "Non-kopi", false], ["Air Mineral", 5000, 2500, "Non-kopi", false],
-    ["Croissant", 20000, 9000, "Makanan", false], ["Roti Bakar Cokelat", 17000, 6500, "Makanan", false], ["Nasi Goreng", 28000, 11000, "Makanan", false], ["Mie Goreng", 25000, 9500, "Makanan", false],
-    ["Pisang Goreng", 12000, 4000, "Camilan", false], ["Kentang Goreng", 15000, 5000, "Camilan", false],
+  const P: [string, number, string, boolean][] = [
+    ["Kopi Susu", 22000, "Kopi", true], ["Americano", 18000, "Kopi", true], ["Latte", 26000, "Kopi", true], ["Cappuccino", 26000, "Kopi", true],
+    ["Matcha Latte", 28000, "Non-kopi", true], ["Teh Tarik", 15000, "Non-kopi", true], ["Es Teh Manis", 8000, "Non-kopi", false], ["Air Mineral", 5000, "Non-kopi", false],
+    ["Croissant", 20000, "Makanan", false], ["Roti Bakar Cokelat", 17000, "Makanan", false], ["Nasi Goreng", 28000, "Makanan", false], ["Mie Goreng", 25000, "Makanan", false],
+    ["Pisang Goreng", 12000, "Camilan", false], ["Kentang Goreng", 15000, "Camilan", false],
   ];
   const products: Record<string, string> = {};
-  for (const [i, [name, price, cost, c, hasMods]] of P.entries()) {
-    products[name] = await createProduct(db, { tenantId, categoryId: cat[c]!, name, price, cost, sort: i, modifierGroupIds: hasMods ? mods : [] });
+  for (const [i, [name, price, c, hasMods]] of P.entries()) {
+    products[name] = await createProduct(db, { tenantId, categoryId: cat[c]!, name, price, sort: i, modifierGroupIds: hasMods ? mods : [] });
   }
   return { tenantId, outletId, registerId, users, categories: cat, products };
 }

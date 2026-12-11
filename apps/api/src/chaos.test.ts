@@ -53,7 +53,7 @@ describe("uji kekacauan", () => {
         add("sale.create", {
           id, shiftId, registerId: seed.registerId, receiptNo: 5000 + i, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", createdAt: Date.now(),
           discountPercent: 0, subtotal: total, discount: 0, total,
-          items: [{ id: crypto.randomUUID(), productId: seed.products["Es Teh Manis"]!, name: "Es Teh Manis", detail: "", unitPrice: 8000, cost: 2000, qty, lineTotal: total, modifiers: [] }],
+          items: [{ id: crypto.randomUUID(), productId: seed.products["Es Teh Manis"]!, name: "Es Teh Manis", detail: "", unitPrice: 8000, qty, lineTotal: total, modifiers: [] }],
           payment: { method: "tunai", amount: total, tendered: total, reference: null },
         });
         if (rand() < 0.3) add("audit.log", { id: crypto.randomUUID(), actorId: seed.users.dimas, actorName: "Dimas Pratama", action: "login", meta: {}, at: Date.now() });

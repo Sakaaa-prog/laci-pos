@@ -34,7 +34,7 @@ const shiftOpen = (shiftId: string, over = {}) => ({ shiftId, registerId: seed.r
 const sale = (shiftId: string, over: Record<string, unknown> = {}) => ({
   id: uid(), shiftId, registerId: seed.registerId, receiptNo: 1001, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", createdAt: Date.now(),
   discountPercent: 0, subtotal: 44000, discount: 0, total: 44000,
-  items: [{ id: uid(), productId: seed.products["Kopi Susu"]!, name: "Kopi Susu", detail: "Reguler · gula normal", unitPrice: 22000, cost: 8000, qty: 2, lineTotal: 44000, modifiers: [{ groupName: "Ukuran", optionName: "Reguler", priceDelta: 0 }] }],
+  items: [{ id: uid(), productId: seed.products["Kopi Susu"]!, name: "Kopi Susu", detail: "Reguler · gula normal", unitPrice: 22000, qty: 2, lineTotal: 44000, modifiers: [{ groupName: "Ukuran", optionName: "Reguler", priceDelta: 0 }] }],
   payment: { method: "tunai", amount: 44000, tendered: 50000, reference: null },
   ...over,
 });
@@ -54,7 +54,7 @@ describe("POST /sync/push", () => {
     const [row] = await q<{ total: number; business_date: string; flags: string[]; receipt_no: number }>("SELECT total, business_date::text, flags, receipt_no FROM transactions WHERE id = $1", [s1.id]);
     expect(row).toMatchObject({ total: 44000, flags: [], receipt_no: 1001 });
     expect(row?.business_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(await q("SELECT cost, qty FROM transaction_items WHERE transaction_id = $1", [s1.id])).toEqual([{ cost: 8000, qty: 2 }]);
+    expect(await q("SELECT qty FROM transaction_items WHERE transaction_id = $1", [s1.id])).toEqual([{ qty: 2 }]);
     expect(await q("SELECT method, tendered FROM payments WHERE transaction_id = $1", [s1.id])).toEqual([{ method: "tunai", tendered: 50000 }]);
   });
 
@@ -212,5 +212,12 @@ describe("diskon persen", () => {
   it("menolak persen di luar 0 sampai 100", async () => {
     const r = await push([mut("sale.create", sale(shiftId, { receiptNo: 3003, discountPercent: 101 }))]);
     expect(r.body.results[0]?.status).toBe("rejected");
+  });
+});
+
+describe("harga modal dihapus", () => {
+  it("kolom cost tidak ada lagi di products dan transaction_items", async () => {
+    const r = await db.query<{ table_name: string }>("SELECT table_name FROM information_schema.columns WHERE column_name = 'cost' AND table_name IN ('products','transaction_items')");
+    expect(r.rows).toEqual([]);
   });
 });

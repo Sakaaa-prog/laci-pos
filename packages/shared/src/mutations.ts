@@ -10,7 +10,6 @@ export const saleItemSchema = z.object({
   name: z.string(),
   detail: z.string(),
   unitPrice: rupiah,
-  cost: rupiah,
   qty: z.number().int().positive(),
   lineTotal: rupiah,
   modifiers: z.array(modifierSchema),

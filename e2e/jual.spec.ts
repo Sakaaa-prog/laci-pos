@@ -466,6 +466,6 @@ test("ringkasan pemilik: angka hari ini, void tidak dihitung", async ({ page }) 
   await expect(kpi("Omzet hari ini")).toHaveText("Rp13.000");
   await expect(kpi("Jumlah transaksi")).toHaveText("2");
   await expect(kpi("Rata-rata per transaksi")).toHaveText("Rp6.500");
-  await expect(kpi("Laba kotor")).toHaveText("Rp8.500"); // (8.000−2.000) + (5.000−2.500)
+  await expect(page.getByText("Laba kotor")).toHaveCount(0);
   await expect(page.getByText("1 terjual")).toHaveCount(2);
 });

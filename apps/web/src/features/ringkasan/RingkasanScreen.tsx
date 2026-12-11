@@ -23,11 +23,10 @@ export function RingkasanScreen({ timeZone }: { timeZone: string }) {
   const pad = (n: number) => String(n).padStart(2, "0");
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-6">
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-3 gap-3">
         <Kpi label="Omzet hari ini" value={formatRupiah(s.omzet)} />
         <Kpi label="Jumlah transaksi" value={String(s.count)} />
         <Kpi label="Rata-rata per transaksi" value={formatRupiah(s.average)} />
-        <Kpi label="Laba kotor" value={formatRupiah(s.profit)} />
       </div>
       <div className="flex min-h-0 flex-1 gap-4">
         <section className="flex min-w-0 flex-[1.3] flex-col rounded-xl border border-line bg-white p-5">

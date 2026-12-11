@@ -46,7 +46,7 @@ export function JualScreen({ shift, tenantName, timeZone, registerCode, register
 
   const tap = (p: (typeof data.products)[number]) => {
     if (groupsOf(p.id).length) setSheetFor(p.id);
-    else setCart(addLine(cart, { productId: p.id, name: p.name, detail: "", unit: p.price, cost: p.cost, modifiers: [] }));
+    else setCart(addLine(cart, { productId: p.id, name: p.name, detail: "", unit: p.price, modifiers: [] }));
   };
   const change = (key: string, delta: number) => {
     const r = changeQty(cart, key, delta);

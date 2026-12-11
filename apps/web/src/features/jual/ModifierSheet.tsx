@@ -3,7 +3,7 @@ import { formatRupiah } from "@laci/shared";
 import { defaultSelection, optionLabel, resolveSelection, toggleOption, type CartLine, type ModifierGroupView } from "./cart";
 
 /** Lembar pilihan satu langkah (Ukuran, Gula, Tambahan) sesuai desain. */
-export function ModifierSheet({ product, groups, onClose, onAdd }: { product: { id: string; name: string; price: number; cost: number }; groups: ModifierGroupView[]; onClose: () => void; onAdd: (line: Omit<CartLine, "qty" | "key">) => void }) {
+export function ModifierSheet({ product, groups, onClose, onAdd }: { product: { id: string; name: string; price: number }; groups: ModifierGroupView[]; onClose: () => void; onAdd: (line: Omit<CartLine, "qty" | "key">) => void }) {
   const [sel, setSel] = useState(() => defaultSelection(groups));
   const r = resolveSelection(product.price, groups, sel);
   return (
@@ -35,7 +35,7 @@ export function ModifierSheet({ product, groups, onClose, onAdd }: { product: { 
           <button onClick={onClose} className="ghost h-[52px] w-[120px] rounded-xl border border-control font-semibold">
             Batal
           </button>
-          <button onClick={() => onAdd({ productId: product.id, name: product.name, detail: r.detail, unit: r.unit, cost: product.cost, modifiers: r.modifiers })} className="h-[52px] flex-1 rounded-xl bg-accent text-base font-bold text-white">
+          <button onClick={() => onAdd({ productId: product.id, name: product.name, detail: r.detail, unit: r.unit, modifiers: r.modifiers })} className="h-[52px] flex-1 rounded-xl bg-accent text-base font-bold text-white">
             Tambah · {formatRupiah(r.unit)}
           </button>
         </div>

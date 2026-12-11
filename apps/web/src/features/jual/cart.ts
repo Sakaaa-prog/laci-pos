@@ -10,7 +10,6 @@ export interface CartLine {
   name: string;
   detail: string;
   unit: number;
-  cost: number;
   qty: number;
   modifiers: CartModifier[];
 }
