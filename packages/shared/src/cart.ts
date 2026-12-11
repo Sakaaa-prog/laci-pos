@@ -14,3 +14,9 @@ export function cashSuggestions(total: number): number[] {
   }
   return out.slice(0, 4);
 }
+
+/** Isi kolom diskon: hanya angka, 0 sampai 100; selain itu dianggap 0. */
+export function parseDiscountPercent(raw: string): number {
+  const n = parseInt(raw.replace(/\D/g, ""), 10);
+  return Number.isFinite(n) ? Math.min(100, n) : 0;
+}

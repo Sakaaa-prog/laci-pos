@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { cartTotals, formatRupiah } from "@laci/shared";
+import { cartTotals, formatRupiah, parseDiscountPercent } from "@laci/shared";
 import { db, type ShiftRow, type TxRow } from "../../db/schema";
 import { useSession } from "../../app/session";
 import { useToast } from "../../ui/Toast";
@@ -182,13 +182,28 @@ export function JualScreen({ shift, tenantName, timeZone, registerCode, register
           </div>
           {totals.discount > 0 && (
             <div className="flex justify-between text-sm text-[#0B5B42]">
-              <span>Diskon 10%</span>
+              <span>Diskon {disc}%</span>
               <span className="num">-{formatRupiah(totals.discount)}</span>
             </div>
           )}
-          <button disabled={empty} onClick={() => setDisc(disc ? 0 : 10)} className="ghost h-11 rounded-[10px] border border-dashed border-[#9AA6A0] text-sm font-semibold">
-            {disc ? "Batalkan diskon 10%" : "Terapkan diskon 10%"}
-          </button>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="disc" className="text-sm font-semibold">
+              Diskon
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="disc"
+                aria-label="Diskon dalam persen"
+                inputMode="numeric"
+                placeholder="0"
+                value={disc ? String(disc) : ""}
+                onChange={(e) => setDisc(parseDiscountPercent(e.target.value))}
+                disabled={empty}
+                className="num box-border h-11 w-24 rounded-[10px] border border-control bg-white px-3 text-right text-ink"
+              />
+              <span className="font-semibold text-muted">%</span>
+            </div>
+          </div>
           <div className="mt-0.5 flex items-baseline justify-between">
             <span className="font-semibold">Total</span>
             <span className="num font-display text-3xl font-bold">{formatRupiah(totals.total)}</span>

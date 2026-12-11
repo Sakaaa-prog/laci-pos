@@ -197,3 +197,20 @@ describe("shift.close dan cash.movement", () => {
     expect(again).toMatchObject({ status: "rejected", reason: "shift_already_closed" });
   });
 });
+
+describe("diskon persen", () => {
+  const shiftId = uid();
+  it("menerima persen sembarang bila total cocok dan menandai total yang tidak cocok tanpa menolak", async () => {
+    await push([mut("shift.open", shiftOpen(shiftId))]);
+    const ok = sale(shiftId, { receiptNo: 3001, discountPercent: 15, subtotal: 44000, discount: 6600, total: 37400, payment: { method: "tunai", amount: 37400, tendered: 40000, reference: null } });
+    const bad = sale(shiftId, { receiptNo: 3002, discountPercent: 15, subtotal: 44000, discount: 4400, total: 39600, payment: { method: "tunai", amount: 39600, tendered: 40000, reference: null } });
+    const r = await push([mut("sale.create", ok), mut("sale.create", bad)]);
+    expect(r.body.results.map((x) => x.status)).toEqual(["applied", "applied"]);
+    expect(await q("SELECT discount_percent, discount, total, flags FROM transactions WHERE id = $1", [ok.id])).toEqual([{ discount_percent: 15, discount: 6600, total: 37400, flags: [] }]);
+    expect(await q<{ flags: string[] }>("SELECT flags FROM transactions WHERE id = $1", [bad.id])).toEqual([{ flags: ["total_mismatch"] }]);
+  });
+  it("menolak persen di luar 0 sampai 100", async () => {
+    const r = await push([mut("sale.create", sale(shiftId, { receiptNo: 3003, discountPercent: 101 }))]);
+    expect(r.body.results[0]?.status).toBe("rejected");
+  });
+});

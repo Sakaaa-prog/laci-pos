@@ -122,7 +122,7 @@ test("pil jaringan mengikuti koneksi sungguhan dan antrean tahan muat ulang saat
   await expect.poll(async () => (await stats()).transactions - before.transactions, { timeout: 45_000 }).toBe(1);
 });
 
-test("cari, kategori, tampilan ringkas, diskon 10%, tahan dan panggil pesanan", async ({ page }) => {
+test("cari, kategori, tampilan ringkas, diskon persen, tahan dan panggil pesanan", async ({ page }) => {
   await openShiftAs(page, "Dimas Pratama", "1111");
   await page.getByLabel("Cari produk atau pindai barcode").fill("zzzz");
   await expect(page.getByText("Produk tidak ditemukan. Ubah kata kunci atau pilih kategori Semua.")).toBeVisible();
@@ -138,11 +138,15 @@ test("cari, kategori, tampilan ringkas, diskon 10%, tahan dan panggil pesanan", 
   await expect(page.getByRole("button", { name: /Es Teh Manis/ })).toHaveCSS("height", "84px");
 
   await page.getByRole("button", { name: /Es Teh Manis/ }).click();
-  await page.getByRole("button", { name: "Terapkan diskon 10%" }).click();
+  await page.getByLabel("Diskon dalam persen").fill("10x");
+  await expect(page.getByLabel("Diskon dalam persen")).toHaveValue("10");
   await expect(page.getByText("Diskon 10%", { exact: true })).toBeVisible();
   await expect(page.getByText("-Rp800")).toBeVisible();
   await expect(page.getByRole("button", { name: "Bayar Rp7.200" })).toBeVisible();
-  await page.getByRole("button", { name: "Batalkan diskon 10%" }).click();
+  await page.getByLabel("Diskon dalam persen").fill("150");
+  await expect(page.getByLabel("Diskon dalam persen")).toHaveValue("100");
+  await expect(page.getByRole("button", { name: "Bayar Rp0" })).toBeVisible();
+  await page.getByLabel("Diskon dalam persen").fill("");
   await expect(page.getByRole("button", { name: "Bayar Rp8.000" })).toBeVisible();
 
   await page.getByRole("button", { name: "Tahan pesanan" }).click();

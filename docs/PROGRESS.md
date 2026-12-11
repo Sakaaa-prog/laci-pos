@@ -81,6 +81,14 @@ Berhenti dan lapor bila: irisan berikutnya "menunggu desain"; keputusan tak bisa
 - Belum terverifikasi: cadangan dan pemulihan (mesin ini tanpa Docker/pg_dump/psql), staging Singapura (butuh akun), printer fisik dan HP RAM 3 GB (butuh perangkat).
 - Seluruh irisan 0 sampai 14 telah dikerjakan. Hal yang perlu keputusan/tindakan pengguna ada di bagian "Menunggu" di bawah.
 
+## Sinkron desain Main.dc.html (pembaruan pemilik produk, irisan 16 sampai 20)
+
+Desain diperbarui (commit `1a75dfa`). Irisan 16 sampai 20 menerapkannya satu per satu.
+
+### Irisan 16: Diskon persen (selesai)
+- Selesai: tombol diskon 10% diganti kolom "Diskon" (label, `aria-label` "Diskon dalam persen", placeholder 0, tanda %) yang hanya menerima angka 0 sampai 100 (`parseDiscountPercent` di shared); baris keranjang "Diskon n%". Server tetap menghitung ulang subtotal/diskon/total dan menandai `total_mismatch` tanpa menolak penjualan; persen di luar 0 sampai 100 ditolak oleh skema. Uji: shared (parser, pembulatan 15%/7%/100%), API (15% cocok, total salah ditandai, 101 ditolak), e2e diperbarui.
+- Catatan lingkungan: e2e `jual.spec.ts:17` (struk "#1") gagal di mesin ini baik sebelum maupun sesudah perubahan, karena server dev (`dev:api:mem`, Vite) yang sudah berjalan dipakai ulang (`reuseExistingServer`) dan menyimpan keadaan dari sesi lain. Bukan akibat irisan ini.
+
 ## Menunggu pengguna
 - Setujui atau tolak tambahan di luar desain: toast gagal cetak "Struk belum tercetak..." (ARCHITECTURE 9.3, status menunggu persetujuan).
 - Perbedaan desain yang perlu dilaporkan: titik ganda pada catatan layar masuk saat selisih nol (irisan 7); teks dialog void "menghapus riwayat transaksi" padahal perilakunya void (9.4); catatan kaki "Data contoh untuk prototipe." tidak ditampilkan di Owner (irisan 13).
