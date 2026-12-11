@@ -57,7 +57,10 @@ export function createDevRoutes(db: SqlRunner, seed: Seeded, opts: { remoteAddre
   });
   // Kosongkan data fakta (penjualan, shift, kas, void, audit) agar tiap uji e2e mulai dari server bersih; katalog dan pengguna tetap.
   dev.post("/__dev/reset", async (c) => {
+    // Hanya server dev-mem: pemicu hanya-tambah pada audit_log dinonaktifkan sesaat agar data uji dapat dikosongkan.
+    await db.query("ALTER TABLE audit_log DISABLE TRIGGER audit_no_truncate");
     await db.query("TRUNCATE audit_log, applied_mutations, void_requests, payments, transaction_item_modifiers, transaction_items, transactions, cash_movements, shifts");
+    await db.query("ALTER TABLE audit_log ENABLE TRIGGER audit_no_truncate");
     return c.json({ ok: true });
   });
   // Buka kunci PIN semua pengguna (uji e2e penguncian PIN di server tidak boleh mengunci uji lain).

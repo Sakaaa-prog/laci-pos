@@ -210,11 +210,26 @@ Keputusan disetujui: (1) kunci PIN kasir tetap lokal per perangkat, (2) selisih 
 Selesai: `apps/api/src/storage/s3.ts` (`S3ObjectStorage` dengan tanda tangan AWS SigV4 buatan sendiri tanpa SDK, diuji terhadap contoh resmi AWS), `storage/factory.ts` (`createStorage(env)`: `STORAGE_DRIVER` kosong/`local` tetap bawaan, `s3` butuh bucket dan kunci, konfigurasi kurang gagal saat start), `server.ts` memakainya. Tes dengan tiruan S3 (`storage/s3.test.ts`), tanpa akun asli. Batas JPG/PNG 2 MB dan audit menu tidak disentuh (ada di `modules/menu.ts`, bekerja lewat antarmuka `ObjectStorage`).
 Belum diuji: akun R2/S3 sungguhan (menunggu kredensial).
 
+## Irisan 27: Pengerasan keamanan
+
+Tinjauan semua rute (/users, /push, /auth, /void, /menu, /media, /reports, /sync, /payments, /devices, /ops). Temuan dan tindakan:
+- Validasi input: semua rute memakai skema zod; `/sync/push` maksimal 100 mutasi. Ditambah batas isi permintaan global 3 MB (413 `payload_too_large`), tes `hardening.test.ts`.
+- Otorisasi per peran: rute pemilik menolak tanpa bukti PIN (401) dan token kasir (403); peran tidak dapat dipalsukan lewat isi permintaan. Tes untuk /users, /menu, /void/decide, /reports.
+- Isolasi tenant (RLS): tes baru membuktikan tenant lain tidak melihat baris di 8 tabel, tidak dapat mengubah pengguna tenant lain, dan INSERT lintas tenant ditolak.
+- Pembatasan laju: batas umum per perangkat (1.200/menit) dan PIN (30/menit) sudah ada; ditambah batas tulis pemilik 120/menit per perangkat untuk /users, /menu, /void/decide, /push/subscribe (429 + Retry-After).
+- Header keamanan API: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, CSP `default-src 'none'; frame-ancestors 'none'`, HSTS di produksi. Caddy menambah CSP untuk PWA (irisan 25).
+- CORS: produksi hanya asal di `CORS_ORIGIN` (dipisah koma), tanpa itu tidak ada asal yang diizinkan (sebelumnya `*` bila kosong); pengembangan tetap terbuka.
+- Log: galat tak terduga dicatat tanpa isi permintaan (`http.error` berisi metode, jalur, nama galat), jawaban 500 generik; tes memastikan PIN, token, dan hash tidak ada di log pada alur PIN dan pengguna.
+- Log audit hanya-tambah: sudah ada pemicu UPDATE/DELETE; migrasi 0010 mencabut hak UPDATE/DELETE/TRUNCATE dari peran aplikasi dan menambah pemicu TRUNCATE. Tes: peran aplikasi ditolak (permission denied), pemilik skema ditolak pemicu.
+- `pnpm audit` (21 temuan, semuanya butuh lompatan versi mayor, dan versi dalam rentang sudah terbaru): (a) vitest/vite/esbuild/tinypool/glob/minimatch hanya alat uji dan build, tidak berjalan di produksi; (b) `@hono/node-server` serveStatic (tidak dipakai di sini); (c) zod 3.25 "memori habis pada koleksi besar" (perbaikan di zod 4): dimitigasi batas isi 3 MB dan `max(100)` pada mutasi. Tidak diperbarui otomatis karena semua mayor dan berisiko merusak tanpa pengawasan; utang: naikkan vitest 4 / vite 6+ / zod 4 / node-server 2 pada irisan tersendiri.
+
 ## Keputusan otomatis
 
 - E2E dikeluarkan dari CI GitHub (sesuai permintaan: hanya lint, `pnpm check`, tes unit). Alasan: tanpa rahasia dan hemat menit; e2e tetap dijalankan lokal tiap irisan.
 - Wadah API menjalankan TypeScript lewat `tsx` (seperti `pnpm start`) alih-alih mengompilasi. Alasan: `build` API hanya mengecek tipe; paling kecil risikonya dan mudah dibatalkan.
 - Tanda tangan SigV4 ditulis sendiri (±40 baris) alih-alih memasang `@aws-sdk/client-s3`. Alasan: menghindari puluhan paket dan permukaan serangan rantai pasok; diuji dengan vektor resmi AWS dan mudah diganti SDK nanti karena antarmuka `ObjectStorage` tetap.
+- Dependensi dengan perbaikan hanya di versi mayor (vitest, vite, zod, @hono/node-server) tidak dinaikkan tanpa pengawasan. Alasan: mayor bisa merusak build dan tes; mudah dikerjakan nanti, dan eksposur runtime dimitigasi (lihat irisan 27).
+- CORS produksi tanpa `CORS_ORIGIN` kini menolak semua asal lain (bukan `*`). Alasan: aman secara bawaan; PWA satu domain lewat Caddy tidak butuh CORS, mudah dibatalkan dengan mengisi `CORS_ORIGIN`.
 - `docker compose up -d` bawaan tetap hanya menyalakan Postgres (aplikasi di profil `app`). Alasan: tidak mengubah perintah di CLAUDE.md.
 
 (Dicatat selama pengerjaan tanpa pemilik produk di tempat; tiap butir: keputusan dan alasan.)

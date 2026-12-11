@@ -1,4 +1,5 @@
 import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import type { SqlRunner } from "./db/sql";
 import { activateDevice, authenticateDevice, type DeviceContext } from "./modules/devices";
@@ -23,7 +24,7 @@ export interface AppDeps {
   /** Penyimpanan objek untuk foto menu (bawaan: memori; server nyata memakai folder lokal atau S3). */
   storage?: ObjectStorage;
   /** Batas permintaan per menit (bawaan: aktivasi 20 per alamat, perangkat 1200, QRIS 60). Uji dapat memperkecilnya. */
-  limits?: { activatePerMin?: number; devicePerMin?: number; qrisPerMin?: number; pinPerMin?: number };
+  limits?: { activatePerMin?: number; devicePerMin?: number; qrisPerMin?: number; pinPerMin?: number; ownerWritePerMin?: number };
   /** Notifikasi push void baru ke HP pemilik/manajer. Tanpa ini fitur mati (rute /push menjawab 404). */
   push?: { sender: PushSender; publicKey: string; /** Jendela anti-banjir per gerai (bawaan 10 dtk). */ windowMs?: number };
   /** Bila diisi, `/ops/metrics` aktif dan menuntut `Authorization: Bearer <token>`. */
@@ -34,8 +35,27 @@ type Env = { Variables: { device: DeviceContext } };
 
 export function createApp(deps: AppDeps) {
   const app = new Hono<Env>();
-  // Autentikasi memakai token perangkat di header Authorization (bukan cookie), jadi CORS terbuka aman.
-  app.use("*", cors({ origin: process.env.CORS_ORIGIN ?? "*", allowHeaders: ["Authorization", "Content-Type", AUTH_HEADER] }));
+  // Header keamanan untuk semua jawaban API (JSON dan gambar). CSP menutup apa pun yang mungkin dirender dari jawaban.
+  app.use("*", async (c, next) => {
+    await next();
+    c.res.headers.set("X-Content-Type-Options", "nosniff");
+    c.res.headers.set("Referrer-Policy", "no-referrer");
+    c.res.headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+    if (process.env.NODE_ENV === "production") c.res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  });
+  // Autentikasi memakai token perangkat di header Authorization (bukan cookie). CORS: di produksi hanya asal yang diizinkan
+  // (CORS_ORIGIN, dipisah koma); tanpa itu tidak ada asal lain yang diizinkan (PWA satu domain lewat proxy tidak butuh CORS).
+  // Di luar produksi bawaannya terbuka untuk memudahkan pengembangan.
+  const allowed = (process.env.CORS_ORIGIN ?? "").split(",").map((o) => o.trim()).filter(Boolean);
+  const devOpen = process.env.NODE_ENV !== "production" && allowed.length === 0;
+  app.use("*", cors({ origin: (origin) => (devOpen ? "*" : allowed.includes(origin) ? origin : ""), allowHeaders: ["Authorization", "Content-Type", AUTH_HEADER] }));
+  // Batas ukuran isi permintaan (foto menu maksimal 2 MB ditambah selubung formulir; mutasi sinkron jauh lebih kecil).
+  app.use("*", bodyLimit({ maxSize: 3 * 1024 * 1024, onError: (c) => c.json({ error: "payload_too_large" }, 413) }));
+  // Galat tak terduga: catat tanpa isi permintaan (tidak ada PIN, hash, atau token di log) dan jawab generik.
+  app.onError((e, c) => {
+    console.error(JSON.stringify({ evt: "http.error", method: c.req.method, path: new URL(c.req.url).pathname, name: e instanceof Error ? e.name : "Error" }));
+    return c.json({ error: "server_error" }, 500);
+  });
 
   app.get("/health", async (c) => {
     try {
@@ -61,6 +81,8 @@ export function createApp(deps: AppDeps) {
   const activateLimiter = createLimiter(lim.activatePerMin ?? 20, 60_000);
   const deviceLimiter = createLimiter(lim.devicePerMin ?? 1200, 60_000);
   const pinLimiter = createLimiter(lim.pinPerMin ?? 30, 60_000);
+  // Tindakan tulis pemilik (pengguna, menu, void, langganan push): lebih ketat daripada batas perangkat umum.
+  const ownerWriteLimiter = createLimiter(lim.ownerWritePerMin ?? 120, 60_000);
   const qrisLimiter = createLimiter(lim.qrisPerMin ?? 60, 60_000);
   const clientIp = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const limited = (mw: ReturnType<typeof rateLimit>): MiddlewareHandler => async (c, next) => {
@@ -94,6 +116,11 @@ export function createApp(deps: AppDeps) {
     await next();
   });
   authed.use("*", limited(rateLimit(deviceLimiter, (c) => (c.get("device") as DeviceContext).deviceId)));
+  const ownerWrite = limited(rateLimit(ownerWriteLimiter, (c) => (c.get("device") as DeviceContext).deviceId));
+  authed.use("*", async (c, next) => {
+    if (!["POST", "PUT", "DELETE"].includes(c.req.method) || !/^\/(users|menu|void\/decide|push\/subscribe)(\/|$)/.test(new URL(c.req.url).pathname)) return next();
+    return ownerWrite(c, next);
+  });
   authed.get("/sync/snapshot", async (c) => c.json(await buildSnapshot(deps.db, c.get("device"))));
   authed.get("/sync/pull", async (c) => {
     const device = c.get("device");
