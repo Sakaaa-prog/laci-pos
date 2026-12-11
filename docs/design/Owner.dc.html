@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Laci — Ringkasan pemilik</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:left}
+button:focus-visible{outline:3px solid #0B6E4F;outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#EEF0EE;color:#1B2421;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.35;padding:24px 16px;display:flex;flex-direction:column;gap:16px;overflow:auto">
+<div>
+<div style="font-size:13px;color:#55625C">Semua gerai · Jum 11 Des 2026</div>
+<div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Ringkasan bisnis</div>
+</div>
+<div style="display:flex;background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:4px;gap:4px">
+<button onClick="{{pickToday}}" aria-pressed="{{todayOn}}" style="flex:1;height:44px;border-radius:9px;text-align:center;font-weight:600;background:{{todayBg}};color:{{todayFg}}">Hari ini</button>
+<button onClick="{{pickWeek}}" aria-pressed="{{weekOn}}" style="flex:1;height:44px;border-radius:9px;text-align:center;font-weight:600;background:{{weekBg}};color:{{weekFg}}">7 hari</button>
+</div>
+<div style="background:#1B2421;color:#fff;border-radius:16px;padding:20px">
+<div style="font-size:13px;color:#C9D3CE">Omzet {{periodLabel}}</div>
+<div class="num" style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:38px">{{totalFmt}}</div>
+<div class="num" style="font-size:14px;color:#C9D3CE">{{trxLabel}}</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="font-weight:700">Per gerai</div>
+<sc-for list="{{outlets}}" as="o" hint-placeholder-count="3">
+<div style="background:#fff;border:1px solid #D5DBD7;border-radius:12px;overflow:hidden">
+<button onClick="{{o.toggle}}" aria-expanded="{{o.open}}" style="width:100%;box-sizing:border-box;min-height:64px;padding:12px 16px;display:flex;flex-direction:column;gap:8px;justify-content:center">
+<span style="display:flex;justify-content:space-between;width:100%"><span style="font-weight:600">{{o.name}}</span><span class="num" style="font-weight:600">{{o.omzetFmt}}</span></span>
+<span style="display:block;width:100%;height:6px;border-radius:3px;background:#E3E8E5"><span style="display:block;height:6px;border-radius:3px;background:#0B6E4F;width:{{o.pct}}%"></span></span>
+</button>
+<sc-if value="{{o.open}}" hint-placeholder-val="{{ false }}">
+<div style="padding:0 16px 14px;font-size:14px;color:#55625C;display:flex;flex-direction:column;gap:4px;border-top:1px solid #EEF0EE;padding-top:10px">
+<span>{{o.trx}} transaksi · rata-rata {{o.avgFmt}}</span>
+<span>Terlaris: {{o.best}}</span>
+<span>{{o.cash}}</span>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="font-weight:700">Perlu tindak lanjut</div>
+<sc-for list="{{alerts}}" as="a" hint-placeholder-count="2">
+<div style="background:{{a.bg}};color:{{a.fg}};border-radius:12px;padding:12px 16px;font-size:14px;font-weight:500">{{a.text}}</div>
+</sc-for>
+</div>
+<div style="font-size:12px;color:#55625C">Data contoh untuk prototipe.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {period:"today", open:"Panakkukang"};
+    this.D = {
+      today:{label:"hari ini", data:[
+        {name:"Panakkukang", omzet:530000, trx:10, best:"Kopi Susu (5)", cash:"Laci pas, tidak ada selisih"},
+        {name:"Tamalanrea", omzet:412000, trx:8, best:"Latte (6)", cash:"Laci pas, tidak ada selisih"},
+        {name:"Antang", omzet:288000, trx:6, best:"Nasi Goreng (4)", cash:"Selisih laci kurang Rp15.000"}]},
+      week:{label:"7 hari terakhir", data:[
+        {name:"Panakkukang", omzet:3640000, trx:71, best:"Kopi Susu (38)", cash:"1 selisih laci dalam 7 hari"},
+        {name:"Tamalanrea", omzet:2915000, trx:58, best:"Latte (31)", cash:"Tidak ada selisih laci"},
+        {name:"Antang", omzet:1980000, trx:44, best:"Nasi Goreng (27)", cash:"3 selisih laci dalam 7 hari"}]}
+    };
+  }
+  rp(n) { return "Rp" + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  renderVals() {
+    const s = this.state, rp = (n) => this.rp(n), D = this.D[s.period];
+    const total = D.data.reduce((a, o) => a + o.omzet, 0);
+    const trx = D.data.reduce((a, o) => a + o.trx, 0);
+    const mx = Math.max.apply(null, D.data.map(o => o.omzet));
+    const t = s.period === "today";
+    return {
+      pickToday:() => this.setState({period:"today"}), pickWeek:() => this.setState({period:"week"}),
+      todayOn:t, weekOn:!t, todayBg:t ? "#0B6E4F" : "transparent", todayFg:t ? "#fff" : "#1B2421", weekBg:t ? "transparent" : "#0B6E4F", weekFg:t ? "#1B2421" : "#fff",
+      periodLabel:D.label, totalFmt:rp(total), trxLabel:trx + " transaksi di 3 gerai",
+      outlets:D.data.map(o => ({name:o.name, omzetFmt:rp(o.omzet), pct:Math.round(o.omzet / mx * 100), open:s.open === o.name, trx:o.trx, avgFmt:rp(Math.round(o.omzet / o.trx)), best:o.best, cash:o.cash,
+        toggle:() => this.setState({open:s.open === o.name ? "" : o.name})})),
+      alerts:[
+        {bg:"#FBE3E1", fg:"#A3231B", text:"Antang: selisih kas kurang Rp15.000 pada shift Rina Lestari. Tinjau laporan shift untuk rinciannya."},
+        {bg:"#FBEBD0", fg:"#7A4300", text:"Tamalanrea: 2 permintaan void hari ini menunggu tinjauan di log audit."}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

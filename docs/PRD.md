@@ -22,7 +22,7 @@ Tiga persona menentukan prioritas. Kasir adalah pengguna terbanyak, pemilik adal
 
 | Persona | Situasi kerja | Yang paling dibutuhkan | Alasan berhenti memakai |
 | --- | --- | --- | --- |
-| Bu Rina, pemilik warung kelontong, satu outlet, merangkap kasir | HP Android kelas menengah ke bawah, sinyal naik-turun, ratusan SKU, sebagian tanpa barcode | Cari produk cepat, catat utang pelanggan, rekap penjualan harian yang rapi | Setup awal terlalu lama, harus mengetik ratusan produk |
+| Bu Rina, pemilik warung kelontong, satu outlet, merangkap kasir | HP Android kelas menengah ke bawah, sinyal naik-turun, ratusan SKU, sebagian tanpa barcode | Cari produk cepat, rekap penjualan harian yang rapi | Setup awal terlalu lama, harus mengetik ratusan produk |
 | Dimas, kasir kedai kopi | Tablet di meja kasir, antrean panjang di jam sibuk, banyak modifier (ukuran, gula, tambahan) | Pilih varian tanpa membuka banyak layar, bayar QRIS, cetak struk, tutup shift tanpa selisih | Layar lambat atau salah ketuk saat ramai |
 | Pak Hendra, pemilik tiga gerai | Memantau dari rumah lewat HP, tidak ikut melayani | Omzet per gerai, kasir mana yang selisih, produk terlaris | Data terlambat atau tidak bisa dipercaya |
 
@@ -55,7 +55,7 @@ Angka target adalah hipotesis awal dan perlu divalidasi dengan 10 sampai 15 pemi
 1. Kasir membuka layar Jual: grid produk di kiri, keranjang di kanan (di HP: keranjang naik sebagai panel bawah).
 2. Item masuk lewat ketuk produk, pindai barcode, atau pencarian. Produk bermodifier membuka lembar pilihan satu langkah.
 3. Ketuk jumlah di keranjang untuk ubah kuantitas; geser item ke kiri untuk hapus, dengan opsi urungkan 5 detik.
-4. Tombol Bayar menampilkan total dan tunai (saran uang pas dan pecahan terdekat), QRIS, debit, transfer, atau utang.
+4. Tombol Bayar menampilkan total dan tunai (saran uang pas dan pecahan terdekat), QRIS, debit, atau transfer.
 5. Setelah bayar: layar sukses menampilkan kembalian dan pilihan cetak, kirim WhatsApp, atau lewati. Keranjang baru siap otomatis.
 
 **Shift kasir**
@@ -68,14 +68,14 @@ Angka target adalah hipotesis awal dan perlu divalidasi dengan 10 sampai 15 pemi
 
 1. Indikator status di pojok kasir: Online, Offline, atau Menyinkronkan (n tertunda).
 2. Transaksi offline disimpan di perangkat dengan ID unik dan tersinkron berurutan saat sinyal kembali.
-3. Pembayaran QRIS dinamis butuh jaringan; saat offline tombolnya nonaktif dengan alasan yang jelas, dan metode lain (tunai, debit, transfer, utang) tetap tersedia.
+3. Pembayaran QRIS dinamis butuh jaringan; saat offline tombolnya nonaktif dengan alasan yang jelas, dan metode lain (tunai, debit, transfer) tetap tersedia.
 4. Bila dua perangkat mengubah stok yang sama, sistem menjumlahkan perubahan, bukan menimpa nilai.
 
 **Riwayat dan void transaksi**
 
 1. Riwayat menampilkan seluruh transaksi lengkap dengan rincian item, metode bayar, referensi pembayaran, dan nama kasir. Kasir melihat transaksinya sendiri; pemilik melihat semuanya.
-2. Kasir tidak dapat menghapus riwayat. Ia hanya dapat mengajukan void dengan memilih alasan wajib.
-3. Void harus disetujui pemilik: pemilik memasukkan PIN pada perangkat kasir, atau pemilik login dan melakukan void sendiri.
+2. Kasir tidak dapat menghapus riwayat. Ia hanya dapat mengajukan void dengan alasan wajib (pilihan atau teks bebas).
+3. Pengajuan void dikonfirmasi dengan PIN kasir, lalu dikirim ke pemilik beserta notifikasi. Transaksi tetap aktif sampai pemilik menyetujui atau menolak dari menu Riwayat; pemilik yang login juga dapat melakukan void sendiri.
 4. Transaksi tidak pernah dihapus. Statusnya menjadi Void, dan pelaku, alasan, serta penyetuju tercatat permanen di log audit.
 
 ## Kebutuhan fungsional
@@ -90,23 +90,23 @@ P0 wajib ada saat rilis, P1 menyusul dalam 3 bulan, P2 setelah ada permintaan ny
 | Kasir | Grid produk dengan kategori, pencarian, pindai barcode kamera, keranjang, diskon per item dan per transaksi, catatan pesanan | P0 |
 | Kasir | Modifier dan varian (ukuran, level gula, tambahan) dengan harga tambahan | P0 |
 | Kasir | Tahan transaksi dan panggil kembali (antrean) | P0 |
-| Pembayaran | Tunai dengan kalkulasi kembalian, QRIS, debit (nomor referensi EDC), transfer (nama pengirim atau referensi), dan piutang pelanggan | P0 |
-| Pembayaran | Pecah pembayaran (sebagian tunai, sebagian non-tunai) dan pelunasan piutang bertahap | P1 |
+| Pembayaran | Tunai dengan kalkulasi kembalian, QRIS, debit (nomor referensi EDC), dan transfer (nama pengirim atau referensi) | P0 |
+| Pembayaran | Pecah pembayaran (sebagian tunai, sebagian non-tunai) | P1 |
 | Struk | Struk digital via WhatsApp atau tautan, cetak thermal Bluetooth 58 dan 80 mm | P0 |
 | Produk | CRUD produk, kategori, harga, barcode, dan foto (unggah dari kamera atau galeri, dikompres otomatis) | P0 |
 | Produk | Tampilan kasir dapat dialihkan antara dengan foto dan ringkas | P0 |
 | Produk | Impor dari CSV atau Excel dengan pratinjau dan perbaikan galat per baris | P0 |
-| Riwayat | Daftar seluruh transaksi dengan filter (semua, tunai, non-tunai, utang, void), rincian item, kasir, dan referensi pembayaran | P0 |
-| Riwayat | Void: kasir mengajukan dengan alasan wajib, disetujui PIN pemilik; transaksi tidak pernah dihapus | P0 |
+| Riwayat | Daftar seluruh transaksi dengan filter (semua, tunai, non-tunai, void), rincian item, kasir, referensi pembayaran, dan struk yang dapat dilihat dan dicetak ulang | P0 |
+| Riwayat | Void: kasir mengajukan dengan alasan wajib dan konfirmasi PIN, lalu pemilik menyetujui atau menolak dari akunnya; transaksi tidak pernah dihapus | P0 |
 | Riwayat | Refund parsial dengan persetujuan pemilik | P1 |
 | Shift | Buka shift dengan modal awal, satu shift aktif per laci, kas masuk dan keluar, tutup shift dengan kas fisik dan selisih | P0 |
-| Shift | Rekap pembayaran non-tunai per shift (QRIS, debit, transfer) dan piutang untuk rekonsiliasi | P0 |
+| Shift | Rekap pembayaran non-tunai per shift (QRIS, debit, transfer) untuk rekonsiliasi | P0 |
 | Shift | Daftar shift seluruh kasir untuk pemilik, termasuk selisih kas | P0 |
 | Laporan | Ringkasan pemilik: omzet, laba kotor, jumlah transaksi, produk terlaris, omzet per jam, rincian metode pembayaran | P0 |
 | Laporan | Ekspor CSV; laporan per kasir dan per jam | P1 |
 | Audit | Log audit permanen: login, logout, shift, kas masuk dan keluar, void, perubahan harga | P0 |
 | Multi-outlet | Banyak outlet dalam satu akun, laporan gabungan dan per outlet | P1 |
-| Pelanggan | Daftar pelanggan sederhana (nama, nomor HP, piutang) | P1 |
+| Pelanggan | Daftar pelanggan sederhana (nama, nomor HP) | P1 |
 | Akun dan tagihan | Pendaftaran, percobaan gratis 14 hari, pembayaran langganan, pemulihan akun | P0 |
 | Stok | Manajemen stok dan resep/bahan baku. Ditunda: belum dibutuhkan pada versi 1 | P2 |
 | Integrasi | Ekspor ke aplikasi akuntansi, API publik | P2 |
@@ -114,7 +114,7 @@ P0 wajib ada saat rilis, P1 menyusul dalam 3 bulan, P2 setelah ada permintaan ny
 **Aturan bisnis yang harus tegas**
 
 - Transaksi yang sudah selesai tidak diedit; koreksi dilakukan lewat void atau refund yang tercatat pelakunya.
-- Seluruh void dan refund membutuhkan persetujuan pemilik (PIN pemilik atau login pemilik); kasir tidak dapat menghapus riwayat transaksi.
+- Seluruh void dan refund membutuhkan persetujuan pemilik dari akun pemilik; kasir tidak dapat menghapus riwayat transaksi.
 - Harga di struk adalah harga saat transaksi, bukan harga produk terkini.
 - Login di luar jadwal kerja tetap dimungkinkan tetapi tercatat di log audit; pemilik dapat mengaktifkan pembatasan jadwal yang ketat.
 
@@ -143,10 +143,10 @@ Pendekatan **offline-first**: aplikasi menulis ke basis data lokal di perangkat 
 | Produk | nama, SKU, barcode, kategori, harga, harga modal, foto, grup modifier | Harga bisa berbeda per outlet |
 | Transaksi | ID unik klien, outlet, kasir, shift, waktu, total, status | Tidak bisa diedit setelah selesai |
 | Item transaksi | produk, harga saat itu, kuantitas, modifier, diskon | Salinan harga membuat laporan lama tetap benar |
-| Pembayaran | transaksi, metode (tunai, QRIS, debit, transfer, utang), jumlah, referensi | Satu transaksi bisa punya banyak pembayaran |
+| Pembayaran | transaksi, metode (tunai, QRIS, debit, transfer), jumlah, referensi | Satu transaksi bisa punya banyak pembayaran |
 | Shift | kasir, waktu buka dan tutup, modal awal, kas masuk dan keluar, kas fisik, selisih | Satu shift aktif per laci |
 | Pembatalan (void) | transaksi, pengaju, alasan, penyetuju, waktu | Hanya bisa ditambah; transaksi asal tidak dihapus |
-| Pelanggan | nama, nomor HP, saldo piutang | Opsional di transaksi |
+| Pelanggan | nama, nomor HP | Opsional di transaksi |
 | Log audit | pelaku, aksi, objek, waktu | Hanya bisa ditambah |
 
 **Keputusan teknis yang perlu dikonfirmasi tim engineering:** aplikasi klien sebagai PWA atau native Android (usulan: PWA dulu untuk kecepatan rilis, dengan paket Android tipis untuk akses Bluetooth printer); penyelesaian konflik berbasis jurnal perubahan; ID transaksi dibuat di klien (UUID) agar aman saat offline.
@@ -183,7 +183,7 @@ Percobaan 14 hari untuk paket berbayar tanpa kartu kredit. Pembayaran langganan 
 | 0. Validasi | 3 minggu | Wawancara 10 sampai 15 pemilik usaha, uji prototipe klik, kunci target metrik | Minimal 7 dari 10 penguji menyelesaikan transaksi tanpa bantuan |
 | 1. MVP tertutup | 10 minggu | Login multi-kasir dengan jadwal, kasir, produk berfoto, shift dan rekonsiliasi kas, pembayaran tunai/QRIS/debit/transfer, riwayat dengan persetujuan void, struk, offline, ringkasan pemilik | 20 outlet pilot memakai 4 minggu berturut-turut; kegagalan sinkron di bawah 0,5% |
 | 2. Rilis publik | 6 minggu | Pendaftaran mandiri, tagihan langganan, impor CSV, peran tim, onboarding | Aktivasi 50% atau lebih; tagihan berjalan tanpa intervensi manual |
-| 3. Pertumbuhan | Berkelanjutan | Multi-outlet, utang pelanggan, pecah bayar, manajemen stok dan resep/bahan baku (bila terbukti dibutuhkan), laporan lanjutan | Retensi bulan ke-3 di atas 70% |
+| 3. Pertumbuhan | Berkelanjutan | Multi-outlet, pelanggan, pecah bayar, manajemen stok dan resep/bahan baku (bila terbukti dibutuhkan), laporan lanjutan | Retensi bulan ke-3 di atas 70% |
 
 Durasi adalah estimasi untuk tim kecil (2 engineer, 1 desainer, 1 product) dan perlu dikonfirmasi.
 
