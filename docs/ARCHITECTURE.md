@@ -409,6 +409,7 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 | Kegagalan simpan menu (disetujui pemilik produk) | "Menu belum tersimpan. Pastikan perangkat online, lalu coba lagi." (offline atau galat server); batas paket memakai pesan server "Batas paket tercapai: maksimal 50 produk." | Edit master data hanya online; desain tidak punya teks kegagalan |
 | Gagal cetak struk (disetujui pemilik produk) | Toast "Struk belum tercetak. Periksa sambungan printer Bluetooth, lalu coba lagi."; label tombol tidak berubah | Desain hanya memodelkan cetak yang selalu berhasil; kegagalan printer nyata harus diberi tahu |
 | Layar Owner tanpa catatan "Data contoh untuk prototipe." | Catatan kaki itu tidak ditampilkan | Teks itu khusus prototipe; angka di aplikasi dihitung dari data nyata (dilaporkan kepada pemilik produk) |
+| Aksesibilitas papan ketik dan semantik (menunggu persetujuan; tanpa teks baru, tanpa perubahan tampilan) | Tombol Escape menutup formulir menu dan formulir pengguna; wilayah gulir Riwayat dan Ringkasan dapat difokus; area isi memakai `<main>`; nama usaha dan judul layar masuk memakai `<h1>`; `aria-modal` pada dialog | Pemeriksaan axe-core (`docs/AKSESIBILITAS.md`) |
 
 ### 9.4 Ketidakkonsistenan dalam desain
 

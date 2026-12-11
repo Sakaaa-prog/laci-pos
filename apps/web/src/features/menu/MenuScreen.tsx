@@ -57,6 +57,16 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
     setForm(null);
     setErr("");
   };
+  // Aksesibilitas: tombol Escape menutup formulir (sama dengan ketukan di area gelap).
+  const open = !!form;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const patch = (p: Partial<MenuForm>) => {
     setForm((f) => (f ? { ...f, ...p } : f));
     setErr("");
@@ -137,7 +147,7 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
       {form && (
         <div className="fixed inset-0 z-40 flex items-center justify-center">
           <button aria-label="Tutup formulir menu" onClick={close} className="absolute inset-0 bg-[rgba(27,36,33,.5)]" />
-          <div role="dialog" aria-label="Formulir menu" className="relative flex max-h-[740px] w-[560px] flex-col gap-4 overflow-auto rounded-2xl bg-white p-6">
+          <div role="dialog" aria-modal="true" aria-label="Formulir menu" className="relative flex max-h-[740px] w-[560px] flex-col gap-4 overflow-auto rounded-2xl bg-white p-6">
             <div className="font-display text-[22px] font-bold">{form.id ? "Ubah menu" : "Tambah menu"}</div>
             <div className="flex items-center gap-4">
               <div className="flex h-24 w-24 flex-none items-center justify-center overflow-hidden rounded-xl bg-line-soft text-center text-xs text-muted">

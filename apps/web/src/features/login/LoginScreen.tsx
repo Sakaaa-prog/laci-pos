@@ -79,11 +79,11 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
   }
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 p-4">
+    <main className="flex h-full flex-col items-center justify-center gap-4 p-4">
       <div data-card="login" className="@container flex w-[760px] max-w-full flex-wrap overflow-hidden rounded-2xl border border-line bg-white">
         <div className="flex min-w-[300px] flex-1 flex-col gap-3 border-line-soft p-7 @min-[600px]:border-r">
           <div>
-            <div className="font-display text-2xl font-bold">Masuk ke {tenantName}</div>
+            <h1 className="m-0 font-display text-2xl font-bold">Masuk ke {tenantName}</h1>
             <div className="text-sm text-muted">Pilih nama Anda, lalu masukkan PIN 4 digit.</div>
           </div>
           {notice && <div className="rounded-[10px] bg-accent-soft px-3.5 py-3 text-sm font-medium text-accent-ink">{notice}</div>}
@@ -116,6 +116,6 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
           <PinPad onKey={press} disabled={!sel || lockedNow} />
         </div>
       </div>
-    </div>
+    </main>
   );
 }

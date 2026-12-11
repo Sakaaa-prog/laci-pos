@@ -45,7 +45,7 @@ export function Shell({ tenantName, timeZone, shiftLine, pending, onLogout, show
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 flex-none items-center justify-between border-b border-line bg-white px-6">
           <div>
-            <div className="text-base font-bold">{tenantName}</div>
+            <h1 className="m-0 text-base font-bold">{tenantName}</h1>
             <div className="text-[13px] text-muted">{shiftLine}</div>
           </div>
           <div className="flex items-center gap-3">
@@ -56,7 +56,7 @@ export function Shell({ tenantName, timeZone, shiftLine, pending, onLogout, show
             </button>
           </div>
         </header>
-        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+        <main className="flex min-h-0 flex-1 flex-col">{children}</main>
       </div>
     </div>
   );

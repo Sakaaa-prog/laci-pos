@@ -2,7 +2,7 @@ const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Hapus", "0", "Kosong
 
 export function PinDots({ length }: { length: number }) {
   return (
-    <div className="flex h-5 items-center gap-3" aria-label={`${length} dari 4 digit`}>
+    <div role="img" className="flex h-5 items-center gap-3" aria-label={`${length} dari 4 digit`}>
       {[0, 1, 2, 3].map((i) => (
         <span key={i} className={`box-border block h-3.5 w-3.5 rounded-[7px] border-2 border-ink ${i < length ? "bg-ink" : "bg-transparent"}`} />
       ))}

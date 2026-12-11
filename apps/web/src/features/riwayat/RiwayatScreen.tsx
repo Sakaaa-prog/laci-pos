@@ -69,7 +69,7 @@ export function RiwayatScreen({ timeZone, tenantName, registerCode, registerCoun
           <span>Struk</span>
           <span />
         </div>
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div tabIndex={0} className="min-h-0 flex-1 overflow-auto">
           {rows.map((t) => {
             const req = pending.get(t.id);
             const isVoid = t.status === "void" || !!req;

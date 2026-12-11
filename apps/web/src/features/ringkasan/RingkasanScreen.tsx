@@ -23,7 +23,7 @@ export function RingkasanScreen({ timeZone }: { timeZone: string }) {
   const max = Math.max(1, ...s.hours.map((h) => h.total));
   const pad = (n: number) => String(n).padStart(2, "0");
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-6">
+    <div tabIndex={0} className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-6">
       <div className="grid grid-cols-3 gap-3">
         <Kpi label="Omzet hari ini" value={formatRupiah(s.omzet)} />
         <Kpi label="Jumlah transaksi" value={String(s.count)} />
