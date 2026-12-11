@@ -3,6 +3,9 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { formatClock, formatRupiah } from "@laci/shared";
 import { db, type TxRow } from "../../db/schema";
 import { useSession } from "../../app/session";
+import { printReceipt } from "../../printing/actions";
+import { useToast } from "../../ui/Toast";
+import { PRINT_FAILED } from "../jual/DoneDialog";
 import { receiptLabel } from "../jual/sales";
 import { FILTERS, itemSummary, METHOD_LABEL, visibleTransactions, type RiwayatFilter } from "./filter";
 import { Receipt } from "./Receipt";
@@ -12,6 +15,8 @@ const NO_ROWS: TxRow[] = [];
 /** Layar Riwayat: transaksi hari ini, filter, dan lihat struk (Main.dc.html). Aksi void menyusul di irisan 10. */
 export function RiwayatScreen({ timeZone, tenantName, registerCode, registerCount }: { timeZone: string; tenantName: string; registerCode: string; registerCount: number }) {
   const { user } = useSession();
+  const toast = useToast();
+  const [printed, setPrinted] = useState(false);
   const [filter, setFilter] = useState<RiwayatFilter>("semua");
   const [view, setView] = useState<TxRow | null>(null);
   const all = useLiveQuery(() => db.transactions.toArray(), [], NO_ROWS);
@@ -59,7 +64,10 @@ export function RiwayatScreen({ timeZone, tenantName, registerCode, registerCoun
                 <span className="truncate">{itemSummary(t)}</span>
                 <span>{METHOD_LABEL[t.method]}</span>
                 <span className={`num text-right font-semibold ${t.status === "void" ? "line-through" : ""}`}>{formatRupiah(t.total)}</span>
-                <button aria-label="Lihat struk" title="Lihat struk" onClick={() => setView(t)} className="ghost flex h-11 items-center justify-center rounded-[10px] border border-control">
+                <button aria-label="Lihat struk" title="Lihat struk" onClick={() => {
+                    setPrinted(false);
+                    setView(t);
+                  }} className="ghost flex h-11 items-center justify-center rounded-[10px] border border-control">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6" />
                   </svg>
@@ -78,6 +86,17 @@ export function RiwayatScreen({ timeZone, tenantName, registerCode, registerCoun
           <div role="dialog" aria-label="Struk transaksi" className="relative flex max-h-[740px] flex-col items-center gap-2.5">
             <Receipt tx={view} label={label(view)} tenantName={tenantName} timeZone={timeZone} />
             <div className="flex gap-2.5">
+              <button
+                onClick={async () => {
+                  if (await printReceipt({ tx: view, label: label(view), tenantName, timeZone })) {
+                    setPrinted(true);
+                    toast("Struk dikirim ke printer Bluetooth.");
+                  } else toast(PRINT_FAILED);
+                }}
+                className="h-12 rounded-[10px] bg-white px-5 font-semibold"
+              >
+                {printed ? "Struk dicetak" : "Cetak struk"}
+              </button>
               <button onClick={() => setView(null)} className="h-12 rounded-[10px] bg-accent px-6 font-bold text-white">
                 Tutup
               </button>

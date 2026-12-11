@@ -13,7 +13,7 @@ import { PayDialog } from "./PayDialog";
 import { createSale, receiptLabel } from "./sales";
 
 /** Layar Jual: grid produk di kiri, keranjang 392 px di kanan (Main.dc.html). */
-export function JualScreen({ shift, timeZone, registerCode, registerCount }: { shift: ShiftRow | undefined; timeZone: string; registerCode: string; registerCount: number }) {
+export function JualScreen({ shift, tenantName, timeZone, registerCode, registerCount }: { shift: ShiftRow | undefined; tenantName: string; timeZone: string; registerCode: string; registerCount: number }) {
   const { user, cart, setCart, disc, setDisc, held, setHeld } = useSession();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("Semua");
@@ -224,7 +224,7 @@ export function JualScreen({ shift, timeZone, registerCode, registerCount }: { s
           }}
         />
       )}
-      {done && <DoneDialog tx={done} label={receiptLabel(done.receiptNo, registerCode, registerCount)} timeZone={timeZone} onNew={() => setDone(null)} />}
+      {done && <DoneDialog tx={done} label={receiptLabel(done.receiptNo, registerCode, registerCount)} tenantName={tenantName} timeZone={timeZone} onNew={() => setDone(null)} />}
     </div>
   );
 }

@@ -384,6 +384,7 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 | Font dihosting sendiri | Tampilan tidak berubah | Desain memuat font dari CDN; aplikasi harus jalan offline |
 | Layar masuk di lebar < 768 px | Kolom PIN turun di bawah daftar nama (flex-wrap) | Pemilik perlu masuk di HP, sedangkan desain layar masuk hanya untuk tablet |
 | Perangkat belum diaktifkan | Layar kosong, tanpa teks | Tidak ada layar di desain; kegagalan aktivasi hanya di konsol |
+| Gagal cetak struk (menunggu persetujuan) | Toast "Struk belum tercetak. Periksa printer; transaksi tetap tersimpan dan struk dapat dicetak ulang dari Riwayat."; label tombol tidak berubah | Desain hanya memodelkan cetak yang selalu berhasil; kegagalan printer nyata harus diberi tahu |
 
 ### 9.4 Ketidakkonsistenan dalam desain
 

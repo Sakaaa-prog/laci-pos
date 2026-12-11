@@ -318,3 +318,43 @@ test("riwayat: baris terbaru di atas, filter, struk dengan harga saat transaksi,
   await expect(page.getByText(/Seluruh kasir · \d+ transaksi ditampilkan/)).toBeVisible();
   await expect(rows.first()).toContainText("1× Air Mineral");
 });
+
+test("cetak struk: label berubah, kegagalan printer tidak menghalangi transaksi, WhatsApp membuka wa.me", async ({ page, context }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __LACI_PRINTER__: unknown }).__LACI_PRINTER__ = { fail: false, jobs: [] };
+  });
+  await page.goto("/");
+  await context.route("https://wa.me/**", (r) => r.fulfill({ status: 200, body: "ok" }));
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await toPay(page, /Es Teh Manis/, "Rp8.000");
+  await page.getByRole("button", { name: "Uang pas" }).click();
+  await page.getByRole("button", { name: "Terima tunai" }).click();
+  const dlg = page.getByRole("dialog", { name: "Pembayaran berhasil" });
+
+  // printer gagal: transaksi tetap ada, label tidak berubah
+  await page.evaluate(() => ((window as unknown as { __LACI_PRINTER__: { fail: boolean } }).__LACI_PRINTER__.fail = true));
+  await dlg.getByRole("button", { name: "Cetak struk" }).click();
+  await expect(page.getByRole("status")).toContainText("Struk belum tercetak");
+  await expect(dlg.getByRole("button", { name: "Cetak struk" })).toBeVisible();
+
+  // printer pulih: berhasil, label menjadi "Struk dicetak"
+  await page.evaluate(() => ((window as unknown as { __LACI_PRINTER__: { fail: boolean } }).__LACI_PRINTER__.fail = false));
+  await dlg.getByRole("button", { name: "Cetak struk" }).click();
+  await expect(page.getByRole("status")).toHaveText("Struk dikirim ke printer Bluetooth.");
+  await expect(dlg.getByRole("button", { name: "Struk dicetak" })).toBeVisible();
+  const jobs = await page.evaluate(() => (window as unknown as { __LACI_PRINTER__: { jobs: number[][] } }).__LACI_PRINTER__.jobs);
+  expect(jobs).toHaveLength(1);
+  expect(Buffer.from(jobs[0]!).toString("latin1")).toContain("KEDAI PELITA");
+
+  const popup = page.waitForEvent("popup");
+  await dlg.getByRole("button", { name: "Kirim ke WhatsApp" }).click();
+  expect((await popup).url()).toContain("https://wa.me/?text=");
+  await expect(page.getByRole("status")).toHaveText("Tautan struk digital disiapkan untuk dikirim.");
+  await dlg.getByRole("button", { name: "Transaksi baru" }).click();
+
+  // cetak ulang dari Riwayat
+  await page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Riwayat" }).click();
+  await page.getByRole("button", { name: "Lihat struk" }).first().click();
+  await page.getByRole("dialog", { name: "Struk transaksi" }).getByRole("button", { name: "Cetak struk" }).click();
+  await expect(page.getByRole("dialog", { name: "Struk transaksi" }).getByRole("button", { name: "Struk dicetak" })).toBeVisible();
+});

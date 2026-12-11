@@ -18,3 +18,8 @@ Status per butir. Yang butuh perangkat fisik atau akun belum bisa diselesaikan d
 ## Staging dan penyedia hosting
 
 - **Menunggu**: butuh akun penyedia hosting (Singapura, anggaran maksimal Rp500 ribu per bulan). `infra/docker-compose.yml` menyediakan PostgreSQL lokal; uji otomatis memakai PGlite.
+
+## Pembaruan irisan 9: printer
+
+- Encoder ESC/POS (58 mm, 32 kolom) dan transport `WebBluetoothTransport` (BLE) sudah ada di `apps/web/src/printing/`. Uji memakai `FakeTransport`; kegagalan printer hanya mengembalikan `false` dan tidak menyentuh transaksi.
+- **Belum terverifikasi pada printer fisik.** Keputusan akhir transport (BLE saja, atau cangkang Android untuk SPP) tetap menunggu uji pada printer thermal 58 mm nyata. Antarmuka `PrinterTransport` membuat penggantian transport tidak mengubah layar.
