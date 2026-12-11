@@ -7,22 +7,49 @@ let kickFn: () => void = () => {};
 /** Minta pengiriman segera (dipanggil setelah mutasi baru masuk outbox). */
 export const kickSync = () => kickFn();
 
-/** Pemicu sinkronisasi: awal aplikasi, event online, timer, dan kickSync. Mengembalikan fungsi penghenti. */
-export function startSync(db: LaciDB, api: Api, intervalMs = 15_000): () => void {
+/** Jeda percobaan ulang: 2 dtk, 4, 8, ... maksimal 60 dtk setelah gagal; jeda normal bila berhasil. */
+export function nextDelay(failures: number, normalMs: number): number {
+  return failures === 0 ? normalMs : Math.min(60_000, 2000 * 2 ** (failures - 1));
+}
+
+/** Pemicu sinkronisasi: awal aplikasi, event online, kickSync, dan timer dengan backoff. Mengembalikan fungsi penghenti. */
+export function startSync(db: LaciDB, api: Api, normalMs = 15_000): () => void {
   let stopped = false;
+  let failures = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let busy = false;
+
+  const schedule = () => {
+    clearTimeout(timer);
+    if (!stopped) timer = setTimeout(() => void tick(), nextDelay(failures, normalMs));
+  };
   const tick = async () => {
-    if (stopped || !(await getDevice(db))) return;
-    const r = await flush(db, api);
-    if (!r.failed) await refreshSnapshot(db, api);
+    if (stopped || busy) return;
+    busy = true;
+    try {
+      if (await getDevice(db)) {
+        const r = await flush(db, api);
+        if (r.failed) failures++;
+        else {
+          failures = 0;
+          await refreshSnapshot(db, api);
+        }
+      }
+    } finally {
+      busy = false;
+      schedule();
+    }
   };
   kickFn = () => void tick();
-  const onOnline = () => void tick();
+  const onOnline = () => {
+    failures = 0;
+    void tick();
+  };
   window.addEventListener("online", onOnline);
-  const timer = setInterval(() => void tick(), intervalMs);
   void tick();
   return () => {
     stopped = true;
+    clearTimeout(timer);
     window.removeEventListener("online", onOnline);
-    clearInterval(timer);
   };
 }

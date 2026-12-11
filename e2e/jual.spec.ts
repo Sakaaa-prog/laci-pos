@@ -97,3 +97,27 @@ test("penjualan saat offline tersimpan lokal dan terkirim setelah online", async
   await context.setOffline(false);
   await expect.poll(async () => (await stats()).transactions - before.transactions, { timeout: 45_000 }).toBe(1);
 });
+
+test("pil jaringan mengikuti koneksi sungguhan dan antrean tahan muat ulang saat offline", async ({ page, context }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await waitForServiceWorker(page);
+  await expect(page.getByText("Online", { exact: true })).toBeVisible();
+  const before = await stats();
+  await context.setOffline(true);
+  await page.getByRole("button", { name: /Air Mineral/ }).click();
+  await page.getByRole("button", { name: "Bayar Rp5.000" }).click();
+  await page.getByRole("button", { name: "Uang pas" }).click();
+  await page.getByRole("button", { name: "Terima tunai" }).click();
+  await expect(page.getByRole("dialog", { name: "Pembayaran berhasil" })).toContainText("Tersimpan di perangkat");
+  await expect(page.getByText(/Offline · \d+ tertunda/)).toBeVisible({ timeout: 20_000 });
+
+  // aplikasi dimuat ulang (mirip ditutup paksa) saat masih offline: antrean tetap ada
+  await page.reload();
+  await login(page, "Dimas Pratama", "1111");
+  await expect(page.getByText(/Offline · \d+ tertunda/)).toBeVisible({ timeout: 20_000 });
+  expect((await stats()).transactions).toBe(before.transactions);
+
+  await context.setOffline(false);
+  await expect(page.getByText("Online", { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect.poll(async () => (await stats()).transactions - before.transactions, { timeout: 45_000 }).toBe(1);
+});

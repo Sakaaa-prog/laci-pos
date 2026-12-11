@@ -1,13 +1,13 @@
 import { formatClock, formatRupiah } from "@laci/shared";
 import type { TxRow } from "../../db/schema";
-import { useOnline } from "../../ui/useNow";
+import { useConnectivity } from "../../sync/connectivity";
 
 const METHOD: Record<TxRow["method"], string> = { tunai: "Tunai", qris: "QRIS", debit: "Debit", transfer: "Transfer" };
 export const methodLabel = (m: TxRow["method"]) => METHOD[m];
 
 /** Layar sukses pembayaran. Tombol cetak dan WhatsApp ditambahkan di irisan 9. */
 export function DoneDialog({ tx, label, timeZone, onNew }: { tx: TxRow; label: string; timeZone: string; onNew: () => void }) {
-  const online = useOnline();
+  const online = useConnectivity();
   const cash = tx.method === "tunai";
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(27,36,33,.5)]">

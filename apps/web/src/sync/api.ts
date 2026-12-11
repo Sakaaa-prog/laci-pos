@@ -1,5 +1,7 @@
 import { activateResponseSchema, pushResultSchema, snapshotSchema, type ActivateResponse, type MutationEnvelope, type PushResult, type Snapshot } from "@laci/shared";
 
+import { setOnline } from "./connectivity";
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -21,7 +23,14 @@ export function createApi(opts: { baseUrl?: string; getToken: () => Promise<stri
   const base = opts.baseUrl ?? "";
   async function call(path: string, init: RequestInit = {}, tokenOverride?: string): Promise<unknown> {
     const token = tokenOverride ?? (await opts.getToken());
-    const res = await f(base + path, { ...init, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers } });
+    let res: Response;
+    try {
+      res = await f(base + path, { ...init, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers } });
+    } catch (e) {
+      setOnline(false);
+      throw e;
+    }
+    setOnline(true);
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(res.status, String((body as { error?: string }).error ?? "error"));
     return body;
