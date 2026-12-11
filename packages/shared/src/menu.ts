@@ -46,7 +46,7 @@ export const menuSaveResponseSchema = z.object({
     actorId: id,
     actorName: z.string(),
     action: z.enum(["menu_create", "menu_update"]),
-    meta: z.record(z.union([z.string(), z.number(), z.null()])),
+    meta: z.record(z.string(), z.union([z.string(), z.number(), z.null()])),
   }),
 });
 export type MenuSaveResponse = z.infer<typeof menuSaveResponseSchema>;

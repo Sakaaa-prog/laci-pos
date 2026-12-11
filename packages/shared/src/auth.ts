@@ -32,7 +32,7 @@ export const voidDecideResponseSchema = z.object({
   /** false bila permintaan sudah diputuskan sebelumnya (keputusan ganda tidak berefek). */
   applied: z.boolean(),
   audit: z
-    .object({ id, at: z.number(), actorId: id, actorName: z.string(), action: z.enum(["void_approve", "void_reject"]), meta: z.record(z.union([z.string(), z.number(), z.null()])) })
+    .object({ id, at: z.number(), actorId: id, actorName: z.string(), action: z.enum(["void_approve", "void_reject"]), meta: z.record(z.string(), z.union([z.string(), z.number(), z.null()])) })
     .nullable(),
 });
 export type VoidDecideResponse = z.infer<typeof voidDecideResponseSchema>;

@@ -66,7 +66,7 @@ export const pullResponseSchema = z.object({
     }),
   ),
   cashMovements: z.array(z.object({ id, shiftId: id, direction: z.enum(["in", "out"]), amount: int, note: z.string(), at: ms })),
-  audit: z.array(z.object({ id, at: ms, actorId: id.nullable(), actorName: z.string(), action: z.string(), meta: z.record(z.union([z.string(), z.number(), z.null()])) })),
+  audit: z.array(z.object({ id, at: ms, actorId: id.nullable(), actorName: z.string(), action: z.string(), meta: z.record(z.string(), z.union([z.string(), z.number(), z.null()])) })),
 });
 export type PullResponse = z.infer<typeof pullResponseSchema>;
 

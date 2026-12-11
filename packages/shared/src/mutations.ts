@@ -96,7 +96,7 @@ export const auditPayloadSchema = z.object({
   actorId: id,
   actorName: z.string(),
   action: z.string(),
-  meta: z.record(z.union([z.string(), z.number(), z.null()])).default({}),
+  meta: z.record(z.string(), z.union([z.string(), z.number(), z.null()])).default({}),
   at: z.number(),
 });
 export type AuditPayload = z.infer<typeof auditPayloadSchema>;

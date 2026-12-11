@@ -44,7 +44,7 @@ export const userSaveResponseSchema = z.object({
     actorId: z.string().uuid(),
     actorName: z.string(),
     action: z.enum(["user_create", "user_update", "pin_unlock"]),
-    meta: z.record(z.union([z.string(), z.number(), z.null()])),
+    meta: z.record(z.string(), z.union([z.string(), z.number(), z.null()])),
   }),
 });
 export type UserSaveResponse = z.infer<typeof userSaveResponseSchema>;
