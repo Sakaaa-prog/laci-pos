@@ -102,7 +102,7 @@ Sebagai Hendra (pemilik):
 Aktifkan tautan `kind=owner` di jendela 390 px (atau profil perangkat HP), masuk sebagai Hendra.
 - [ ] "Semua gerai · <hari tanggal>", "Ringkasan bisnis", pilihan Hari ini / 7 hari, kartu gelap "Omzet hari ini" dan "n transaksi di 1 gerai".
 - [ ] "Per gerai": ketuk membuka/menutup; rincian transaksi, rata-rata, Terlaris, teks laci ("Laci pas, tidak ada selisih" / "Selisih laci kurang Rp…").
-- [ ] "Perlu tindak lanjut": muncul kartu merah bila ada selisih kas kurang hari ini, kartu oranye bila ada permintaan void menunggu.
+- [ ] "Perlu tindak lanjut": muncul kartu merah bila ada selisih kas kurang hari ini (void menunggu kini punya bagian sendiri; lihat "Uji HP pemilik (irisan 22)").
 - [ ] Matikan jaringan lalu muat ulang: laporan terakhir tetap tampil.
 
 ## 9. Offline
@@ -119,3 +119,104 @@ Gunakan DevTools → Network → Offline (atau hentikan `pnpm dev:api:mem`).
 ## 10. Kesesuaian visual
 
 - [ ] Bandingkan tiap layar dengan berkas desain (warna aksen `#0B6E4F`, target sentuh 44 px, tombol bayar 56 px, keranjang 392 px, navigasi 88 px). Tangkapan layar belum tersedia, jadi pemeriksaan ini manual.
+
+## Uji HP pemilik (irisan 22)
+
+Mencakup kartu "Void menunggu persetujuan", lembar "Masukkan PIN pemilik", penguncian PIN, dan perilaku offline. Jangan jalankan uji otomatis (`pnpm e2e`) bersamaan agar port dan data tidak bentrok.
+
+### A. Menjalankan dari nol
+
+Prasyarat: Node 22 dan pnpm (`corepack enable`), Chrome. Dari folder proyek (`/home/saka/laci-pos`):
+
+```
+pnpm install
+pnpm dev:api:mem     # terminal 1: API di http://localhost:8787 (data contoh "Kedai Pelita" di memori)
+pnpm dev:web         # terminal 2: PWA di http://localhost:5173 (meneruskan /auth, /void, /reports, /sync ke API)
+```
+
+Cek: `curl -s localhost:8787/health` menjawab OK.
+
+Port lain bila bentrok: `PORT=8801 pnpm dev:api:mem` dan `API_PORT=8801 pnpm dev:web -- --port 5801`; ganti 8787 dan 5173 pada langkah di bawah.
+
+### B. Dua perangkat, dua alamat
+
+Tablet dan HP **tidak boleh** memakai alamat yang sama: data perangkat (IndexedDB) tersimpan per alamat, sehingga satu alamat saja akan menimpa aktivasi yang lain. Pakai alamat berbeda yang sama-sama menuju server yang sama:
+
+| Perangkat | Alamat | Jendela |
+| --- | --- | --- |
+| Tablet kasir | `http://localhost:5173` | Chrome, lebar ≥ 768 px (DevTools: iPad atau 1180×780) |
+| HP pemilik | `http://127.0.0.1:5173` | Chrome, lebar 390 px (DevTools: mode perangkat, 390×844) |
+
+Buat tautan aktivasi (sekali pakai; membuat tautan laci baru mencabut tablet laci sebelumnya):
+
+```
+curl -s -X POST "localhost:8787/__dev/link?kind=register"   # salin nilai "token" untuk tablet
+curl -s -X POST "localhost:8787/__dev/link?kind=owner"      # salin nilai "token" untuk HP pemilik
+```
+
+- Tablet: buka `http://localhost:5173/aktivasi?t=<token register>`; setelah dialihkan ke `/`, layar masuk tampil.
+- HP pemilik: buka `http://127.0.0.1:5173/aktivasi?t=<token owner>`.
+
+### C. Akun contoh
+
+| Pengguna | Peran | PIN | Dipakai di |
+| --- | --- | --- | --- |
+| Dimas Pratama | Kasir | 1111 | Tablet (jadwal Pagi 07:00–15:00; di luar jam itu login tetap berhasil dan tercatat "Login di luar jadwal") |
+| Rina Lestari | Kasir | 2222 | Tablet (jadwal Siang 15:00–23:00) |
+| Hendra Wijaya | Pemilik | 9999 | HP pemilik (juga bisa di tablet, hanya online) |
+
+Pemilik dan manajer diverifikasi server; kasir diverifikasi di perangkat. Mengulang dari nol: hentikan dan jalankan ulang `pnpm dev:api:mem`, lalu hapus data situs kedua alamat (DevTools → Application → Clear site data) dan aktifkan ulang. Membuka kunci PIN tanpa mengulang: `curl -s -X POST localhost:8787/__dev/unlock`.
+
+### D. Void dari pengajuan sampai persetujuan
+
+1. **Tablet, Dimas (1111):** Buka shift (modal 200.000). Di Jual buat dua penjualan tunai: (a) satu Es Teh Manis; (b) beberapa produk berbeda (agar daftar item panjang). Keduanya "Uang pas" lalu "Terima tunai".
+2. **Tablet, Riwayat:** pada tiap penjualan ketuk ikon void, pilih alasan. Untuk (b) ketik alasan panjang di "Atau ketik alasan lain" (±100 karakter). Masukkan PIN 1111, lalu "Enter" dan "Mengerti". Pil jaringan harus "Online" dan tertunda 0 agar permintaan sampai ke server.
+3. **HP pemilik, Hendra (9999):** masuk. Setelah masuk, di "Void menunggu persetujuan" periksa:
+   - [ ] Lencana berisi 2 (merah).
+   - [ ] Tiap kartu: "#n · Kedai Pelita", total Rp, "jam · Kasir Dimas Pratama · Tunai", daftar item ("2× …, 1× …"), "Alasan: …".
+   - [ ] Item dan alasan panjang turun baris; tidak ada geseran ke samping.
+   - [ ] Pil di kanan atas "Online" (hijau).
+   - [ ] Bagian "Perlu tindak lanjut" tidak memuat void.
+   - Kartu baru yang diajukan setelah masuk muncul paling lambat 60 detik, atau muat ulang halaman lalu masuk lagi.
+4. **Setujui dengan PIN salah dulu:** ketuk Setujui pada kartu pertama.
+   - [ ] Lembar muncul dari bawah: "Masukkan PIN pemilik" dan "Setujui void #n (Rp…) di Kedai Pelita."
+   - [ ] Ketik 0000: titik kembali kosong, "PIN salah. Sisa percobaan 4."
+   - [ ] Ketik 9999: lembar tertutup, toast "Void #n disetujui.", kartu menampilkan total dicoret dan "Void disetujui · jam"; tombol hilang; lencana turun menjadi 1.
+5. **Tolak:** ketuk Tolak pada kartu kedua, masukkan 9999.
+   - [ ] Toast "Permintaan void #n ditolak. Transaksi tetap aktif."
+   - [ ] Kartu menampilkan "Ditolak · jam · transaksi tetap aktif"; lencana 0 (abu-abu).
+   - Tombol "Batal" dan ketukan di area gelap menutup lembar tanpa keputusan.
+6. **Muat ulang HP lalu masuk lagi (9999):** kedua kartu tetap tampil dengan status yang sama (keputusan tersimpan di server, tampil 24 jam).
+7. **Kembali ke tablet:** buka Riwayat; (a) berstatus Void (struk dengan banner *** VOID ***), (b) aktif kembali dan tombol void bisa dipakai lagi. Sebagai Hendra di tablet, bagian Audit memuat "Menyetujui void" dan "Menolak void".
+
+### E. PIN salah 5 kali (penguncian dari server)
+
+Ajukan satu void baru lebih dulu bila semua kartu sudah diputuskan (ulangi langkah D.1–D.2).
+1. HP pemilik: ketuk Setujui, masukkan 0000 lima kali berturut-turut. Tunggu jawaban "PIN salah. Sisa percobaan …" tiap percobaan (4, 3, 2, 1).
+2. Pada percobaan ke-5:
+   - [ ] Teks merah menjadi "Terlalu banyak percobaan. Coba lagi dalam 05:00." (atau 04:59), turun tiap detik (04:58, 04:57, …).
+   - [ ] Semua tombol angka, Hapus, dan Kosongkan redup dan tidak bisa diketuk; titik PIN tetap kosong.
+3. Tutup lembar (Batal), lalu ketuk Setujui lagi: hitung mundur masih berjalan dan lanjut dari sisa waktu, bukan mulai ulang.
+4. Hitung mundur dari server: muat ulang HP, masuk sebagai Hendra dengan 9999. Layar masuk menolak dengan "Terlalu banyak percobaan. Coba lagi dalam MM:SS." sesuai sisa waktu server (bukan 05:00 baru). Hal yang sama berlaku di tablet (lintas perangkat).
+5. Pemulihan otomatis: tunggu hitungan mencapai 00:00 (atau jalankan `curl -s -X POST localhost:8787/__dev/unlock` lalu muat ulang). Teks hilang, tombol aktif lagi, PIN 9999 berhasil.
+6. Layar masuk tablet (Rina atau Dimas): 5 PIN salah mengunci dengan teks dan tombol yang sama (kunci kasir lokal, 05:00); pulih otomatis saat nol.
+
+Jangan lupa membuka kunci (`__dev/unlock`) sebelum uji lain dengan Hendra.
+
+### F. Uji offline di HP pemilik
+
+1. HP pemilik sudah masuk dengan kartu void yang masih menunggu (ajukan satu lagi bila perlu).
+2. DevTools → Network → Offline (atau hentikan `pnpm dev:api:mem`).
+   - [ ] Pil berubah menjadi "Offline" (oranye) dalam beberapa detik (paling lama ±8 detik).
+   - [ ] Laporan dan kartu terakhir tetap tampil.
+3. Ketuk Setujui (lalu Tolak):
+   - [ ] Toast "Masuk sebagai pemilik memerlukan koneksi internet."
+   - [ ] Lembar PIN tidak terbuka; kartu tidak berubah.
+4. Kembali ke Online (matikan Offline atau jalankan lagi API):
+   - [ ] Pil kembali "Online".
+   - [ ] Setujui kini membuka lembar PIN; keputusan berhasil seperti langkah D.4.
+5. Variasi: buka lembar PIN saat online, ketik 3 digit, matikan jaringan, ketik digit ke-4 (9999):
+   - [ ] Lembar tertutup dan toast "Masuk sebagai pemilik memerlukan koneksi internet."; keputusan tidak terjadi.
+6. Muat ulang saat offline lalu pilih Hendra: layar masuk menampilkan "Masuk sebagai pemilik memerlukan koneksi internet." (token bukti PIN hanya di memori).
+
+Temuan di luar desain atau menyimpang dari daftar ini dicatat sebagai temuan.
