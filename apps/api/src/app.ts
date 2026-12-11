@@ -11,9 +11,10 @@ import { authenticateUser, revokeToken, verifyUserPin, type AuthUser } from "./m
 import { decideVoid, VoidError } from "./modules/void";
 import { listMenu, MenuError, saveMenu } from "./modules/menu";
 import { MemoryObjectStorage, type ObjectStorage } from "./storage/objectStorage";
-import { AUTH_HEADER, pinLoginRequestSchema } from "@laci/shared";
+import { AUTH_HEADER, pinLoginRequestSchema, pushSubscribeRequestSchema } from "@laci/shared";
 import { createLimiter, rateLimit } from "./lib/rateLimit";
 import { newMetrics, recordPush, renderMetrics } from "./lib/metrics";
+import { createNotifier, PushError, removeSubscription, saveSubscription, type PushSender } from "./modules/notify";
 
 export interface AppDeps {
   db: SqlRunner;
@@ -22,6 +23,8 @@ export interface AppDeps {
   storage?: ObjectStorage;
   /** Batas permintaan per menit (bawaan: aktivasi 20 per alamat, perangkat 1200, QRIS 60). Uji dapat memperkecilnya. */
   limits?: { activatePerMin?: number; devicePerMin?: number; qrisPerMin?: number; pinPerMin?: number };
+  /** Notifikasi push void baru ke HP pemilik/manajer. Tanpa ini fitur mati (rute /push menjawab 404). */
+  push?: { sender: PushSender; publicKey: string; /** Jendela anti-banjir per gerai (bawaan 10 dtk). */ windowMs?: number };
   /** Bila diisi, `/ops/metrics` aktif dan menuntut `Authorization: Bearer <token>`. */
   opsToken?: string;
 }
@@ -98,10 +101,11 @@ export function createApp(deps: AppDeps) {
     if (!Number.isFinite(since) || since < 0) return c.json({ error: "invalid" }, 400);
     return c.json(await pullChanges(deps.db, device, since));
   });
+  const notifier = deps.push ? createNotifier(deps.db, deps.push.sender, { windowMs: deps.push.windowMs }) : undefined;
   authed.post("/sync/push", async (c) => {
     let r;
     try {
-      r = await processPush(deps.db, c.get("device"), await c.req.json().catch(() => null));
+      r = await processPush(deps.db, c.get("device"), await c.req.json().catch(() => null), notifier);
     } catch (e) {
       metrics.errors++;
       console.error(JSON.stringify({ evt: "sync.push.error", device: c.get("device").deviceId, message: e instanceof Error ? e.message : String(e) }));
@@ -131,7 +135,40 @@ export function createApp(deps: AppDeps) {
     return r.reason === "locked" ? c.json({ error: "locked", retryAfterSec: r.retryAfterSec }, 423) : c.json({ error: "bad_pin", ...(r.reason === "bad_pin" ? { triesLeft: r.triesLeft } : {}) }, 401);
   });
   authed.post("/auth/logout", async (c) => {
+    // Keluar mencabut langganan push perangkat+pengguna ini (notifikasi berhenti sampai masuk dan mengaktifkan lagi).
+    const who = await authenticateUser(deps.db, c.get("device"), c.req.header(AUTH_HEADER));
+    if (who) await removeSubscription(deps.db, c.get("device"), who);
     await revokeToken(deps.db, c.get("device"), c.req.header(AUTH_HEADER));
+    return c.json({ ok: true });
+  });
+  // Notifikasi push: hanya perangkat pemilik dengan bukti PIN pemilik/manajer.
+  authed.get("/push/key", async (c) => {
+    if (!deps.push) return c.json({ error: "push_disabled" }, 404);
+    if (c.get("device").kind !== "owner") return c.json({ error: "forbidden" }, 403);
+    const g = await gate(c, OWNER_OR_MANAGER);
+    if (g.res) return g.res;
+    return c.json({ publicKey: deps.push.publicKey });
+  });
+  authed.post("/push/subscribe", async (c) => {
+    if (!deps.push) return c.json({ error: "push_disabled" }, 404);
+    if (c.get("device").kind !== "owner") return c.json({ error: "forbidden" }, 403);
+    const g = await gate(c, OWNER_OR_MANAGER);
+    if (g.res) return g.res;
+    const body = pushSubscribeRequestSchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "invalid" }, 400);
+    try {
+      await saveSubscription(deps.db, c.get("device"), g.user, body.data);
+    } catch (e) {
+      if (e instanceof PushError) return c.json({ error: e.code }, e.status);
+      throw e;
+    }
+    return c.json({ ok: true });
+  });
+  authed.delete("/push/subscribe", async (c) => {
+    if (!deps.push) return c.json({ error: "push_disabled" }, 404);
+    const g = await gate(c, OWNER_OR_MANAGER);
+    if (g.res) return g.res;
+    await removeSubscription(deps.db, c.get("device"), g.user);
     return c.json({ ok: true });
   });
   authed.get("/reports/owner", async (c) => {

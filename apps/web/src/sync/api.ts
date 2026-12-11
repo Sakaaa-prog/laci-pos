@@ -1,4 +1,4 @@
-import { AUTH_HEADER, activateResponseSchema, pinLoginResponseSchema, voidDecideResponseSchema, type PinLoginResponse, type VoidDecideRequest, type VoidDecideResponse, pullResponseSchema, menuListSchema, menuSaveResponseSchema, monthlyReportSchema, ownerReportSchema, pushResultSchema, qrisChargeSchema, snapshotSchema, type ActivateResponse, type MenuInput, type PullResponse, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type QrisCharge, type Snapshot } from "@laci/shared";
+import { AUTH_HEADER, pushKeyResponseSchema, type PushSubscribeRequest, activateResponseSchema, pinLoginResponseSchema, voidDecideResponseSchema, type PinLoginResponse, type VoidDecideRequest, type VoidDecideResponse, pullResponseSchema, menuListSchema, menuSaveResponseSchema, monthlyReportSchema, ownerReportSchema, pushResultSchema, qrisChargeSchema, snapshotSchema, type ActivateResponse, type MenuInput, type PullResponse, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type QrisCharge, type Snapshot } from "@laci/shared";
 
 import { setOnline } from "./connectivity";
 
@@ -33,6 +33,10 @@ export interface Api {
   authLogout(): Promise<void>;
   /** Keputusan void oleh pemilik/manajer; hanya online dan wajib membawa bukti PIN. */
   voidDecide(input: VoidDecideRequest): Promise<VoidDecideResponse>;
+  /** Kunci publik VAPID untuk langganan push (hanya HP pemilik dengan bukti PIN). */
+  pushKey(): Promise<string>;
+  pushSubscribe(sub: PushSubscribeRequest): Promise<void>;
+  pushUnsubscribe(): Promise<void>;
   /** Daftar kelola menu (hanya pemilik; wajib bukti PIN). */
   menuList(): Promise<MenuList>;
   /** Simpan menu (tambah atau ubah) beserta foto baru bila ada. Hanya online. */
@@ -63,6 +67,9 @@ export function createApi(opts: { baseUrl?: string; getToken: () => Promise<stri
     pinLogin: async (userId, pin) => pinLoginResponseSchema.parse(await call("/auth/pin", { method: "POST", body: JSON.stringify({ userId, pin }) })),
     authLogout: async () => void (await call("/auth/logout", { method: "POST", body: "{}" })),
     voidDecide: async (input) => voidDecideResponseSchema.parse(await call("/void/decide", { method: "POST", body: JSON.stringify(input) })),
+    pushKey: async () => pushKeyResponseSchema.parse(await call("/push/key")).publicKey,
+    pushSubscribe: async (sub) => void (await call("/push/subscribe", { method: "POST", body: JSON.stringify(sub) })),
+    pushUnsubscribe: async () => void (await call("/push/subscribe", { method: "DELETE" })),
     menuList: async () => menuListSchema.parse(await call("/menu")),
     menuSave: async (input, photo) => {
       const form = new FormData();

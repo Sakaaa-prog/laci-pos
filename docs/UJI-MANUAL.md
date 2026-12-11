@@ -220,3 +220,87 @@ Jangan lupa membuka kunci (`__dev/unlock`) sebelum uji lain dengan Hendra.
 6. Muat ulang saat offline lalu pilih Hendra: layar masuk menampilkan "Masuk sebagai pemilik memerlukan koneksi internet." (token bukti PIN hanya di memori).
 
 Temuan di luar desain atau menyimpang dari daftar ini dicatat sebagai temuan.
+
+## Uji notifikasi push (kabel USB, Linux Mint)
+
+Notifikasi sungguhan lewat layanan push Google (FCM). HP membuka aplikasi lewat kabel USB (`adb reverse`), jadi server **tidak dibuka ke jaringan atau internet** dan tidak perlu tunnel. HP tetap perlu internet (Wi-Fi atau data seluler) hanya agar notifikasi dari FCM dapat diterima. Alamat `localhost` dianggap aman oleh Chrome sehingga service worker dan push bisa jalan tanpa HTTPS.
+
+### 1. Memasang adb di laptop (sekali)
+
+```
+sudo apt update
+sudo apt install -y adb android-sdk-platform-tools-common
+sudo usermod -aG plugdev "$USER"     # izin membuka perangkat USB; keluar dari sesi lalu masuk lagi (atau reboot) agar berlaku
+adb version                          # harus mencetak versi
+```
+
+### 2. Mengaktifkan USB debugging di HP Android (sekali)
+
+1. Pengaturan → Tentang ponsel → ketuk **Nomor build** 7 kali sampai muncul "Anda sekarang pengembang".
+2. Pengaturan → Sistem (atau Pengaturan tambahan) → **Opsi pengembang** → aktifkan **Debugging USB**.
+3. Sambungkan kabel USB ke laptop (kabel data, bukan kabel isi daya saja). Di HP pilih mode USB "Transfer file" bila ditanya.
+4. Di HP muncul "Izinkan debugging USB?": centang "Selalu izinkan dari komputer ini" lalu **Izinkan**.
+5. Di laptop: `adb devices`. Harus tampil satu baris berakhiran `device`. Bila `unauthorized`: cabut-colok kabel dan setujui dialog di HP. Bila kosong: `adb kill-server && adb start-server`, coba kabel atau port lain, dan pastikan langkah `usermod` tadi sudah diikuti keluar-masuk sesi.
+
+### 3. Menjalankan server (tanpa `--host`)
+
+Dari folder proyek, di dua terminal. Push butuh service worker, yang hanya ada di build; jangan pakai `pnpm dev:web`.
+
+```
+pnpm install
+pnpm --filter @laci/web build
+```
+Terminal 1 (API; kunci VAPID dibuat baru tiap dijalankan):
+```
+pnpm dev:api:mem
+```
+Terminal 2 (web; jangan tambahkan `--host`, sehingga hanya laptop sendiri yang bisa membukanya):
+```
+pnpm --filter @laci/web exec vite preview --port 5173 --strictPort
+```
+Cek: `curl -s localhost:8787/health` menjawab OK dan `ss -ltn | grep 5173` menunjukkan `127.0.0.1:5173` atau `[::1]:5173` (bukan `0.0.0.0`).
+
+### 4. Menghubungkan HP ke server laptop
+
+```
+adb reverse tcp:5173 tcp:5173
+adb reverse --list              # harus memuat tcp:5173
+```
+Perintah ini harus diulang tiap kabel dicabut-colok. Alamat yang dibuka di HP (Chrome): **`http://localhost:5173`** (`localhost` di HP diteruskan ke laptop).
+
+Tautan aktivasi (sekali pakai):
+```
+curl -s -X POST "localhost:8787/__dev/link?kind=owner"      # salin "token" untuk HP pemilik
+curl -s -X POST "localhost:8787/__dev/link?kind=register"   # salin "token" untuk tablet kasir (laptop)
+```
+- HP pemilik: buka `http://localhost:5173/aktivasi?t=<token owner>` di Chrome HP.
+- Tablet kasir: di Chrome laptop buka `http://localhost:5173/aktivasi?t=<token register>` dengan jendela ≥ 768 px.
+
+(`/__dev/*` hanya dapat dipanggil dari terminal laptop; dari HP atau jaringan lain ditolak.)
+
+### 5. Langkah uji
+
+1. **HP, Hendra (PIN 9999):** masuk. Di bawah judul "Ringkasan bisnis" tampil baris "Aktifkan pemberitahuan void" dengan tombol **Aktifkan**.
+   - [ ] Ketuk Aktifkan → dialog izin notifikasi Chrome → **Izinkan**. Baris hilang.
+2. **Laptop, Dimas (PIN 1111):** buka shift, buat satu penjualan tunai, Riwayat → ikon void → alasan → PIN 1111 → Enter.
+   - [ ] HP menerima notifikasi "Void baru menunggu persetujuan" / "Kedai Pelita: 1 permintaan menunggu." dalam beberapa detik, juga saat layar HP terkunci atau Chrome di latar belakang.
+   - [ ] Notifikasi tidak memuat nominal, nama kasir, alasan, atau tombol aksi.
+3. Ketuk notifikasi:
+   - [ ] Chrome terbuka ke aplikasi (layar masuk bila aplikasi baru dibuka; masuk dengan PIN 9999), kartu void tampil, Setujui lewat lembar PIN seperti bagian D.
+4. **Anti-banjir:** ajukan dua void berturut-turut dalam < 10 detik dari laptop.
+   - [ ] HP hanya menerima satu notifikasi (yang kedua tetap terlihat sebagai kartu); jumlah pada notifikasi berikutnya ikut naik.
+5. **Keluar:** di HP keluar (tombol Keluar), lalu ajukan void baru dari laptop.
+   - [ ] Tidak ada notifikasi. Masuk lagi sebagai Hendra: pendaftaran notifikasi pulih sendiri (izin sudah ada, tanpa dialog) dan void berikutnya kembali memberi notifikasi.
+6. **Izin ditolak:** Chrome HP → ⋮ → Info situs (atau gembok) → Izin → Notifikasi → Blokir, muat ulang, masuk.
+   - [ ] Tampil "Pemberitahuan diblokir. Aktifkan lewat pengaturan situs di peramban." tanpa tombol; tidak ada notifikasi.
+7. **Server dev dimulai ulang** (kunci VAPID baru, data hilang): aktifkan ulang perangkat; setelah masuk, langganan lama diganti otomatis dan notifikasi tetap bekerja.
+8. **Keamanan dasar:** dari HP buka `http://localhost:5173/__dev/stats`:
+   - [ ] Tidak menampilkan data API (hanya halaman aplikasi atau galat).
+
+### 6. Selesai
+
+```
+adb reverse --remove-all     # lepas penerusan port
+```
+Hentikan kedua server dengan Ctrl+C di tiap terminal.
+

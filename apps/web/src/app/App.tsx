@@ -56,7 +56,7 @@ function Root() {
   const otherShift = open.find((s) => s.userId !== user.id);
   const doLogout = async () => {
     await logout(db, user);
-    if (user.role !== "cashier") await Promise.race([apiFor(db).authLogout().catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]); // cabut bukti PIN di server
+    if (user.role !== "cashier") await Promise.race([apiFor(db).authLogout().catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]); // cabut bukti PIN dan langganan push di server
     signOut(user.role === "cashier" && myShift ? `Anda telah keluar. Shift ${user.name} masih berjalan; tutup shift sebelum serah terima.` : "");
     toast("Anda telah keluar.");
     kickSync();

@@ -16,11 +16,14 @@ import {
 } from "@laci/shared";
 import { withTenant, type SqlRunner } from "../db/sql";
 import type { DeviceContext } from "./devices";
+import type { Notifier } from "./notify";
 
 /** Mutasi ditolak karena tidak valid (bukan galat server). Dicatat sebagai rejected dan masuk antrean "perlu tindakan" klien. */
 class Reject extends Error {}
 
-type Handler = (tx: SqlRunner, ctx: DeviceContext, m: MutationEnvelope) => Promise<void>;
+/** Efek yang harus dijalankan setelah transaksi dikomit (mis. notifikasi); handler hanya melaporkannya. */
+type AfterCommit = { voidRequested: string };
+type Handler = (tx: SqlRunner, ctx: DeviceContext, m: MutationEnvelope) => Promise<void | AfterCommit>;
 
 const ts = (ms: number) => new Date(ms);
 
@@ -107,10 +110,11 @@ const HANDLERS: Record<string, Handler> = {
     const t = await tx.query("SELECT 1 FROM transactions WHERE id = $1", [p.transactionId]);
     if (!t.rows.length) throw new Reject("transaction_not_found");
     // Void ganda (sudah menunggu atau sudah disetujui) tidak berefek: indeks unik parsial menahannya.
-    await tx.query(
-      "INSERT INTO void_requests (id, tenant_id, transaction_id, reason, requested_by, requested_by_name, requested_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",
+    const ins = await tx.query(
+      "INSERT INTO void_requests (id, tenant_id, transaction_id, reason, requested_by, requested_by_name, requested_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id",
       [p.id, ctx.tenantId, p.transactionId, p.reason, p.requestedBy, p.requestedByName, ts(p.at)],
     );
+    return ins.rows.length ? { voidRequested: p.id } : undefined; // hanya permintaan yang benar-benar baru yang diberitahukan
   },
 
   // Keputusan void wajib membawa bukti PIN pemilik yang diverifikasi server dan hanya berjalan online (POST /void/decide);
@@ -127,21 +131,21 @@ const HANDLERS: Record<string, Handler> = {
   },
 };
 
-async function applyOne(db: SqlRunner, ctx: DeviceContext, m: MutationEnvelope): Promise<PushResult> {
+async function applyOne(db: SqlRunner, ctx: DeviceContext, m: MutationEnvelope): Promise<{ result: PushResult; after?: AfterCommit }> {
   const handler = HANDLERS[m.type];
   try {
-    return await withTenant(db, ctx.tenantId, async (tx): Promise<PushResult> => {
+    return await withTenant(db, ctx.tenantId, async (tx): Promise<{ result: PushResult; after?: AfterCommit }> => {
       const ins = await tx.query("INSERT INTO applied_mutations (mutation_id, tenant_id, device_id, device_seq, type, result) VALUES ($1,$2,$3,$4,$5,'applied') ON CONFLICT (mutation_id) DO NOTHING RETURNING mutation_id", [
         m.id, ctx.tenantId, ctx.deviceId, m.seq, m.type,
       ]);
       if (!ins.rows.length) {
         const prev = (await tx.query<{ result: string; reason: string | null }>("SELECT result, reason FROM applied_mutations WHERE mutation_id = $1", [m.id])).rows[0];
-        return prev?.result === "rejected" ? { id: m.id, status: "rejected", reason: prev.reason ?? "rejected" } : { id: m.id, status: "duplicate" };
+        return { result: prev?.result === "rejected" ? { id: m.id, status: "rejected", reason: prev.reason ?? "rejected" } : { id: m.id, status: "duplicate" } };
       }
       if (m.schemaVersion > MUTATION_SCHEMA_VERSION) throw new Reject("schema_version_unsupported");
       if (!handler) throw new Reject("unknown_type");
-      await handler(tx, ctx, m);
-      return { id: m.id, status: "applied" };
+      const after = await handler(tx, ctx, m);
+      return { result: { id: m.id, status: "applied" }, after: after ?? undefined };
     });
   } catch (e) {
     if (!(e instanceof Reject)) throw e;
@@ -150,15 +154,20 @@ async function applyOne(db: SqlRunner, ctx: DeviceContext, m: MutationEnvelope):
         m.id, ctx.tenantId, ctx.deviceId, m.seq, m.type, e.message,
       ]),
     );
-    return { id: m.id, status: "rejected", reason: e.message };
+    return { result: { id: m.id, status: "rejected", reason: e.message } };
   }
 }
 
 /** Terapkan batch mutasi berurutan. Setiap mutasi satu transaksi; yang gagal valid ditolak tanpa menghentikan sisanya. */
-export async function processPush(db: SqlRunner, ctx: DeviceContext, body: unknown): Promise<{ ok: true; results: PushResult[] } | { ok: false }> {
+export async function processPush(db: SqlRunner, ctx: DeviceContext, body: unknown, notifier?: Notifier): Promise<{ ok: true; results: PushResult[] } | { ok: false }> {
   const parsed = pushRequestSchema.safeParse(body);
   if (!parsed.success) return { ok: false };
   const results: PushResult[] = [];
-  for (const m of parsed.data.mutations.slice().sort((a, b) => a.seq - b.seq)) results.push(await applyOne(db, ctx, m));
+  for (const m of parsed.data.mutations.slice().sort((a, b) => a.seq - b.seq)) {
+    const r = await applyOne(db, ctx, m);
+    results.push(r.result);
+    // Setelah komit; tidak ditunggu agar balasan sinkron tidak bergantung pada layanan push.
+    if (r.after?.voidRequested && notifier) void notifier.voidRequested(ctx.tenantId, r.after.voidRequested);
+  }
   return { ok: true, results };
 }

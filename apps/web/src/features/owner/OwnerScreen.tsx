@@ -6,6 +6,7 @@ import { apiFor } from "../../sync/device";
 import { useConnectivity } from "../../sync/connectivity";
 import { ApiError } from "../../sync/api";
 import { setOwnerAuth } from "../../sync/ownerSession";
+import { enablePush, PUSH_TEXT, pushState, subscribeToPush, type PushState } from "../../sync/pushClient";
 import { PinDots, PinPad } from "../../ui/PinPad";
 import { useToast } from "../../ui/Toast";
 import { TEXT } from "../login/auth";
@@ -25,6 +26,7 @@ export function OwnerScreen({ timeZone }: { timeZone: string }) {
   const toast = useToast();
   const online = useConnectivity();
   const alive = useRef(true);
+  const [ps, setPs] = useState<PushState>(() => pushState());
 
   // Lembar PIN pemilik. Kunci berasal dari sisa waktu yang dikirim server (retryAfterSec), bukan penghitung lokal saja.
   const [sheet, setSheet] = useState<{ v: OwnerVoid; decision: "approve" | "reject" } | null>(null);
@@ -77,6 +79,11 @@ export function OwnerScreen({ timeZone }: { timeZone: string }) {
     }, 1000);
     return () => clearInterval(id);
   }, [lockUntil]);
+
+  // Izin sudah diberikan: daftarkan ulang langganan ke server secara senyap (setelah masuk lagi, atau kunci server berganti).
+  useEffect(() => {
+    if (ps === "granted" && online) void subscribeToPush(apiFor(db)).catch(() => undefined);
+  }, [ps, online]);
 
   function openSheet(v: OwnerVoid, decision: "approve" | "reject") {
     if (!online) return void toast(TEXT.ownerOffline);
@@ -158,6 +165,15 @@ export function OwnerScreen({ timeZone }: { timeZone: string }) {
           {online ? "Online" : "Offline"}
         </div>
       </div>
+      {ps === "default" && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-2.5">
+          <span className="text-sm font-medium">{PUSH_TEXT.prompt}</span>
+          <button onClick={() => void enablePush(apiFor(db)).then(setPs)} className="h-11 shrink-0 rounded-[10px] bg-accent px-4 text-center font-bold text-white">
+            {PUSH_TEXT.enable}
+          </button>
+        </div>
+      )}
+      {ps === "denied" && <div className="rounded-xl bg-warn-soft px-4 py-3 text-sm font-medium text-warn">{PUSH_TEXT.blocked}</div>}
       <div className="flex gap-1 rounded-xl border border-line bg-white p-1">
         <button aria-pressed={period === "today"} onClick={() => setPeriod("today")} className={toggle(period === "today")}>
           Hari ini
