@@ -14,7 +14,7 @@ const snap = (over: Partial<Snapshot> = {}): Snapshot => ({
   register: { id: uuid(3), name: "Laci 1", code: "L1", lastReceiptNo: 0 },
   users: [{ id: uuid(4), name: "Dimas Pratama", role: "cashier", pinSalt: "s", pinHash: "h", active: true, pinUnlockedAt: null, schedule: { label: "Pagi 07:00–15:00", startMinute: 420, endMinute: 900 } }],
   categories: [{ id: uuid(5), name: "Kopi", sort: 0 }],
-  products: [{ id: uuid(6), categoryId: uuid(5), name: "Kopi Susu", price: 22000, barcode: null, sku: null, sort: 0 }],
+  products: [{ id: uuid(6), categoryId: uuid(5), name: "Kopi Susu", price: 22000, barcode: null, sku: null, sort: 0, photoUrl: null }],
   modifierGroups: [{ id: uuid(7), name: "Ukuran", selection: "single", required: true, sort: 0 }],
   modifierOptions: [{ id: uuid(8), groupId: uuid(7), name: "Besar", priceDelta: 4000, isDefault: false, sort: 1 }],
   productModifierGroups: [{ productId: uuid(6), groupId: uuid(7) }],

@@ -12,7 +12,7 @@ const user = { id: "00000000-0000-4000-8000-000000000001", name: "Dimas Pratama"
 const REG = "00000000-0000-4000-8000-0000000000aa";
 const line = { key: "p|", productId: "00000000-0000-4000-8000-0000000000bb", name: "Es Teh Manis", detail: "", unit: 8000, qty: 2, modifiers: [] };
 
-const fakeApi = (handler: (m: MutationEnvelope[]) => Promise<PushResult[]>): Api => ({ activate: vi.fn(), snapshot: vi.fn(), createQris: vi.fn(), ownerReport: vi.fn(), monthlyReport: vi.fn(), push: vi.fn(handler) });
+const fakeApi = (handler: (m: MutationEnvelope[]) => Promise<PushResult[]>): Api => ({ activate: vi.fn(), snapshot: vi.fn(), createQris: vi.fn(), ownerReport: vi.fn(), monthlyReport: vi.fn(), menuList: vi.fn(), menuSave: vi.fn(), push: vi.fn(handler) });
 const ok = (ms: MutationEnvelope[]): PushResult[] => ms.map((m) => ({ id: m.id, status: "applied" }));
 
 async function sale(shift: ShiftRow) {

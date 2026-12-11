@@ -10,3 +10,4 @@ dev-dist/
 playwright-report/
 test-results/
 .DS_Store
+.data/

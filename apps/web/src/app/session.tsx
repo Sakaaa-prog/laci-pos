@@ -2,7 +2,7 @@ import { createContext, useContext, useState, type Dispatch, type ReactNode, typ
 import type { UserSnapshot } from "@laci/shared";
 import type { CartLine } from "../features/jual/cart";
 
-export type Screen = "jual" | "riwayat" | "shift" | "ringkasan" | "audit";
+export type Screen = "jual" | "riwayat" | "shift" | "ringkasan" | "menu" | "audit";
 
 interface Session {
   user: UserSnapshot | null;

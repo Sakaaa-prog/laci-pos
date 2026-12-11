@@ -44,7 +44,9 @@ export async function handleActivationUrl(db: LaciDB, api: Api, loc: Pick<Locati
 export async function refreshSnapshot(db: LaciDB, api: Api): Promise<"updated" | "skipped" | "revoked" | "error"> {
   if (!(await getDevice(db))) return "skipped";
   try {
-    await applySnapshot(db, await api.snapshot());
+    const snap = await api.snapshot();
+    await applySnapshot(db, snap);
+    warmPhotos(snap.products);
     return "updated";
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) {
@@ -53,4 +55,11 @@ export async function refreshSnapshot(db: LaciDB, api: Api): Promise<"updated" |
     }
     return "error";
   }
+}
+
+/** Unduh foto menu di latar belakang (lewat service worker) agar tampil di layar Jual saat offline. Kegagalan diabaikan. */
+function warmPhotos(products: { photoUrl: string | null }[]) {
+  if (typeof fetch !== "function") return;
+  const base = import.meta.env?.VITE_API_URL ?? "";
+  for (const p of products) if (p.photoUrl) void fetch(base + p.photoUrl).catch(() => undefined);
 }

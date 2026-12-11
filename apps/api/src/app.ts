@@ -6,12 +6,16 @@ import { MockPaymentProvider, type PaymentProvider } from "./payments/provider";
 import { processPush } from "./modules/push";
 import { buildSnapshot } from "./modules/sync";
 import { buildMonthlyReport, buildOwnerReport } from "./modules/reports";
+import { listMenu, MenuError, saveMenu } from "./modules/menu";
+import { MemoryObjectStorage, type ObjectStorage } from "./storage/objectStorage";
 import { createLimiter, rateLimit } from "./lib/rateLimit";
 import { newMetrics, recordPush, renderMetrics } from "./lib/metrics";
 
 export interface AppDeps {
   db: SqlRunner;
   payments?: PaymentProvider;
+  /** Penyimpanan objek untuk foto menu (bawaan: memori; server nyata memakai folder lokal atau S3). */
+  storage?: ObjectStorage;
   /** Batas permintaan per menit (bawaan: aktivasi 20 per alamat, perangkat 1200, QRIS 60). Uji dapat memperkecilnya. */
   limits?: { activatePerMin?: number; devicePerMin?: number; qrisPerMin?: number };
   /** Bila diisi, `/ops/metrics` aktif dan menuntut `Authorization: Bearer <token>`. */
@@ -23,7 +27,7 @@ type Env = { Variables: { device: DeviceContext } };
 export function createApp(deps: AppDeps) {
   const app = new Hono<Env>();
   // Autentikasi memakai token perangkat di header Authorization (bukan cookie), jadi CORS terbuka aman.
-  app.use("*", cors({ origin: process.env.CORS_ORIGIN ?? "*", allowHeaders: ["Authorization", "Content-Type"] }));
+  app.use("*", cors({ origin: process.env.CORS_ORIGIN ?? "*", allowHeaders: ["Authorization", "Content-Type", "X-Laci-User"] }));
 
   app.get("/health", async (c) => {
     try {
@@ -32,6 +36,16 @@ export function createApp(deps: AppDeps) {
     } catch {
       return c.json({ status: "degraded", db: false }, 503);
     }
+  });
+
+  const storage = deps.storage ?? new MemoryObjectStorage();
+  // Foto menu: kunci acak yang tak dapat ditebak dan tidak pernah berubah isinya, jadi aman di-cache selamanya (juga oleh service worker).
+  app.get("/media/:tenant/:file", async (c) => {
+    const { tenant, file } = c.req.param();
+    if (!/^[0-9a-f-]{36}$/.test(tenant) || !/^[0-9a-f-]{36}\.(jpg|png)$/.test(file)) return c.json({ error: "not_found" }, 404);
+    const obj = await storage.get(`${tenant}/${file}`);
+    if (!obj) return c.json({ error: "not_found" }, 404);
+    return new Response(obj.bytes as unknown as BodyInit, { headers: { "Content-Type": obj.contentType, "Cache-Control": "public, max-age=31536000, immutable", "Content-Length": String(obj.bytes.length) } });
   });
 
   const metrics = newMetrics();
@@ -93,6 +107,35 @@ export function createApp(deps: AppDeps) {
     return c.json(await buildOwnerReport(deps.db, device));
   });
   authed.get("/reports/monthly", async (c) => c.json(await buildMonthlyReport(deps.db, c.get("device"))));
+  const menuFailure = (c: Context, e: unknown) => {
+    if (e instanceof MenuError) return c.json({ error: e.code, message: e.message }, e.status);
+    throw e;
+  };
+  authed.get("/menu", async (c) => {
+    try {
+      return c.json(await listMenu(deps.db, c.get("device"), c.req.header("X-Laci-User") ?? ""));
+    } catch (e) {
+      return menuFailure(c, e);
+    }
+  });
+  authed.post("/menu", async (c) => {
+    if (Number(c.req.header("content-length") ?? 0) > 3 * 1024 * 1024) return c.json({ error: "photo_size" }, 413);
+    try {
+      const form = await c.req.parseBody().catch(() => null);
+      if (!form || typeof form.data !== "string") return c.json({ error: "invalid" }, 400);
+      let data: unknown;
+      try {
+        data = JSON.parse(form.data);
+      } catch {
+        return c.json({ error: "invalid" }, 400);
+      }
+      const file = form.photo;
+      const photo = file instanceof File && file.size > 0 ? { bytes: new Uint8Array(await file.arrayBuffer()) } : null;
+      return c.json(await saveMenu(deps.db, storage, c.get("device"), data, photo));
+    } catch (e) {
+      return menuFailure(c, e);
+    }
+  });
   authed.post("/payments/qris", limited(rateLimit(qrisLimiter, (c) => (c.get("device") as DeviceContext).deviceId)), async (c) => {
     const device = c.get("device");
     if (device.kind !== "register") return c.json({ error: "forbidden" }, 403);

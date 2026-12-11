@@ -147,12 +147,12 @@ Aturan umum: ID berupa UUIDv7 (dibuat di klien untuk data transaksional). Uang b
 | Tabel | Kolom kunci |
 | --- | --- |
 | `categories` | nama, urutan (desain: Kopi, Non-kopi, Makanan, Camilan; "Semua" adalah filter, bukan data) |
-| `products` | nama, kategori, harga, barcode, SKU, aktif, urutan |
+| `products` | nama, kategori, harga, barcode, SKU, aktif, urutan, `photo_key` (kunci objek foto; nama unik per tenant tanpa membedakan huruf) |
 | `modifier_groups` | nama (Ukuran, Gula, Tambahan), `selection` (`single`/`multi`), wajib |
 | `modifier_options` | grup, nama, selisih harga, bawaan (Reguler, Normal), urutan |
 | `product_modifier_groups` | produk, grup |
 
-Kolom foto ditambahkan saat desain CRUD produk ada (desain memakai ikon per kategori).
+Foto menu disimpan di penyimpanan objek (`ObjectStorage`; lokal dulu, S3/R2 kemudian) dengan kunci `tenant/uuid.jpg|png`; basis data hanya menyimpan kuncinya. Dilayani publik di `/media/…` (kunci acak, isi tak pernah berubah, di-cache selamanya oleh service worker).
 
 ### 4.3 Penjualan (hanya-tambah)
 
@@ -185,7 +185,7 @@ Kas seharusnya = modal awal + penjualan tunai + kas masuk − kas keluar (transa
 | `change_log` | tenant, `seq`, entitas, ID, operasi | `seq` dari `tenant_counters` dalam transaksi yang sama dengan perubahan, agar tidak berlubang. |
 | `tenant_counters` | tenant, `seq` terakhir | |
 
-**Tidak dibuat:** `customers`, `receivable_entries`, tabel stok, `product_outlet_prices`, pengaturan struk, `invoices` dan `subscriptions` (menunggu desain), kolom foto.
+**Tidak dibuat:** `customers`, `receivable_entries`, tabel stok, `product_outlet_prices`, pengaturan struk, `invoices` dan `subscriptions` (menunggu desain).
 
 ### 4.7 Laporan
 
@@ -313,6 +313,12 @@ Tiap irisan berjalan dari UI sampai basis data dan bisa didemokan.
 | 12 | **Ringkasan pemilik di tablet.** Omzet, jumlah transaksi, rata-rata, omzet per jam, produk terlaris, metode pembayaran. | Main: Ringkasan | Angka cocok dengan hitungan tangan dari data uji. Void tidak dihitung. Laba kotor dihapus dari desain (irisan 17). |
 | 13 | **Ringkasan bisnis di HP (Owner).** Hari ini / 7 hari, total, per gerai yang bisa dibuka, "Perlu tindak lanjut". | Owner | Angka dihitung server lintas gerai. Peringatan selisih kas dan jumlah void tertunda muncul sesuai data. Tampil hanya pada lebar HP untuk pemilik. |
 | 14 | **Kesiapan pilot.** Cadangan dan uji pemulihan, pemantauan sinkron, pembatasan laju, uji beban 5.000 transaksi per hari, notifikasi push untuk pemilik (opsional). | Dialog "Permintaan telah dikirim" | Pemulihan dari cadangan berhasil di staging. Uji beban lulus. Kegagalan sinkron di bawah 0,5% pada uji kekacauan. Tanpa push, lencana permintaan void di Riwayat tetap berfungsi. |
+| 15 | **Tarik data lintas perangkat (pull).** Perubahan dari `change_log` (transaksi, keputusan void, audit, shift) ditarik ke perangkat lain. | — (tanpa layar) | Pemilik di tablet lain melihat transaksi, audit, dan keputusan void yang dibuat di perangkat lain; kasir menerima keputusan void. Tanpa duplikasi. |
+| 16 | **Diskon persen.** Kolom persen 0 sampai 100 menggantikan tombol 10%. | Main: keranjang | Hanya angka; server menghitung ulang total. |
+| 17 | **Hapus laba kotor dan harga modal.** | Main: Ringkasan | Kartu laba kotor hilang; kolom harga modal dihapus dari skema dan seed. |
+| 18 | **Baris Riwayat.** Teks item tidak terpotong; status void dan alasan di baris sendiri. | Main: Riwayat | Uji tampilan pesanan 10 item dengan alasan panjang. |
+| 19 | **Omzet bulanan.** 12 bulan tahun berjalan dihitung server; void tidak dihitung. | Main: Ringkasan | Satuan juta rupiah, satu desimal, koma; bulan berjalan ikut bertambah. |
+| 20 | **Kelola menu pemilik.** Daftar, cari, filter, tambah, ubah, Ya/Tidak, foto (JPG/PNG, 2 MB), nonaktifkan; audit; penyimpanan objek. | Main: Menu | Hanya pemilik; harga lama di transaksi lama tidak berubah; katalog kasir diperbarui lewat snapshot. |
 
 ### Menunggu desain (tidak dijadwalkan)
 
@@ -321,7 +327,7 @@ Irisan ini tetap berstatus "menunggu desain" sampai pemilik produk menyediakan d
 | Area | Kebutuhan PRD | Pengganti sementara |
 | --- | --- | --- |
 | Pendaftaran dan onboarding | Daftar, percobaan 14 hari, nama usaha dan satu produk | CLI membuat tenant, gerai, dan pengguna |
-| Produk | CRUD, kategori, foto, tampilan, impor CSV/Excel | CLI atau seed |
+| Produk | Impor CSV/Excel, kelola kategori (kelola menu, foto, nonaktifkan sudah ada: irisan 20) | CLI atau seed |
 | Pengguna dan jadwal | Kelola kasir, jadwal, pembatasan jadwal ketat | CLI |
 | Perangkat | Aktivasi dan pencabutan | Tautan aktivasi lewat CLI; pencabutan lewat CLI |
 | Tagihan | Langganan, pembayaran, pemulihan akun | Belum ada |
@@ -384,6 +390,8 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 | Font dihosting sendiri | Tampilan tidak berubah | Desain memuat font dari CDN; aplikasi harus jalan offline |
 | Layar masuk di lebar < 768 px | Kolom PIN turun di bawah daftar nama (flex-wrap) | Pemilik perlu masuk di HP, sedangkan desain layar masuk hanya untuk tablet |
 | Perangkat belum diaktifkan | Layar kosong, tanpa teks | Tidak ada layar di desain; kegagalan aktivasi hanya di konsol |
+| Kegagalan unggah foto menu (menunggu persetujuan) | "Foto harus berformat JPG atau PNG." bila berkas bukan JPG/PNG | Desain hanya punya "Ukuran foto maksimal 2 MB." |
+| Kegagalan simpan menu (menunggu persetujuan) | "Menu belum tersimpan. Pastikan perangkat online, lalu coba lagi." (offline atau galat server); batas paket memakai pesan server "Batas paket tercapai: maksimal 50 produk." | Edit master data hanya online; desain tidak punya teks kegagalan |
 | Gagal cetak struk (disetujui pemilik produk) | Toast "Struk belum tercetak. Periksa sambungan printer Bluetooth, lalu coba lagi."; label tombol tidak berubah | Desain hanya memodelkan cetak yang selalu berhasil; kegagalan printer nyata harus diberi tahu |
 | Layar Owner tanpa catatan "Data contoh untuk prototipe." | Catatan kaki itu tidak ditampilkan | Teks itu khusus prototipe; angka di aplikasi dihitung dari data nyata (dilaporkan kepada pemilik produk) |
 

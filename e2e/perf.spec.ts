@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const DEV = "http://localhost:5173";
+const DEV = `http://localhost:${process.env.E2E_DEV_PORT ?? 5173}`;
 
 function p95(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);

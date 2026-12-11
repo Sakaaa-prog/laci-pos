@@ -11,7 +11,9 @@ export type AuditAction =
   | "cash_out"
   | "void_request"
   | "void_approve"
-  | "void_reject";
+  | "void_reject"
+  | "menu_create"
+  | "menu_update";
 
 export type AuditMeta = Record<string, string | number | null | undefined>;
 
@@ -37,5 +39,9 @@ export function auditText(action: AuditAction, m: AuditMeta = {}): string {
       return `Menyetujui void ${m.receipt} (${formatRupiah(Number(m.total))}), alasan: ${m.reason}`;
     case "void_reject":
       return `Menolak void ${m.receipt}, transaksi tetap aktif`;
+    case "menu_create":
+      return `Menu ditambah: ${m.name}, ${formatRupiah(Number(m.price))}, kategori ${m.category}`;
+    case "menu_update":
+      return `Menu ${m.name} diubah: ${m.changes ? m.changes : "tanpa perubahan"}`;
   }
 }

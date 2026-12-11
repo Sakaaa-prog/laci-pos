@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { activateDevice, login, waitForServiceWorker } from "./helpers";
+import { activateDevice, API, login, waitForServiceWorker } from "./helpers";
 
-const stats = async () => (await (await fetch("http://localhost:8787/__dev/stats")).json()) as { transactions: number; shifts: number; audit: number; payments: number };
+const stats = async () => (await (await fetch(`${API}/__dev/stats`)).json()) as { transactions: number; shifts: number; audit: number; payments: number };
 
 async function openShiftAs(page: Page, name: string, pin: string) {
   await login(page, name, pin);
@@ -164,7 +164,7 @@ test("cari, kategori, tampilan ringkas, diskon persen, tahan dan panggil pesanan
   await expect(page.getByText("Keranjang kosong.")).toBeVisible();
 });
 
-const lastPayments = async () => ((await (await fetch("http://localhost:8787/__dev/stats")).json()) as { lastPayments: { method: string; reference: string | null; provider_ref: string | null }[] }).lastPayments;
+const lastPayments = async () => ((await (await fetch(`${API}/__dev/stats`)).json()) as { lastPayments: { method: string; reference: string | null; provider_ref: string | null }[] }).lastPayments;
 
 async function toPay(page: Page, product: RegExp, total: string) {
   await page.getByRole("button", { name: product }).click();
@@ -262,7 +262,7 @@ test("shift lengkap: ringkasan kas, kas masuk dan keluar, tutup shift dengan sel
 
   // server menyimpan hitungan yang sama
   await expect
-    .poll(async () => ((await (await fetch("http://localhost:8787/__dev/stats")).json()) as { lastClosed: { expected_cash: number; counted_cash: number } | null }).lastClosed, { timeout: 30_000 })
+    .poll(async () => ((await (await fetch(`${API}/__dev/stats`)).json()) as { lastClosed: { expected_cash: number; counted_cash: number } | null }).lastClosed, { timeout: 30_000 })
     .toEqual({ expected_cash: 238000, counted_cash: 230000 });
 
   // pemilik melihat daftar shift
@@ -440,7 +440,7 @@ test("audit: pemilik melihat log hari ini, terbaru di atas, dan kasir tidak puny
   await page.getByRole("button", { name: "Keluar" }).click();
   await login(page, "Hendra Wijaya", "9999");
   await page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Audit" }).click();
-  await expect(page.getByText("Login, shift, kas, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.")).toBeVisible();
+  await expect(page.getByText("Login, shift, kas, perubahan menu, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.")).toBeVisible();
   const lines = page.locator("div.grid-cols-\\[64px_160px_minmax\\(0\\,1fr\\)\\]");
   await expect(lines.first()).toContainText("Hendra Wijaya");
   await expect(lines.first()).toContainText("Login berhasil");

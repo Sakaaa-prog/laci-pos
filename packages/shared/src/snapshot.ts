@@ -31,6 +31,8 @@ export const snapshotSchema = z.object({
       barcode: z.string().nullable(),
       sku: z.string().nullable(),
       sort: z.number().int(),
+      /** Alamat foto menu (relatif terhadap server API) atau null. */
+      photoUrl: z.string().nullable().default(null),
     }),
   ),
   modifierGroups: z.array(z.object({ id, name: z.string(), selection: z.enum(["single", "multi"]), required: z.boolean(), sort: z.number().int() })),

@@ -1,7 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 
+/** Port server uji dapat diganti lewat E2E_API_PORT agar tidak bentrok dengan server dev yang sedang berjalan. */
+export const API = `http://localhost:${process.env.E2E_API_PORT ?? 8787}`;
+
 export async function linkToken(kind: "register" | "owner" = "register"): Promise<string> {
-  const r = await fetch(`http://localhost:8787/__dev/link?kind=${kind}`, { method: "POST" });
+  const r = await fetch(`${API}/__dev/link?kind=${kind}`, { method: "POST" });
   return ((await r.json()) as { token: string }).token;
 }
 

@@ -8,6 +8,7 @@ import { kickSync } from "../../sync/runner";
 import { addLine, cartCount, changeQty, type CartLine, type ModifierGroupView } from "./cart";
 import { DoneDialog } from "./DoneDialog";
 import { styleFor } from "./icons";
+import { mediaSrc } from "../menu/media";
 import { ModifierSheet } from "./ModifierSheet";
 import { PayDialog } from "./PayDialog";
 import { createSale, receiptLabel } from "./sales";
@@ -94,8 +95,8 @@ export function JualScreen({ shift, tenantName, timeZone, registerCode, register
             return (
               <button key={p.id} onClick={() => tap(p)} className={`tile relative box-border flex flex-col overflow-hidden rounded-xl border bg-white text-left ${photos ? "h-[148px]" : "h-[84px]"} ${n ? "border-accent" : "border-line"}`}>
                 {photos && (
-                  <span className="flex h-[68px] flex-none items-center justify-center" style={{ background: st.tint, color: st.ink }}>
-                    {st.icon}
+                  <span className="flex h-[68px] flex-none items-center justify-center overflow-hidden" style={{ background: st.tint, color: st.ink }}>
+                    {p.photoUrl ? <img src={mediaSrc(p.photoUrl)} alt="" className="block h-full w-full object-cover" /> : st.icon}
                   </span>
                 )}
                 <span className="flex flex-1 flex-col justify-between px-3 py-2.5">
