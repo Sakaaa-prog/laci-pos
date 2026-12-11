@@ -4,6 +4,7 @@ import { db, type ShiftRow } from "../db/schema";
 import { LoginScreen } from "../features/login/LoginScreen";
 import { logout } from "../features/login/auth";
 import { JualScreen } from "../features/jual/JualScreen";
+import { RiwayatScreen } from "../features/riwayat/RiwayatScreen";
 import { ShiftScreen } from "../features/shift/ShiftScreen";
 import { cashierShiftLine } from "../features/shift/shift";
 import { kickSync } from "../sync/runner";
@@ -57,6 +58,7 @@ function Root() {
   let body: React.ReactNode = <div data-screen={screen} className="min-h-0 flex-1" />;
   if (cashierOnPhone) body = <p className="p-6 text-muted">{WIDE_ONLY}</p>;
   else if (screen === "jual" && user.role === "cashier") body = <JualScreen shift={myShift} timeZone={timeZone} registerCode={meta.register?.code ?? ""} registerCount={registerCount} />;
+  else if (screen === "riwayat") body = <RiwayatScreen timeZone={timeZone} tenantName={tenantName} registerCode={meta.register?.code ?? ""} registerCount={registerCount} />;
   else if (screen === "shift") body = <ShiftScreen user={user} registerId={meta.register?.id ?? null} myShift={myShift} otherShift={otherShift} timeZone={timeZone} />;
 
   return (

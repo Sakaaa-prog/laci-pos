@@ -268,3 +268,53 @@ test("shift lengkap: ringkasan kas, kas masuk dan keluar, tutup shift dengan sel
   await expect(page.getByText("Kurang Rp8.000")).toBeVisible();
   await expect(page.getByText("Ditutup")).toBeVisible();
 });
+
+test("riwayat: baris terbaru di atas, filter, struk dengan harga saat transaksi, kasir hanya miliknya", async ({ page }) => {
+  await openShiftAs(page, "Dimas Pratama", "1111");
+  await toPay(page, /Es Teh Manis/, "Rp8.000");
+  await page.getByRole("button", { name: "Uang pas" }).click();
+  await page.getByRole("button", { name: "Terima tunai" }).click();
+  await page.getByRole("button", { name: "Transaksi baru" }).click();
+  await toPay(page, /Air Mineral/, "Rp5.000");
+  await page.getByRole("button", { name: "Debit", exact: true }).click();
+  await page.getByLabel("Nomor referensi atau 4 digit akhir kartu").fill("4821");
+  await page.getByRole("button", { name: "Pembayaran debit disetujui" }).click();
+  await page.getByRole("button", { name: "Transaksi baru" }).click();
+
+  const nav = page.getByRole("navigation", { name: "Menu utama" });
+  await nav.getByRole("button", { name: "Riwayat" }).click();
+  await expect(page.getByText("Transaksi atas nama Dimas Pratama · 2 transaksi ditampilkan")).toBeVisible();
+  const rows = page.locator("div.min-h-\\[52px\\]");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("1× Air Mineral");
+  await expect(rows.first()).toContainText("Debit");
+  await expect(rows.nth(1)).toContainText("1× Es Teh Manis");
+
+  await page.getByRole("button", { name: "Tunai", exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByText("· 1 transaksi ditampilkan")).toBeVisible();
+  await page.getByRole("button", { name: "Void", exact: true }).click();
+  await expect(page.getByText("Tidak ada transaksi untuk filter ini.")).toBeVisible();
+  await page.getByRole("button", { name: "Non-tunai" }).click();
+  await rows.first().getByRole("button", { name: "Lihat struk" }).click();
+  const struk = page.getByRole("dialog", { name: "Struk transaksi" });
+  await expect(struk).toContainText("KEDAI PELITA");
+  await expect(struk).toContainText("Kasir: Dimas Pratama");
+  await expect(struk).toContainText("1 x Rp5.000");
+  await expect(struk).toContainText("TOTAL");
+  await expect(struk).toContainText("DEBIT");
+  await expect(struk).toContainText("Ref: 4821");
+  await expect(struk).toContainText("Terima kasih");
+  await struk.getByRole("button", { name: "Tutup" }).click();
+
+  // kasir lain tidak melihat transaksi Dimas; pemilik melihat semuanya
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await login(page, "Rina Lestari", "2222");
+  await nav.getByRole("button", { name: "Riwayat" }).click();
+  await expect(page.getByText("Transaksi atas nama Rina Lestari · 0 transaksi ditampilkan")).toBeVisible();
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await login(page, "Hendra Wijaya", "9999");
+  await nav.getByRole("button", { name: "Riwayat" }).click();
+  await expect(page.getByText(/Seluruh kasir · \d+ transaksi ditampilkan/)).toBeVisible();
+  await expect(rows.first()).toContainText("1× Air Mineral");
+});
