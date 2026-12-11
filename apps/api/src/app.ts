@@ -16,6 +16,7 @@ import { MemoryObjectStorage, type ObjectStorage } from "./storage/objectStorage
 import { AUTH_HEADER, pinLoginRequestSchema, pushSubscribeRequestSchema } from "@laci/shared";
 import { createLimiter, rateLimit } from "./lib/rateLimit";
 import { newMetrics, recordPush, renderMetrics } from "./lib/metrics";
+import type { Lifecycle } from "./lib/shutdown";
 import { createNotifier, PushError, removeSubscription, saveSubscription, type PushSender } from "./modules/notify";
 
 export interface AppDeps {
@@ -29,12 +30,29 @@ export interface AppDeps {
   push?: { sender: PushSender; publicKey: string; /** Jendela anti-banjir per gerai (bawaan 10 dtk). */ windowMs?: number };
   /** Bila diisi, `/ops/metrics` aktif dan menuntut `Authorization: Bearer <token>`. */
   opsToken?: string;
+  /** Catat satu baris JSON per permintaan (metode, jalur tanpa query, status, durasi, ID permintaan). Tanpa isi, header, PIN, atau token. */
+  requestLog?: boolean;
+  /** Keadaan penutupan server; bila `shuttingDown`, `/health/ready` menjawab 503. */
+  lifecycle?: Lifecycle;
 }
 
-type Env = { Variables: { device: DeviceContext } };
+type Env = { Variables: { device: DeviceContext; reqId: string } };
+
+/** ID permintaan dari klien dipakai hanya bila bentuknya aman (huruf, angka, titik, garis); selain itu dibuat baru. */
+const SAFE_REQUEST_ID = /^[A-Za-z0-9_.-]{8,64}$/;
 
 export function createApp(deps: AppDeps) {
   const app = new Hono<Env>();
+  // ID permintaan: dibawa balik di header X-Request-Id dan dicatat di log (satu baris JSON per permintaan bila `requestLog`).
+  app.use("*", async (c, next) => {
+    const incoming = c.req.header("X-Request-Id");
+    const id = incoming && SAFE_REQUEST_ID.test(incoming) ? incoming : crypto.randomUUID();
+    c.set("reqId", id);
+    const t0 = performance.now();
+    await next();
+    c.res.headers.set("X-Request-Id", id);
+    if (deps.requestLog) console.log(JSON.stringify({ ts: new Date().toISOString(), evt: "http.request", id, method: c.req.method, path: c.req.path, status: c.res.status, ms: Math.round(performance.now() - t0) }));
+  });
   // Header keamanan untuk semua jawaban API (JSON dan gambar). CSP menutup apa pun yang mungkin dirender dari jawaban.
   app.use("*", async (c, next) => {
     await next();
@@ -48,15 +66,26 @@ export function createApp(deps: AppDeps) {
   // Di luar produksi bawaannya terbuka untuk memudahkan pengembangan.
   const allowed = (process.env.CORS_ORIGIN ?? "").split(",").map((o) => o.trim()).filter(Boolean);
   const devOpen = process.env.NODE_ENV !== "production" && allowed.length === 0;
-  app.use("*", cors({ origin: (origin) => (devOpen ? "*" : allowed.includes(origin) ? origin : ""), allowHeaders: ["Authorization", "Content-Type", AUTH_HEADER] }));
+  app.use("*", cors({ origin: (origin) => (devOpen ? "*" : allowed.includes(origin) ? origin : ""), allowHeaders: ["Authorization", "Content-Type", AUTH_HEADER, "X-Request-Id"], exposeHeaders: ["X-Request-Id"] }));
   // Batas ukuran isi permintaan (foto menu maksimal 2 MB ditambah selubung formulir; mutasi sinkron jauh lebih kecil).
   app.use("*", bodyLimit({ maxSize: 3 * 1024 * 1024, onError: (c) => c.json({ error: "payload_too_large" }, 413) }));
   // Galat tak terduga: catat tanpa isi permintaan (tidak ada PIN, hash, atau token di log) dan jawab generik.
   app.onError((e, c) => {
-    console.error(JSON.stringify({ evt: "http.error", method: c.req.method, path: new URL(c.req.url).pathname, name: e instanceof Error ? e.name : "Error" }));
+    console.error(JSON.stringify({ ts: new Date().toISOString(), evt: "http.error", id: c.get("reqId"), method: c.req.method, path: new URL(c.req.url).pathname, name: e instanceof Error ? e.name : "Error" }));
     return c.json({ error: "server_error" }, 500);
   });
 
+  // Hidup (proses berjalan) berbeda dari siap (basis data terjangkau dan tidak sedang menutup): penyeimbang beban memakai /health/ready.
+  app.get("/health/live", (c) => c.json({ status: "live" }));
+  app.get("/health/ready", async (c) => {
+    if (deps.lifecycle?.shuttingDown) return c.json({ status: "draining", db: null }, 503);
+    try {
+      await Promise.race([deps.db.query("SELECT 1"), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 2000).unref?.())]);
+      return c.json({ status: "ready", db: true });
+    } catch {
+      return c.json({ status: "not_ready", db: false }, 503);
+    }
+  });
   app.get("/health", async (c) => {
     try {
       await deps.db.query("SELECT 1");
@@ -136,13 +165,13 @@ export function createApp(deps: AppDeps) {
       r = await processPush(deps.db, c.get("device"), await c.req.json().catch(() => null), notifier);
     } catch (e) {
       metrics.errors++;
-      console.error(JSON.stringify({ evt: "sync.push.error", device: c.get("device").deviceId, message: e instanceof Error ? e.message : String(e) }));
+      console.error(JSON.stringify({ ts: new Date().toISOString(), evt: "sync.push.error", id: c.get("reqId"), device: c.get("device").deviceId, message: e instanceof Error ? e.message : String(e) }));
       throw e;
     }
     if (!r.ok) return c.json({ error: "invalid" }, 400);
     recordPush(metrics, r.results);
     const rejected = r.results.filter((x) => x.status === "rejected");
-    if (rejected.length) console.warn(JSON.stringify({ evt: "sync.push.rejected", device: c.get("device").deviceId, rejected: rejected.map((x) => x.reason) }));
+    if (rejected.length) console.warn(JSON.stringify({ ts: new Date().toISOString(), evt: "sync.push.rejected", id: c.get("reqId"), device: c.get("device").deviceId, rejected: rejected.map((x) => x.reason) }));
     return c.json({ results: r.results });
   });
   // Tindakan dan data pemilik: wajib token bukti PIN (hasil POST /auth/pin) dengan peran yang sesuai. Token kasir tidak cukup.
