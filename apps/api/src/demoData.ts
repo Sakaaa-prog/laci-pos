@@ -3,7 +3,7 @@
  * Dikirim lewat rute API yang sama dengan klien sungguhan (push dan void/decide), jadi data demo ikut aturan server.
  * Hanya untuk server pengembangan/demo (dev-mem); deterministik (PRNG berbenih) supaya demo selalu sama.
  */
-import { cartTotals } from "@laci/shared";
+import { cartTotals, cashDiff, type AuditAction } from "@laci/shared";
 import type { createApp } from "./app";
 import type { SqlRunner } from "./db/sql";
 import { linkDevice } from "./provisioning";
@@ -58,6 +58,8 @@ export async function seedDemoHistory(db: SqlRunner, app: App, seed: Seeded, opt
   let receiptNo = 0;
   const batch: unknown[] = [];
   const env = (type: string, payload: unknown) => batch.push({ id: crypto.randomUUID(), seq: seq++, type, clientTs: Date.now(), schemaVersion: 1, payload });
+  const audit = (who: { id: string; name: string }, action: AuditAction, meta: Record<string, string | number>, at: number) =>
+    env("audit.log", { id: crypto.randomUUID(), actorId: who.id, actorName: who.name, action, meta, at: Math.floor(at) });
   const flush = async () => {
     for (let i = 0; i < batch.length; i += 90) {
       const res = await post("/sync/push", { mutations: batch.slice(i, i + 90) });
@@ -81,6 +83,8 @@ export async function seedDemoHistory(db: SqlRunner, app: App, seed: Seeded, opt
       const cashier = names[who]!;
       const shiftId = crypto.randomUUID();
       const openingCash = 200_000;
+      audit(cashier, "login", {}, openedAt - 60_000);
+      audit(cashier, "shift_open", { modal: openingCash }, openedAt);
       env("shift.open", { shiftId, registerId: seed.registerId, cashierId: cashier.id, cashierName: cashier.name, label: who === "dimas" ? "Pagi 07:00–15:00" : "Siang 15:00–23:00", openedAt, openingCash });
       const count = Math.round((weekend ? 22 : 14) * (0.7 + rnd() * 0.6));
       let cash = openingCash;
@@ -111,8 +115,10 @@ export async function seedDemoHistory(db: SqlRunner, app: App, seed: Seeded, opt
       if (rnd() < 0.5) {
         env("cash.movement", { id: crypto.randomUUID(), shiftId, registerId: seed.registerId, direction: "out", amount: 25000, note: "Beli es batu", at: Math.floor(openedAt + (limit - openedAt) / 2) });
         cash -= 25000;
+        audit(cashier, "cash_out", { amount: 25000, note: "Beli es batu" }, openedAt + (limit - openedAt) / 2);
       }
       const diff = rnd() < 0.6 ? 0 : pick([-5000, -2000, 3000, 10000]);
+      audit(cashier, "shift_close", { counted: cash + diff, expected: cash, diffText: cashDiff(cash + diff, cash).text }, limit);
       env("shift.close", { shiftId, registerId: seed.registerId, closedAt: Math.floor(limit), countedCash: cash + diff, expectedCash: cash });
     }
   }
@@ -122,6 +128,7 @@ export async function seedDemoHistory(db: SqlRunner, app: App, seed: Seeded, opt
   const candidates = sales.filter((s) => s.no % 7 === 0).slice(-5);
   const reasons = ["Salah input", "Pelanggan membatalkan", "Retur barang", "Salah input", "Pelanggan membatalkan"];
   const requests = candidates.map((s, i) => ({ s, id: crypto.randomUUID(), reason: reasons[i]! }));
+  for (const q of requests) audit(names[q.s.cashier]!, "void_request", { receipt: `#${q.s.no}`, reason: q.reason }, now - 3_600_000);
   for (const q of requests) env("void.request", { id: q.id, transactionId: q.s.id, reason: q.reason, requestedBy: names[q.s.cashier]!.id, requestedByName: names[q.s.cashier]!.name, at: now - 3_600_000 });
   await flush();
   const pin = await app.request("/auth/pin", { method: "POST", headers: { Authorization: `Bearer ${device}`, "Content-Type": "application/json" }, body: JSON.stringify({ userId: seed.users.hendra, pin: "9999" }) });

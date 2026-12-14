@@ -8,7 +8,7 @@ export function RecoveryCodeDialog({ code, onDone }: { code: string; onDone: () 
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(27,36,33,.5)]">
       <div role="dialog" aria-label="Kode pemulihan baru" className="flex w-[500px] max-w-[calc(100vw-24px)] flex-col gap-3.5 rounded-2xl bg-white p-7">
         <div className="font-display text-[22px] font-bold">Kode pemulihan baru</div>
-        <div className="rounded-xl bg-chip p-[18px] text-center font-mono text-[30px] font-bold tracking-[2px]">{code}</div>
+        <div className="rounded-xl bg-chip p-[18px] text-center font-['Courier_New',monospace] text-[30px] font-bold tracking-[2px]">{code}</div>
         <div className="text-sm text-muted">Catat atau cetak kode ini dan simpan di tempat aman. Kode hanya ditampilkan sekali dan tidak dapat dilihat lagi. Kode lama sudah tidak berlaku.</div>
         <div className="flex gap-2.5">
           <button

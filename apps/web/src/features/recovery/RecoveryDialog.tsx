@@ -5,7 +5,7 @@ import { apiFor } from "../../sync/device";
 import { countdown } from "../login/auth";
 import { getRecoveryLock, setRecoveryLock, submitRecovery } from "./recovery";
 
-const field = "box-border h-12 rounded-[10px] border border-control px-3.5 text-ink";
+const field = "box-border h-12 w-full min-w-0 rounded-[10px] border border-control px-3.5 text-ink";
 
 /** Dialog "Pulihkan akses pemilik" (Main.dc.html): kode pemulihan + PIN baru. Percobaan dibatasi dan dihitung server; hitung mundur kunci tampil di sini. */
 export function RecoveryDialog({ onCancel, onDone }: { onCancel: () => void; onDone: () => void }) {
@@ -63,11 +63,11 @@ export function RecoveryDialog({ onCancel, onDone }: { onCancel: () => void; onD
           <input id="rcode" placeholder="XXXX-XXXX-XXXX" autoComplete="off" value={code} onChange={(e) => { setCode(formatRecoveryCode(e.target.value)); if (!locked) setErr(""); }} disabled={locked} className={`${field} num text-lg tracking-[1px]`} />
         </div>
         <div className="flex gap-4">
-          <div className="flex flex-1 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <label htmlFor="rpin" className="text-sm font-semibold">PIN baru</label>
             <input id="rpin" type="password" inputMode="numeric" maxLength={4} autoComplete="off" placeholder="4 digit" value={pin} onChange={(e) => { setPin(digits(e.target.value)); if (!locked) setErr(""); }} disabled={locked} className={`${field} num`} />
           </div>
-          <div className="flex flex-1 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <label htmlFor="rpin2" className="text-sm font-semibold">Ulangi PIN</label>
             <input id="rpin2" type="password" inputMode="numeric" maxLength={4} autoComplete="off" placeholder="4 digit" value={pin2} onChange={(e) => { setPin2(digits(e.target.value)); if (!locked) setErr(""); }} disabled={locked} className={`${field} num`} />
           </div>

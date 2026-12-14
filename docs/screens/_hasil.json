@@ -1,0 +1,36 @@
+{
+  "done": [
+    "01-login-tablet",
+    "02-login-pilih-pemilik",
+    "03-lupa-pin-dialog",
+    "10-pemilik-ringkasan",
+    "11-pemilik-menu",
+    "12-pemilik-menu-form",
+    "13-pemilik-pengguna",
+    "14-pemilik-audit",
+    "15-pemilik-riwayat",
+    "16-pemilik-pengaturan-kosong",
+    "17-pemilik-pengaturan-terisi",
+    "18-pemilik-kode-pemulihan",
+    "20-kasir-buka-shift",
+    "21-kasir-jual-kosong",
+    "22-kasir-modifier-dialog",
+    "23-kasir-keranjang",
+    "24-bayar-tunai",
+    "25-bayar-qris",
+    "26-bayar-transfer",
+    "27-bayar-debit",
+    "28-bayar-berhasil",
+    "29-kasir-riwayat",
+    "31-kasir-shift",
+    "32-kasir-offline",
+    "40-hp-login",
+    "41-hp-ringkasan",
+    "42-hp-ringkasan-7hari",
+    "43-hp-void-pin",
+    "44-hp-penuh"
+  ],
+  "failed": [
+    "30-kasir-riwayat-rincian: TimeoutError: locator.click: Timeout 8000ms exceeded."
+  ]
+}
