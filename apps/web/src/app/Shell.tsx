@@ -44,14 +44,15 @@ export function Shell({ tenantName, timeZone, shiftLine, pending, onLogout, show
         </nav>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 flex-none items-center justify-between border-b border-line bg-white px-6">
-          <div>
-            <h1 className="m-0 text-base font-bold">{tenantName}</h1>
-            <div className="text-[13px] text-muted">{shiftLine}</div>
+        <header className={`flex h-16 flex-none items-center justify-between gap-3 border-b border-line bg-white ${showNav ? "px-6" : "px-4"}`}>
+          <div className="min-w-0">
+            <h1 className="m-0 truncate text-base font-bold">{tenantName}</h1>
+            <div className="truncate text-[13px] text-muted">{shiftLine}</div>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="num text-sm text-muted">{formatDateTimeLabel(now, timeZone)}</span>
-            <NetStatus pending={pending} />
+          <div className="flex flex-none items-center gap-3">
+            {/* Di HP pemilik tanggal dan pil jaringan sudah ada di layar Owner; header cukup nama dan tombol Keluar. */}
+            {showNav && <span className="num text-sm text-muted">{formatDateTimeLabel(now, timeZone)}</span>}
+            {showNav && <NetStatus pending={pending} />}
             <button onClick={onLogout} className="ghost h-11 rounded-[10px] border border-control px-3.5 text-sm font-semibold">
               Keluar
             </button>
