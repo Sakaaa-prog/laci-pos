@@ -6,7 +6,7 @@ import { ApiError } from "../../sync/api";
 import { useToast } from "../../ui/Toast";
 import { styleFor } from "../jual/icons";
 import { mediaSrc } from "./media";
-import { checkPhoto, errorText, filterMenu, formFromItem, newForm, SAVE_FAILED, validateForm, type MenuForm } from "./menu";
+import { checkPhoto, DELETE_FAILED, DELETE_SOLD, errorText, filterMenu, formFromItem, newForm, SAVE_FAILED, validateForm, type MenuForm } from "./menu";
 
 const CATS = ["Semua", "Kopi", "Non-kopi", "Makanan", "Camilan"];
 const NO_LIST: MenuList = { categories: [], items: [] };
@@ -27,6 +27,7 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
   const [form, setForm] = useState<MenuForm | null>(null);
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
   const preview = useRef<string | null>(null);
 
   useEffect(() => {
@@ -56,17 +57,20 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
     revoke();
     setForm(null);
     setErr("");
+    setConfirmDel(false);
   };
   // Aksesibilitas: tombol Escape menutup formulir (sama dengan ketukan di area gelap).
   const open = !!form;
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key !== "Escape") return;
+      if (confirmDel) setConfirmDel(false);
+      else close();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, confirmDel]); // eslint-disable-line react-hooks/exhaustive-deps
   const patch = (p: Partial<MenuForm>) => {
     setForm((f) => (f ? { ...f, ...p } : f));
     setErr("");
@@ -101,6 +105,29 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
       toast("Menu disimpan.");
     } catch (e) {
       setErr(e instanceof ApiError ? errorText(e.code) : SAVE_FAILED);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deletable = !!form?.id && !!list.items.find((i) => i.id === form.id)?.deletable;
+  // Tambahan di luar desain (ARCHITECTURE 9.3): hapus menu yang belum pernah terjual, hanya online.
+  const remove = async () => {
+    if (!form?.id || saving) return;
+    setSaving(true);
+    try {
+      const api = apiFor(db);
+      const res = await api.menuDelete(form.id, crypto.randomUUID());
+      await db.audit.put({ id: res.audit.id, at: res.audit.at, actorId: res.audit.actorId, actorName: res.audit.actorName, action: res.audit.action, meta: res.audit.meta });
+      const next = { ...list, items: list.items.filter((i) => i.id !== res.id) };
+      setList(next);
+      await db.meta.put({ key: "menuList", value: next });
+      void refreshSnapshot(db, api);
+      close();
+      toast("Menu dihapus.");
+    } catch (e) {
+      setConfirmDel(false);
+      setErr(e instanceof ApiError && e.code === "menu_sold" ? DELETE_SOLD : DELETE_FAILED);
     } finally {
       setSaving(false);
     }
@@ -191,6 +218,11 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
               <YesNo title="Tampil di layar Jual" value={form.active} onChange={(v) => patch({ active: v })} />
             </div>
             <div className="min-h-[18px] text-[13px] font-semibold text-danger">{err}</div>
+            {deletable && (
+              <button onClick={() => { setErr(""); setConfirmDel(true); }} disabled={saving} className="ghost h-11 rounded-xl border border-danger font-semibold text-danger">
+                Hapus menu
+              </button>
+            )}
             <div className="flex gap-2.5">
               <button onClick={close} className="ghost h-[52px] w-[120px] rounded-xl border border-control font-semibold">
                 Batal
@@ -200,6 +232,23 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
               </button>
             </div>
           </div>
+          {confirmDel && (
+            <div className="absolute inset-0 z-50 flex items-center justify-center">
+              <button aria-label="Batal hapus menu" onClick={() => setConfirmDel(false)} className="absolute inset-0 bg-[rgba(27,36,33,.5)]" />
+              <div role="alertdialog" aria-modal="true" aria-label="Hapus menu" className="relative flex w-[420px] flex-col gap-3 rounded-2xl bg-white p-6">
+                <div className="font-display text-xl font-bold">Hapus menu?</div>
+                <div className="text-sm text-muted">{form.name.trim() || "Menu ini"} akan dihapus dari daftar menu dan layar Jual. Menu yang sudah terhapus tidak dapat dikembalikan. Penghapusan tercatat di log audit.</div>
+                <div className="flex gap-2.5">
+                  <button onClick={() => setConfirmDel(false)} className="ghost h-[52px] flex-1 rounded-xl border border-control font-semibold">
+                    Batal
+                  </button>
+                  <button onClick={remove} disabled={saving} className="h-[52px] flex-1 rounded-xl bg-danger text-base font-bold text-white">
+                    Ya, hapus
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

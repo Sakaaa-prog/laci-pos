@@ -14,6 +14,7 @@ export type AuditAction =
   | "void_reject"
   | "menu_create"
   | "menu_update"
+  | "menu_delete"
   | "user_create"
   | "user_update"
   | "pin_unlock"
@@ -51,6 +52,8 @@ export function auditText(action: AuditAction, m: AuditMeta = {}): string {
       return `Menu ditambah: ${m.name}, ${formatRupiah(Number(m.price))}, kategori ${m.category}`;
     case "menu_update":
       return `Menu ${m.name} diubah: ${m.changes ? m.changes : "tanpa perubahan"}`;
+    case "menu_delete":
+      return `Menu dihapus: ${m.name}, ${formatRupiah(Number(m.price))}, kategori ${m.category}`;
     case "user_create":
       return `Pengguna ditambah: ${m.name} (${m.role}, ${m.schedule})`;
     case "user_update":

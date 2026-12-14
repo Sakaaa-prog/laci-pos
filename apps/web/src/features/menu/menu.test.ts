@@ -4,7 +4,7 @@ import { navFor } from "../../app/Shell";
 import { checkPhoto, errorText, filterMenu, formFromItem, newForm, validateForm } from "./menu";
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
-const item = (n: number, name: string, category: string, over: Partial<MenuItem> = {}): MenuItem => ({ id: id(n), name, categoryId: id(9), category, price: 10_000, active: true, hasModifiers: false, photoUrl: null, ...over });
+const item = (n: number, name: string, category: string, over: Partial<MenuItem> = {}): MenuItem => ({ id: id(n), name, categoryId: id(9), category, price: 10_000, active: true, hasModifiers: false, photoUrl: null, deletable: false, ...over });
 const items = [item(1, "Kopi Susu", "Kopi"), item(2, "Americano", "Kopi", { active: false }), item(3, "Teh Tarik", "Non-kopi"), item(4, "Croissant", "Makanan")];
 
 describe("daftar kelola menu", () => {

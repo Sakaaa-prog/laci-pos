@@ -8,13 +8,14 @@ const uuid = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padSt
 const LIST: MenuList = {
   categories: [{ id: uuid(1), name: "Kopi", sort: 0 }, { id: uuid(2), name: "Non-kopi", sort: 1 }, { id: uuid(3), name: "Makanan", sort: 2 }, { id: uuid(4), name: "Camilan", sort: 3 }],
   items: [
-    { id: uuid(11), name: "Kopi Susu", categoryId: uuid(1), category: "Kopi", price: 22000, active: true, hasModifiers: true, photoUrl: null },
-    { id: uuid(12), name: "Teh Tarik", categoryId: uuid(2), category: "Non-kopi", price: 15000, active: false, hasModifiers: false, photoUrl: "/media/t/x.jpg" },
+    { id: uuid(11), name: "Kopi Susu", categoryId: uuid(1), category: "Kopi", price: 22000, active: true, hasModifiers: true, photoUrl: null, deletable: true },
+    { id: uuid(12), name: "Teh Tarik", categoryId: uuid(2), category: "Non-kopi", price: 15000, active: false, hasModifiers: false, photoUrl: "/media/t/x.jpg", deletable: false },
   ],
 };
 const menuList = vi.fn();
 const menuSave = vi.fn();
-vi.mock("../../sync/device", () => ({ apiFor: () => ({ menuList, menuSave }), refreshSnapshot: vi.fn(async () => "updated") }));
+const menuDelete = vi.fn();
+vi.mock("../../sync/device", () => ({ apiFor: () => ({ menuList, menuSave, menuDelete }), refreshSnapshot: vi.fn(async () => "updated") }));
 
 import { db } from "../../db/schema";
 import { ToastProvider } from "../../ui/Toast";
@@ -31,6 +32,7 @@ const open = () =>
 beforeEach(async () => {
   menuList.mockReset().mockResolvedValue(LIST);
   menuSave.mockReset();
+  menuDelete.mockReset();
   await db.audit.clear();
   await db.meta.clear();
 });
@@ -128,5 +130,37 @@ describe("layar Kelola menu", () => {
     fireEvent.click(within(dlg).getByRole("button", { name: "Simpan menu" }));
     await waitFor(() => expect(menuSave).toHaveBeenCalled());
     expect((menuSave.mock.calls[0] as [MenuInput])[0]).toMatchObject({ id: uuid(12), removePhoto: true, active: false });
+  });
+  it("hapus menu: tombol hanya untuk menu yang belum pernah terjual, ada konfirmasi, lalu hilang dari daftar dan tercatat di audit", async () => {
+    menuDelete.mockImplementation(async (id: string, auditId: string) => ({ id, audit: { id: auditId, at: Date.now(), actorId: owner.id, actorName: owner.name, action: "menu_delete", meta: { name: "Kopi Susu", price: 22000, category: "Kopi" } } }));
+    open();
+    await screen.findByText("Kopi Susu");
+    // Menu yang sudah pernah terjual (Teh Tarik): tidak ada tombol hapus.
+    fireEvent.click(screen.getAllByRole("button", { name: "Ubah menu" })[1]!);
+    expect(screen.queryByRole("button", { name: "Hapus menu" })).toBeNull();
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Formulir menu" })).getByRole("button", { name: "Batal" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Ubah menu" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Hapus menu" }));
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Hapus menu" })).getByRole("button", { name: "Batal" }));
+    expect(menuDelete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Hapus menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ya, hapus" }));
+    await waitFor(() => expect(menuDelete).toHaveBeenCalledTimes(1));
+    expect(menuDelete.mock.calls[0]![0]).toBe(uuid(11));
+    await waitFor(() => expect(screen.queryByText("Kopi Susu")).toBeNull());
+    expect((await screen.findByRole("status")).textContent).toBe("Menu dihapus.");
+    const rows = await db.audit.toArray();
+    expect(auditText(rows[0]!.action, rows[0]!.meta)).toBe("Menu dihapus: Kopi Susu, Rp22.000, kategori Kopi");
+  });
+
+  it("hapus menu gagal (offline): menampilkan galat dan menu tetap ada", async () => {
+    menuDelete.mockRejectedValue(new Error("offline"));
+    open();
+    await screen.findByText("Kopi Susu");
+    fireEvent.click(screen.getAllByRole("button", { name: "Ubah menu" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Hapus menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ya, hapus" }));
+    expect(await screen.findByText("Menu belum terhapus. Pastikan perangkat online, lalu coba lagi.")).toBeTruthy();
+    expect(screen.getAllByText("Kopi Susu").length).toBeGreaterThan(0);
   });
 });

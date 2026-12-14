@@ -9,7 +9,7 @@ import { buildMonthlyReport, buildOwnerReport } from "./modules/reports";
 import { pullChanges } from "./modules/pull";
 import { authenticateUser, revokeToken, verifyUserPin, type AuthUser } from "./modules/auth";
 import { decideVoid, VoidError } from "./modules/void";
-import { listMenu, MenuError, saveMenu } from "./modules/menu";
+import { deleteMenu, listMenu, MenuError, saveMenu } from "./modules/menu";
 import { createRecoveryCode, recoverOwnerPin, recoveryStatus, RecoveryError } from "./modules/recovery";
 import { getSettings, saveSettings, SettingsError } from "./modules/settings";
 import { createCashier, unlockUser, updateUser, UserError } from "./modules/users";
@@ -337,6 +337,16 @@ export function createApp(deps: AppDeps) {
       const file = form.photo;
       const photo = file instanceof File && file.size > 0 ? { bytes: new Uint8Array(await file.arrayBuffer()) } : null;
       return c.json(await saveMenu(deps.db, storage, c.get("device"), g.user, data, photo));
+    } catch (e) {
+      return menuFailure(c, e);
+    }
+  });
+  authed.delete("/menu/:id", async (c) => {
+    const g = await gate(c, ["owner"]);
+    if (g.res) return g.res;
+    try {
+      const body = await c.req.json().catch(() => null);
+      return c.json(await deleteMenu(deps.db, storage, c.get("device"), g.user, c.req.param("id"), body));
     } catch (e) {
       return menuFailure(c, e);
     }

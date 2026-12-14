@@ -15,6 +15,8 @@ export const menuItemSchema = z.object({
   /** "Pilihan ukuran, gula, dan tambahan": Ya = produk terhubung ke semua grup pilihan. */
   hasModifiers: z.boolean(),
   photoUrl: z.string().nullable(),
+  /** Menu yang belum pernah terjual boleh dihapus; yang sudah pernah terjual hanya dapat dinonaktifkan. */
+  deletable: z.boolean().default(false),
 });
 export type MenuItem = z.infer<typeof menuItemSchema>;
 
@@ -50,6 +52,23 @@ export const menuSaveResponseSchema = z.object({
   }),
 });
 export type MenuSaveResponse = z.infer<typeof menuSaveResponseSchema>;
+
+/** Hapus menu: hanya `auditId` (dibuat di klien agar pengiriman ulang tidak menggandakan baris audit). */
+export const menuDeleteInputSchema = z.object({ auditId: id });
+export type MenuDeleteInput = z.infer<typeof menuDeleteInputSchema>;
+
+export const menuDeleteResponseSchema = z.object({
+  id,
+  audit: z.object({
+    id,
+    at: z.number(),
+    actorId: id,
+    actorName: z.string(),
+    action: z.literal("menu_delete"),
+    meta: z.record(z.string(), z.union([z.string(), z.number(), z.null()])),
+  }),
+});
+export type MenuDeleteResponse = z.infer<typeof menuDeleteResponseSchema>;
 
 export interface MenuState {
   name: string;

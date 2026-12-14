@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { MENU_PHOTO_MAX_BYTES, menuChanges, menuInputSchema, menuListSchema, menuSaveResponseSchema, type MenuInput, type MenuList, type MenuSaveResponse, type MenuState } from "@laci/shared";
+import { MENU_PHOTO_MAX_BYTES, menuChanges, menuDeleteInputSchema, menuDeleteResponseSchema, menuInputSchema, menuListSchema, menuSaveResponseSchema, type MenuDeleteResponse, type MenuInput, type MenuList, type MenuSaveResponse, type MenuState } from "@laci/shared";
 import { withTenant, type SqlRunner } from "../db/sql";
 import type { ObjectStorage } from "../storage/objectStorage";
 import type { AuthUser } from "./auth";
@@ -8,7 +8,7 @@ import type { DeviceContext } from "./devices";
 /** Galat yang dipetakan ke status HTTP oleh rute. */
 export class MenuError extends Error {
   constructor(
-    readonly status: 400 | 403 | 409 | 413 | 415,
+    readonly status: 400 | 403 | 404 | 409 | 413 | 415,
     readonly code: string,
     message?: string,
   ) {
@@ -21,10 +21,11 @@ type Row = Record<string, unknown>;
 const mediaUrl = (key: unknown) => (key ? `/media/${String(key)}` : null);
 
 const ITEM_SQL = `SELECT p.id, p.name, p.category_id, c.name AS category, p.price, p.active, p.photo_key,
-    EXISTS (SELECT 1 FROM product_modifier_groups m WHERE m.product_id = p.id) AS has_mod
+    EXISTS (SELECT 1 FROM product_modifier_groups m WHERE m.product_id = p.id) AS has_mod,
+    NOT EXISTS (SELECT 1 FROM transaction_items t WHERE t.product_id = p.id) AS deletable
   FROM products p JOIN categories c ON c.id = p.category_id`;
 
-const toItem = (r: Row) => ({ id: r.id, name: r.name, categoryId: r.category_id, category: r.category, price: Number(r.price), active: r.active, hasModifiers: r.has_mod, photoUrl: mediaUrl(r.photo_key) });
+const toItem = (r: Row) => ({ id: r.id, name: r.name, categoryId: r.category_id, category: r.category, price: Number(r.price), active: r.active, hasModifiers: r.has_mod, photoUrl: mediaUrl(r.photo_key), deletable: Boolean(r.deletable) });
 
 export async function listMenu(db: SqlRunner, ctx: DeviceContext, user: AuthUser): Promise<MenuList> {
   if (user.role !== "owner") throw new MenuError(403, "forbidden");
@@ -110,4 +111,36 @@ export async function saveMenu(db: SqlRunner, storage: ObjectStorage, ctx: Devic
     if (newKey) await storage.delete(newKey).catch(() => undefined); // transaksi gagal: jangan tinggalkan foto yatim
     throw e;
   }
+}
+
+/**
+ * Hapus menu oleh pemilik. Hanya menu yang belum pernah terjual: yang sudah pernah terjual ditolak (`menu_sold`) dan cukup dinonaktifkan,
+ * supaya laporan dan struk lama tetap konsisten. Produk, tautan pilihan, jurnal perubahan (op delete), dan audit dalam satu transaksi.
+ */
+export async function deleteMenu(db: SqlRunner, storage: ObjectStorage, ctx: DeviceContext, user: AuthUser, id: string, rawInput: unknown): Promise<MenuDeleteResponse> {
+  if (user.role !== "owner") throw new MenuError(403, "forbidden");
+  const parsed = menuDeleteInputSchema.safeParse(rawInput);
+  if (!parsed.success || !/^[0-9a-f-]{36}$/i.test(id)) throw new MenuError(400, "invalid");
+  const { auditId } = parsed.data;
+
+  let photoToDelete: string | null = null;
+  const result = await withTenant(db, ctx.tenantId, async (tx): Promise<MenuDeleteResponse> => {
+    const row = (await tx.query<Row>(`${ITEM_SQL} WHERE p.id = $1 FOR UPDATE OF p`, [id])).rows[0];
+    if (!row) throw new MenuError(404, "not_found");
+    if (!row.deletable) throw new MenuError(409, "menu_sold");
+
+    await tx.query("DELETE FROM product_modifier_groups WHERE product_id = $1", [id]);
+    await tx.query("DELETE FROM products WHERE id = $1", [id]);
+    if (row.photo_key) photoToDelete = String(row.photo_key);
+
+    const seq = Number((await tx.query<{ seq: number }>("INSERT INTO tenant_counters (tenant_id, seq) VALUES ($1, 1) ON CONFLICT (tenant_id) DO UPDATE SET seq = tenant_counters.seq + 1 RETURNING seq", [ctx.tenantId])).rows[0]!.seq);
+    await tx.query("INSERT INTO change_log (tenant_id, seq, entity, entity_id, op) VALUES ($1,$2,'product',$3,'delete')", [ctx.tenantId, seq, id]);
+
+    const meta = { name: String(row.name), price: Number(row.price), category: String(row.category) };
+    const at = Date.now();
+    await tx.query("INSERT INTO audit_log (id, tenant_id, actor_id, actor_name, action, meta, at, device_id) VALUES ($1,$2,$3,$4,'menu_delete',$5,to_timestamp($6 / 1000.0),$7) ON CONFLICT (id) DO NOTHING", [auditId, ctx.tenantId, user.id, user.name, JSON.stringify(meta), at, ctx.deviceId]);
+    return menuDeleteResponseSchema.parse({ id, audit: { id: auditId, at, actorId: user.id, actorName: user.name, action: "menu_delete", meta } });
+  });
+  if (photoToDelete) await storage.delete(photoToDelete).catch(() => undefined);
+  return result;
 }

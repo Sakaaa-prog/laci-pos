@@ -206,3 +206,57 @@ describe("kelola menu: tanpa batas jumlah menu", () => {
     expect(Number((await q<{ n: number }>("SELECT count(*)::int AS n FROM products WHERE active"))[0]!.n)).toBeGreaterThan(50);
   });
 });
+
+describe("hapus menu", () => {
+  const del = async (id: string, body: unknown = { auditId: uid() }, auth: string | null = ownerAuth) => {
+    const res = await app.request(`/menu/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(auth ? { [AUTH]: auth } : {}) }, body: JSON.stringify(body) });
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+
+  it("menu yang belum pernah terjual terhapus: hilang dari daftar, snapshot, foto, dan tautan pilihan; audit dan jurnal tercatat", async () => {
+    const m = input({ name: "Menu Percobaan Hapus" });
+    expect((await save(m, JPG)).status).toBe(200);
+    const item = menuListSchema.parse((await list()).body).items.find((i) => i.id === m.id)!;
+    expect(item.deletable).toBe(true);
+    const objects = storage.objects.size;
+    const auditId = uid();
+    const r = await del(m.id, { auditId });
+    expect(r.status).toBe(200);
+    expect(auditText("menu_delete", (r.body as { audit: { meta: Record<string, string | number> } }).audit.meta)).toBe("Menu dihapus: Menu Percobaan Hapus, Rp24.000, kategori Kopi");
+    expect(await q("SELECT 1 FROM products WHERE id = $1", [m.id])).toHaveLength(0);
+    expect(await q("SELECT 1 FROM product_modifier_groups WHERE product_id = $1", [m.id])).toHaveLength(0);
+    expect(await q("SELECT 1 FROM audit_log WHERE id = $1 AND action = 'menu_delete'", [auditId])).toHaveLength(1);
+    expect(await q("SELECT op FROM change_log WHERE entity = 'product' AND entity_id = $1 ORDER BY seq DESC LIMIT 1", [m.id])).toEqual([{ op: "delete" }]);
+    expect(storage.objects.size).toBe(objects - 1);
+    expect(menuListSchema.parse((await list()).body).items.some((i) => i.id === m.id)).toBe(false);
+    expect((await snapshot()).products.some((p) => p.id === m.id)).toBe(false);
+    // Nama bebas dipakai lagi.
+    expect((await save(input({ name: "Menu Percobaan Hapus" }))).status).toBe(200);
+  });
+
+  it("menu yang pernah terjual ditolak (409 menu_sold) dan tetap ada", async () => {
+    const m = input({ name: "Menu Sudah Terjual" });
+    await save(m);
+    const shiftId = uid();
+    await push([
+      mut("shift.open", { shiftId, registerId: seed.registerId, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", label: "Pagi", openedAt: Date.now(), openingCash: 0 }),
+      mut("sale.create", { id: uid(), shiftId, registerId: seed.registerId, receiptNo: 77, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", createdAt: Date.now(), discountPercent: 0, subtotal: 24000, discount: 0, total: 24000,
+        items: [{ id: uid(), productId: m.id, name: "Menu Sudah Terjual", detail: "", unitPrice: 24000, qty: 1, lineTotal: 24000, modifiers: [] }], payment: { method: "tunai", amount: 24000, tendered: 24000, reference: null } }),
+    ]);
+    expect(menuListSchema.parse((await list()).body).items.find((i) => i.id === m.id)!.deletable).toBe(false);
+    const r = await del(m.id);
+    expect(r.status).toBe(409);
+    expect(r.body.error).toBe("menu_sold");
+    expect(await q("SELECT 1 FROM products WHERE id = $1", [m.id])).toHaveLength(1);
+  });
+
+  it("kasir ditolak, tanpa bukti PIN ditolak, ID tak dikenal 404, isi tidak valid 400", async () => {
+    const m = input({ name: "Menu Dilindungi" });
+    await save(m);
+    expect((await del(m.id, { auditId: uid() }, cashierAuth)).status).toBe(403);
+    expect((await del(m.id, { auditId: uid() }, null)).status).toBeGreaterThanOrEqual(401);
+    expect((await del(uid())).status).toBe(404);
+    expect((await del(m.id, { auditId: "bukan-uuid" })).status).toBe(400);
+    expect(await q("SELECT 1 FROM products WHERE id = $1", [m.id])).toHaveLength(1);
+  });
+});

@@ -1,4 +1,4 @@
-import { AUTH_HEADER, recoveryCreateResponseSchema, recoveryStatusSchema, type RecoveryCreateResponse, type RecoveryStatus, settingsSaveResponseSchema, type SettingsInput, type SettingsSaveResponse, pushKeyResponseSchema, type PushSubscribeRequest, activateResponseSchema, pinLoginResponseSchema, voidDecideResponseSchema, type PinLoginResponse, type VoidDecideRequest, type VoidDecideResponse, pullResponseSchema, menuListSchema, menuSaveResponseSchema, userSaveResponseSchema, type UserSaveRequest, type UserSaveResponse, monthlyReportSchema, ownerReportSchema, pushResultSchema, snapshotSchema, type ActivateResponse, type MenuInput, type PullResponse, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type Snapshot } from "@laci/shared";
+import { AUTH_HEADER, recoveryCreateResponseSchema, recoveryStatusSchema, type RecoveryCreateResponse, type RecoveryStatus, settingsSaveResponseSchema, type SettingsInput, type SettingsSaveResponse, pushKeyResponseSchema, type PushSubscribeRequest, activateResponseSchema, pinLoginResponseSchema, voidDecideResponseSchema, type PinLoginResponse, type VoidDecideRequest, type VoidDecideResponse, pullResponseSchema, menuListSchema, menuSaveResponseSchema, menuDeleteResponseSchema, type MenuDeleteResponse, userSaveResponseSchema, type UserSaveRequest, type UserSaveResponse, monthlyReportSchema, ownerReportSchema, pushResultSchema, snapshotSchema, type ActivateResponse, type MenuInput, type PullResponse, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type Snapshot } from "@laci/shared";
 
 import { setOnline } from "./connectivity";
 
@@ -51,6 +51,7 @@ export interface Api {
   settingsSave(input: SettingsInput, qris: File | null): Promise<SettingsSaveResponse>;
   /** Simpan menu (tambah atau ubah) beserta foto baru bila ada. Hanya online. */
   menuSave(input: MenuInput, photo: File | null): Promise<MenuSaveResponse>;
+  menuDelete(id: string, auditId: string): Promise<MenuDeleteResponse>;
 }
 
 export function createApi(opts: { baseUrl?: string; getToken: () => Promise<string | undefined>; getAuth?: () => string | undefined; onSessionExpired?: () => void; fetchImpl?: typeof fetch }): Api {
@@ -98,6 +99,7 @@ export function createApi(opts: { baseUrl?: string; getToken: () => Promise<stri
       if (photo) form.set("photo", photo, photo.name);
       return menuSaveResponseSchema.parse(await call("/menu", { method: "POST", body: form }));
     },
+    menuDelete: async (id, auditId) => menuDeleteResponseSchema.parse(await call(`/menu/${id}`, { method: "DELETE", body: JSON.stringify({ auditId }) })),
     pull: async (since) => pullResponseSchema.parse(await call(`/sync/pull?since=${Math.floor(since)}`)),
     monthlyReport: async () => monthlyReportSchema.parse(await call("/reports/monthly")),
     ownerReport: async () => ownerReportSchema.parse(await call("/reports/owner")),
