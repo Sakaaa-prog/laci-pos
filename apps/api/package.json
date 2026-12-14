@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.json",
     "admin": "tsx src/cli/admin.ts",
     "dev:mem": "tsx src/dev-mem.ts",
+    "dev:demo": "DEV_DATA_DIR=../../.data/demo DEMO_HISTORY=1 tsx src/dev-mem.ts",
     "load": "LOAD=1 vitest run src/load.test.ts",
     "vapid": "tsx src/cli/vapid.ts"
   },

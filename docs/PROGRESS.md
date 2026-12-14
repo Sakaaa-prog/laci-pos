@@ -336,3 +336,7 @@ Produk dijual sekali jadi: tanpa paket, tagihan, batas, atau pendaftaran mandiri
 3. `E2E_API_PORT=8801 E2E_WEB_PORT=4801 E2E_DEV_PORT=5801 pnpm e2e --workers=1`.
 4. `pnpm admin` (daftar perintah), lalu uji skenario baru di `docs/UJI-MANUAL.md` ("Uji pengaturan, pembayaran statis, dan pemulihan PIN").
 5. Di server yang sudah ada: `pnpm --filter @laci/api migrate` (menjalankan migrasi 0011 sampai 0014; 0014 menghapus kolom `tenants.plan`, cadangkan basis data dulu).
+
+## Sesi lanjutan: demo siap pakai (A sampai D)
+
+- A selesai (data demo hidup dan persisten): `apps/api/src/demoData.ts` mengisi riwayat 7 hari lewat rute API sungguhan (`/sync/push`, `/void/decide`), deterministik (PRNG berbenih), tes `demoData.test.ts`. `dev-mem` menerima `DEV_DATA_DIR` (PGlite tersimpan di folder; kunci VAPID ikut disimpan agar langganan push tahan restart) dan `DEMO_HISTORY=1`. Perintah baru: `pnpm demo` (API + PWA, mencetak tautan aktivasi) dan `pnpm demo:reset`; data di `.data/demo` (sudah di .gitignore). Keputusan otomatis: uji e2e tetap memakai data memori tanpa riwayat (tidak berubah); riwayat demo memakai tanggal relatif terhadap saat dibuat; pengisian tidak membuat shift terbuka agar demo mulai dengan "Buka shift". Pembungkus ikon desktop (`~/.laci-demo`, di luar repo) kini memakai data persisten sehingga profil jendela tidak perlu diaktifkan ulang setelah server restart.

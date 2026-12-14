@@ -13,9 +13,9 @@ function wrap(q: Q, transaction: SqlRunner["transaction"]): SqlRunner {
   };
 }
 
-/** Postgres sungguhan (WASM) dalam memori untuk uji; mendukung RLS, peran, trigger, dan indeks parsial. */
-export async function createTestDb(): Promise<SqlRunner & { close(): Promise<void> }> {
-  const pg = new PGlite();
+/** Postgres sungguhan (WASM) untuk uji, dalam memori atau (dengan `dataDir`) tersimpan di folder untuk demo; mendukung RLS, peran, trigger, dan indeks parsial. */
+export async function createTestDb(dataDir?: string): Promise<SqlRunner & { close(): Promise<void> }> {
+  const pg = new PGlite(dataDir);
   await pg.waitReady;
   const base = wrap(pg as unknown as Q, (fn) =>
     pg.transaction(async (t) => {

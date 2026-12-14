@@ -17,6 +17,8 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "admin": "pnpm --filter @laci/api admin",
     "dev:api:mem": "pnpm --filter @laci/api dev:mem",
+    "demo": "node scripts/demo.mjs",
+    "demo:reset": "node scripts/demo.mjs --reset",
     "design:parity": "node scripts/design-parity.mjs"
   },
   "devDependencies": {

@@ -2,6 +2,10 @@
 
 Acuan: `docs/design/Main.dc.html` dan `Owner.dc.html`. Bila tampilan atau teks berbeda dari desain, catat sebagai temuan.
 
+## Demo cepat (data tersimpan)
+
+`pnpm demo` menyalakan API demo dan PWA (build) sekaligus, lalu mencetak tautan aktivasi kasir dan pemilik. Data disimpan di `.data/demo` (tidak ikut git) dan berisi riwayat 7 hari: ±200 penjualan dengan semua metode bayar, shift tertutup dengan selisih kecil, kas keluar, serta 5 void (2 disetujui, 1 ditolak, 2 menunggu di HP pemilik), jadi ringkasan pemilik langsung terisi. Data tahan restart; riwayat dihitung relatif terhadap hari pembuatan, jadi setelah beberapa hari jalankan `pnpm demo:reset` lalu `pnpm demo` untuk menyegarkannya. Tidak ada shift terbuka: demo dimulai dengan membuka shift. Setelah mengubah kode web, jalankan `pnpm demo -- --build` (atau hapus `apps/web/dist`) agar PWA dibangun ulang.
+
 ## Persiapan
 
 ```
