@@ -100,8 +100,10 @@ const HANDLERS: Record<string, Handler> = {
         await tx.query("INSERT INTO transaction_item_modifiers (tenant_id, item_id, group_name, option_name, price_delta) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, i.id, mod.groupName, mod.optionName, mod.priceDelta]);
       }
     }
-    await tx.query("INSERT INTO payments (tenant_id, transaction_id, method, amount, tendered, reference, provider_ref) VALUES ($1,$2,$3,$4,$5,$6,$7)", [
-      ctx.tenantId, p.id, p.payment.method, p.payment.amount, p.payment.tendered, p.payment.reference, p.payment.providerRef ?? null,
+    // QRIS statis dikonfirmasi kasir: mutasi lama tanpa `confirmedBy` memakai kasir transaksi.
+    const confirmer = p.payment.method === "qris" ? (p.payment.confirmedBy ?? { id: p.cashierId, name: p.cashierName }) : null;
+    await tx.query("INSERT INTO payments (tenant_id, transaction_id, method, amount, tendered, reference, provider_ref, confirmed_by, confirmed_by_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [
+      ctx.tenantId, p.id, p.payment.method, p.payment.amount, p.payment.tendered, p.payment.reference, p.payment.providerRef ?? null, confirmer?.id ?? null, confirmer?.name ?? null,
     ]);
   },
 

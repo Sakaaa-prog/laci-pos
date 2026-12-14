@@ -82,3 +82,20 @@ export async function seedVoids(voids: { items: { name: string; price: number; q
   const r = await call("/sync/push", device, { mutations });
   if (r.results.some((x: { status: string }) => x.status === "rejected")) throw new Error(`seedVoids ditolak: ${JSON.stringify(r)}`);
 }
+
+/** PNG 1×1 sah untuk menguji unggah gambar QRIS. */
+export const TINY_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+
+/** Pemilik mengatur rekening (BCA 1234567890 a.n. Kedai Pelita) dan, bila diminta, gambar QRIS lewat layar Pengaturan, lalu keluar. */
+export async function configurePayments(page: Page, opts: { qris?: boolean } = {}) {
+  await login(page, "Hendra Wijaya", "9999");
+  await page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Pengaturan" }).click();
+  await page.getByLabel("Bank").fill("BCA");
+  await page.getByLabel("Nomor rekening").fill("1234567890");
+  await page.getByLabel("Atas nama").fill("Kedai Pelita");
+  if (opts.qris) await page.locator("#qrisfile").setInputFiles({ name: "qris.png", mimeType: "image/png", buffer: TINY_PNG });
+  await page.getByRole("button", { name: "Simpan pengaturan" }).click();
+  await expect(page.getByText("Pengaturan disimpan.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await expect(page.getByRole("heading", { name: /^Masuk ke / })).toBeVisible();
+}

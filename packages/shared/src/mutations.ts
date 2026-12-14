@@ -35,7 +35,10 @@ export const salePayloadSchema = z.object({
     amount: rupiah,
     tendered: rupiah.nullable(),
     reference: z.string().nullable(),
+    /** Tidak dipakai lagi (penyedia QRIS dinonaktifkan); tetap diterima agar antrean lama berjalan. */
     providerRef: z.string().nullable().optional(),
+    /** Kasir yang menekan "Dana QRIS telah diterima". Kosong pada mutasi lama: server memakai kasir transaksi. */
+    confirmedBy: z.object({ id, name: z.string() }).nullable().optional(),
   }),
 });
 export type SalePayload = z.infer<typeof salePayloadSchema>;
@@ -120,5 +123,3 @@ export const pushResultSchema = z.object({
 });
 export type PushResult = z.infer<typeof pushResultSchema>["results"][number];
 
-export const qrisChargeSchema = z.object({ providerRef: z.string(), payload: z.string(), expiresAt: z.number() });
-export type QrisCharge = z.infer<typeof qrisChargeSchema>;

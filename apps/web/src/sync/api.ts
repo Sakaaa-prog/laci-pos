@@ -1,4 +1,4 @@
-import { AUTH_HEADER, settingsSaveResponseSchema, type SettingsInput, type SettingsSaveResponse, pushKeyResponseSchema, type PushSubscribeRequest, activateResponseSchema, pinLoginResponseSchema, voidDecideResponseSchema, type PinLoginResponse, type VoidDecideRequest, type VoidDecideResponse, pullResponseSchema, menuListSchema, menuSaveResponseSchema, userSaveResponseSchema, type UserSaveRequest, type UserSaveResponse, monthlyReportSchema, ownerReportSchema, pushResultSchema, qrisChargeSchema, snapshotSchema, type ActivateResponse, type MenuInput, type PullResponse, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type QrisCharge, type Snapshot } from "@laci/shared";
+import { AUTH_HEADER, settingsSaveResponseSchema, type SettingsInput, type SettingsSaveResponse, pushKeyResponseSchema, type PushSubscribeRequest, activateResponseSchema, pinLoginResponseSchema, voidDecideResponseSchema, type PinLoginResponse, type VoidDecideRequest, type VoidDecideResponse, pullResponseSchema, menuListSchema, menuSaveResponseSchema, userSaveResponseSchema, type UserSaveRequest, type UserSaveResponse, monthlyReportSchema, ownerReportSchema, pushResultSchema, snapshotSchema, type ActivateResponse, type MenuInput, type PullResponse, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type Snapshot } from "@laci/shared";
 
 import { setOnline } from "./connectivity";
 
@@ -22,7 +22,6 @@ export interface Api {
   /** `token` dipakai saat aktivasi, sebelum token perangkat tersimpan. */
   snapshot(token?: string): Promise<Snapshot>;
   push(mutations: MutationEnvelope[]): Promise<PushResult[]>;
-  createQris(amount: number): Promise<QrisCharge>;
   ownerReport(): Promise<OwnerReport>;
   monthlyReport(): Promise<MonthlyReport>;
   /** Perubahan fakta gerai sejak `since` (ms jam server); hanya perangkat laci. */
@@ -68,7 +67,6 @@ export function createApi(opts: { baseUrl?: string; getToken: () => Promise<stri
   }
   return {
     activate: async (token) => activateResponseSchema.parse(await call("/devices/activate", { method: "POST", body: JSON.stringify({ token }) })),
-    createQris: async (amount) => qrisChargeSchema.parse(await call("/payments/qris", { method: "POST", body: JSON.stringify({ amount }) })),
     pinLogin: async (userId, pin) => pinLoginResponseSchema.parse(await call("/auth/pin", { method: "POST", body: JSON.stringify({ userId, pin }) })),
     authLogout: async () => void (await call("/auth/logout", { method: "POST", body: "{}" })),
     voidDecide: async (input) => voidDecideResponseSchema.parse(await call("/void/decide", { method: "POST", body: JSON.stringify(input) })),

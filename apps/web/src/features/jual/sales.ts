@@ -8,7 +8,7 @@ export interface NewSale {
   cashier: { id: string; name: string };
   cart: CartLine[];
   discountPercent: number;
-  payment: { method: TxRow["method"]; tendered: number | null; reference: string | null; providerRef?: string | null };
+  payment: { method: TxRow["method"]; tendered: number | null; reference: string | null };
   now?: number;
 }
 
@@ -52,7 +52,7 @@ export async function createSale(db: LaciDB, s: NewSale): Promise<TxRow> {
     await enqueue(db, "sale.create", {
       id: tx.id, shiftId: tx.shiftId, registerId: tx.registerId, receiptNo, cashierId: tx.cashierId, cashierName: tx.cashierName, createdAt,
       discountPercent: tx.discountPercent, subtotal: tx.subtotal, discount: tx.discount, total: tx.total, items: tx.items,
-      payment: { method: tx.method, amount: tx.total, tendered: tx.tendered, reference: tx.reference, providerRef: s.payment.providerRef ?? null },
+      payment: { method: tx.method, amount: tx.total, tendered: tx.tendered, reference: tx.reference, confirmedBy: tx.method === "qris" ? { id: s.cashier.id, name: s.cashier.name } : null },
     });
     return tx;
   });

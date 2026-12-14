@@ -1,16 +1,16 @@
-import { useEffect, useState } from "react";
-import { cashSuggestions, formatRupiah, type QrisCharge } from "@laci/shared";
-import { db } from "../../db/schema";
-import { apiFor } from "../../sync/device";
-import { useConnectivity } from "../../sync/connectivity";
+import { useState } from "react";
+import { cashSuggestions, formatAccountNo, formatRupiah } from "@laci/shared";
 import type { TxRow } from "../../db/schema";
+import { useConnectivity } from "../../sync/connectivity";
+import { useToast } from "../../ui/Toast";
+import { mediaSrc } from "../menu/media";
+import { useStoreSettings } from "../settings/settings";
 
 type Method = TxRow["method"];
 export interface PayResult {
   method: Method;
   tendered: number | null;
   reference: string | null;
-  providerRef: string | null;
 }
 
 const LABEL: Record<Method, string> = { tunai: "Tunai", qris: "QRIS", debit: "Debit", transfer: "Transfer" };
@@ -18,25 +18,8 @@ const CONFIRM: Record<Method, string> = { tunai: "Terima tunai", qris: "Dana QRI
 
 const REF_CFG = (total: number) => ({
   debit: { title: "Pembayaran debit melalui mesin EDC", help: `Proses pembayaran sebesar ${formatRupiah(total)} pada mesin EDC, lalu catat nomor referensi dari slip.`, label: "Nomor referensi atau 4 digit akhir kartu", ph: "Contoh: 4821" },
-  transfer: { title: "Pembayaran transfer bank", help: "Rekening tujuan: BCA 123 456 7890 a.n. Kedai Pelita. Konfirmasi setelah dana tercatat pada mutasi rekening.", label: "Nama pengirim atau nomor referensi", ph: "Contoh: Transfer Bu Maya" },
+  transfer: { title: "Pembayaran transfer bank", help: `Minta pelanggan mentransfer ${formatRupiah(total)} ke rekening di bawah. Konfirmasi setelah dana tercatat pada mutasi rekening.`, label: "Nama pengirim atau nomor referensi", ph: "Contoh: Transfer Bu Maya" },
 });
-
-/** Kisi 17×17 penanda kode QRIS, dihitung seperti di desain. Kode sungguhan datang dari penyedia pada integrasi nyata. */
-function QrGrid({ total, dim }: { total: number; dim: boolean }) {
-  const cells: boolean[] = [];
-  for (let r = 0; r < 17; r++)
-    for (let c = 0; c < 17; c++) {
-      const fr: [number, number] | null = r < 5 && c < 5 ? [r, c] : r < 5 && c >= 12 ? [r, c - 12] : r >= 12 && c < 5 ? [r - 12, c] : null;
-      cells.push(fr ? fr[0] === 0 || fr[0] === 4 || fr[1] === 0 || fr[1] === 4 || (fr[0] === 2 && fr[1] === 2) : (r * 31 + c * 17 + r * c * 13 + total) % 7 < 3);
-    }
-  return (
-    <div className="grid flex-none rounded-[10px] border border-control p-2.5" style={{ gridTemplateColumns: "repeat(17,8px)", gridAutoRows: "8px", opacity: dim ? 0.25 : 1 }} aria-hidden="true">
-      {cells.map((d, i) => (
-        <div key={i} style={{ width: 8, height: 8, background: d ? "#1B2421" : "#fff" }} />
-      ))}
-    </div>
-  );
-}
 
 /** Dialog pembayaran: Tunai, QRIS (hanya online), Debit, dan Transfer. */
 export function PayDialog({ total, onClose, onConfirm }: { total: number; onClose: () => void; onConfirm: (p: PayResult) => void }) {
@@ -44,30 +27,15 @@ export function PayDialog({ total, onClose, onConfirm }: { total: number; onClos
   const [method, setMethod] = useState<Method>("tunai");
   const [cash, setCash] = useState(0);
   const [ref, setRef] = useState("");
-  const [charge, setCharge] = useState<QrisCharge | null>(null);
-  const [tick, setTick] = useState(0);
-
-  // QRIS dibuat lewat server (PaymentProvider); kode berlaku 5 menit lalu dibuat ulang.
-  useEffect(() => {
-    if (method !== "qris" || !online) return;
-    let cancelled = false;
-    apiFor(db)
-      .createQris(total)
-      .then((c) => {
-        if (cancelled) return;
-        setCharge(c);
-        setTimeout(() => !cancelled && setTick((t) => t + 1), Math.max(1000, c.expiresAt - Date.now()));
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [method, online, total, tick]);
+  const toast = useToast();
+  const settings = useStoreSettings();
+  const qrisUrl = settings?.qrisUrl ?? null;
+  const hasRek = !!settings && settings.accountNo !== "" && settings.bank !== "";
 
   const change = cash - total;
   const chg = cash === 0 ? { box: "bg-chip text-muted", label: "Kembalian", value: "—" } : change >= 0 ? { box: "bg-accent-soft text-accent-ink", label: "Kembalian", value: formatRupiah(change) } : { box: "bg-danger-soft text-danger", label: "Kurang bayar", value: formatRupiah(-change) };
   const isRef = method === "debit" || method === "transfer";
-  const disabled = method === "tunai" ? cash < total : method === "qris" ? !online || !charge : isRef ? ref.trim() === "" : false;
+  const disabled = method === "tunai" ? cash < total : method === "qris" ? !qrisUrl : isRef ? ref.trim() === "" : false;
   const cfg = isRef ? REF_CFG(total)[method] : null;
   const pick = (m: Method) => {
     setMethod(m);
@@ -110,17 +78,18 @@ export function PayDialog({ total, onClose, onConfirm }: { total: number; onClos
 
         {method === "qris" && (
           <div className="flex min-h-[230px] items-center gap-5">
-            <QrGrid total={total} dim={!online} />
-            <div className="flex flex-1 flex-col gap-2">
-              {online ? (
-                <>
-                  <div className="font-semibold">Minta pelanggan memindai kode QRIS.</div>
-                  <div className="text-sm text-muted">Kode berlaku 5 menit dan hanya untuk tagihan ini. Konfirmasi setelah dana diterima.</div>
-                </>
-              ) : (
-                <div className="rounded-[10px] bg-warn-soft px-3.5 py-3 font-semibold text-warn">QRIS memerlukan koneksi internet. Perangkat sedang offline; gunakan metode lain.</div>
-              )}
-            </div>
+            {qrisUrl ? (
+              <>
+                <img src={mediaSrc(qrisUrl)} alt="Kode QRIS gerai" className="h-[200px] w-[200px] flex-none rounded-[10px] border border-control bg-white object-contain" />
+                <div className="flex flex-1 flex-col gap-2">
+                  <div className="font-semibold">Minta pelanggan memindai kode QRIS dan memasukkan nominal {formatRupiah(total)}.</div>
+                  <div className="text-sm text-muted">Periksa dana masuk di HP atau aplikasi bank, pastikan nominalnya sama, lalu tekan tombol di bawah.</div>
+                  {!online && <div className="rounded-[10px] bg-warn-soft px-3.5 py-2.5 text-sm font-semibold text-warn">Perangkat sedang offline. Transaksi tersimpan dan disinkronkan saat koneksi tersedia.</div>}
+                </div>
+              </>
+            ) : (
+              <div className="flex-1 rounded-[10px] bg-warn-soft px-3.5 py-3 font-semibold text-warn">QRIS belum diatur. Minta pemilik mengunggah kode QRIS di layar Pengaturan, atau gunakan metode lain.</div>
+            )}
           </div>
         )}
 
@@ -128,6 +97,28 @@ export function PayDialog({ total, onClose, onConfirm }: { total: number; onClos
           <div className="flex min-h-[230px] flex-col gap-3">
             <div className="font-semibold">{cfg.title}</div>
             <div className="text-sm text-muted">{cfg.help}</div>
+            {method === "transfer" &&
+              (hasRek ? (
+                <div className="flex items-center justify-between gap-3 rounded-[10px] bg-chip px-4 py-3">
+                  <div>
+                    <div className="text-[13px] text-muted">
+                      {settings.bank} · a.n. {settings.accountName}
+                    </div>
+                    <div className="num font-display text-[26px] font-bold">{formatAccountNo(settings.accountNo)}</div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(settings.accountNo).catch(() => undefined);
+                      toast("Nomor rekening disalin.");
+                    }}
+                    className="ghost h-11 whitespace-nowrap rounded-[10px] border border-control bg-white px-4 text-sm font-semibold"
+                  >
+                    Salin nomor
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-[10px] bg-warn-soft px-3.5 py-3 text-sm font-semibold text-warn">Rekening belum diatur. Minta pemilik mengisinya di layar Pengaturan.</div>
+              ))}
             <label htmlFor="ref" className="text-sm font-semibold">
               {cfg.label}
             </label>
@@ -141,7 +132,7 @@ export function PayDialog({ total, onClose, onConfirm }: { total: number; onClos
           </button>
           <button
             disabled={disabled}
-            onClick={() => onConfirm({ method, tendered: method === "tunai" ? cash : null, reference: isRef ? ref.trim() : null, providerRef: method === "qris" ? (charge?.providerRef ?? null) : null })}
+            onClick={() => onConfirm({ method, tendered: method === "tunai" ? cash : null, reference: isRef ? ref.trim() : null })}
             className="h-14 flex-1 rounded-xl bg-accent text-[17px] font-bold text-white"
           >
             {CONFIRM[method]}

@@ -1,4 +1,7 @@
 /**
+ * TIDAK DIPAKAI untuk QRIS sejak QRIS statis (gambar QRIS pemilik di Pengaturan, dikonfirmasi manual oleh kasir).
+ * Antarmuka dan penyedia tiruan dipertahankan hanya agar penyedia nyata dapat dipasang nanti; tidak ada rute atau klien yang memanggilnya.
+ *
  * Antarmuka penyedia pembayaran. Mengganti penyedia QRIS hanya berarti mengganti implementasi ini;
  * lapisan HTTP dan klien tidak berubah. Konfirmasi tetap manual oleh kasir ("Dana QRIS telah diterima").
  */

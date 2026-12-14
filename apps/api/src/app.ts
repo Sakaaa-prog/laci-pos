@@ -3,7 +3,6 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import type { SqlRunner } from "./db/sql";
 import { activateDevice, authenticateDevice, type DeviceContext } from "./modules/devices";
-import { MockPaymentProvider, type PaymentProvider } from "./payments/provider";
 import { processPush } from "./modules/push";
 import { buildSnapshot } from "./modules/sync";
 import { buildMonthlyReport, buildOwnerReport } from "./modules/reports";
@@ -22,11 +21,10 @@ import { createNotifier, PushError, removeSubscription, saveSubscription, type P
 
 export interface AppDeps {
   db: SqlRunner;
-  payments?: PaymentProvider;
   /** Penyimpanan objek untuk foto menu (bawaan: memori; server nyata memakai folder lokal atau S3). */
   storage?: ObjectStorage;
-  /** Batas permintaan per menit (bawaan: aktivasi 20 per alamat, perangkat 1200, QRIS 60). Uji dapat memperkecilnya. */
-  limits?: { activatePerMin?: number; devicePerMin?: number; qrisPerMin?: number; pinPerMin?: number; ownerWritePerMin?: number };
+  /** Batas permintaan per menit (bawaan: aktivasi 20 per alamat, perangkat 1200). Uji dapat memperkecilnya. */
+  limits?: { activatePerMin?: number; devicePerMin?: number; pinPerMin?: number; ownerWritePerMin?: number };
   /** Notifikasi push void baru ke HP pemilik/manajer. Tanpa ini fitur mati (rute /push menjawab 404). */
   push?: { sender: PushSender; publicKey: string; /** Jendela anti-banjir per gerai (bawaan 10 dtk). */ windowMs?: number };
   /** Bila diisi, `/ops/metrics` aktif dan menuntut `Authorization: Bearer <token>`. */
@@ -113,7 +111,6 @@ export function createApp(deps: AppDeps) {
   const pinLimiter = createLimiter(lim.pinPerMin ?? 30, 60_000);
   // Tindakan tulis pemilik (pengguna, menu, void, langganan push): lebih ketat daripada batas perangkat umum.
   const ownerWriteLimiter = createLimiter(lim.ownerWritePerMin ?? 120, 60_000);
-  const qrisLimiter = createLimiter(lim.qrisPerMin ?? 60, 60_000);
   const clientIp = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const limited = (mw: ReturnType<typeof rateLimit>): MiddlewareHandler => async (c, next) => {
     let hitLimit = true;
@@ -337,14 +334,6 @@ export function createApp(deps: AppDeps) {
       if (e instanceof SettingsError) return c.json({ error: e.code, message: e.message }, e.status);
       throw e;
     }
-  });
-  authed.post("/payments/qris", limited(rateLimit(qrisLimiter, (c) => (c.get("device") as DeviceContext).deviceId)), async (c) => {
-    const device = c.get("device");
-    if (device.kind !== "register") return c.json({ error: "forbidden" }, 403);
-    const body = (await c.req.json().catch(() => null)) as { amount?: unknown } | null;
-    const amount = body?.amount;
-    if (typeof amount !== "number" || !Number.isInteger(amount) || amount <= 0) return c.json({ error: "invalid" }, 400);
-    return c.json(await (deps.payments ?? new MockPaymentProvider()).createQris({ tenantId: device.tenantId, amount }));
   });
   app.route("/", authed);
 

@@ -47,7 +47,7 @@ export async function refreshSnapshot(db: LaciDB, api: Api): Promise<"updated" |
   try {
     const snap = await api.snapshot();
     await applySnapshot(db, snap);
-    warmPhotos(snap.products);
+    warmPhotos([...snap.products, { photoUrl: snap.settings?.qrisUrl ?? null }]);
     return "updated";
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) {
@@ -58,7 +58,7 @@ export async function refreshSnapshot(db: LaciDB, api: Api): Promise<"updated" |
   }
 }
 
-/** Unduh foto menu di latar belakang (lewat service worker) agar tampil di layar Jual saat offline. Kegagalan diabaikan. */
+/** Unduh foto menu dan gambar QRIS di latar belakang (lewat service worker) agar tampil di layar Jual saat offline. Kegagalan diabaikan. */
 function warmPhotos(products: { photoUrl: string | null }[]) {
   if (typeof fetch !== "function") return;
   const base = import.meta.env?.VITE_API_URL ?? "";
