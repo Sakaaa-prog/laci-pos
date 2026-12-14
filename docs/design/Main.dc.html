@@ -31,7 +31,7 @@ input::placeholder{color:#55625C}
 <div style="width:760px;background:#fff;border:1px solid #D5DBD7;border-radius:16px;display:flex;overflow:hidden">
 <div style="flex:1;padding:28px;display:flex;flex-direction:column;gap:12px;border-right:1px solid #E3E8E5">
 <div>
-<div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:24px">Masuk ke Kedai Pelita</div>
+<div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:24px">Masuk ke {{shopName}}</div>
 <div style="font-size:14px;color:#55625C">Pilih nama Anda, lalu masukkan PIN 4 digit.</div>
 </div>
 <sc-if value="{{hasNotice}}" hint-placeholder-val="{{ false }}"><div style="border-radius:10px;padding:12px 14px;background:#DCEFE8;color:#0B5B42;font-size:14px;font-weight:500">{{loginNotice}}</div></sc-if>
@@ -51,9 +51,11 @@ input::placeholder{color:#55625C}
 <div style="display:grid;grid-template-columns:repeat(3,76px);gap:8px">
 <sc-for list="{{loginKeys}}" as="k" hint-placeholder-count="12"><button class="ghost" onClick="{{k.press}}" disabled="{{keysOff}}" style="height:56px;border:1px solid #C3CBC6;background:#fff;border-radius:10px;font-weight:600;font-size:{{k.fs}}px">{{k.label}}</button></sc-for>
 </div>
+<sc-if value="{{showForgotOwner}}" hint-placeholder-val="{{ false }}"><button onClick="{{recOpen}}" style="height:44px;padding:0 12px;font-weight:600;font-size:14px;color:#0B5B42;text-decoration:underline">Lupa PIN pemilik?</button></sc-if>
+<sc-if value="{{showForgotKasir}}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;color:#55625C;text-align:center">Lupa PIN? Minta pemilik mengatur ulang PIN Anda di layar Pengguna.</div></sc-if>
 </div>
 </div>
-<div style="font-size:13px;color:#55625C">Untuk prototipe: PIN Dimas 1111, PIN Rina 2222, PIN Pemilik 9999.</div>
+<div style="font-size:13px;color:#55625C">Untuk prototipe: PIN Dimas 1111, PIN Rina 2222, PIN Pemilik 9999. Kode pemulihan belum dibuat; buat di Pengaturan.</div>
 </div>
 </sc-if>
 
@@ -75,6 +77,8 @@ input::placeholder{color:#55625C}
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14M5 10h14M5 15h9M5 20h6"></path></svg>Menu</button>
 <button onClick="{{goUsers}}" style="width:72px;height:72px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;background:{{nUsers.bg}};color:{{nUsers.fg}}">
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M17 14c2.8 0 4.5 1.8 4.5 4.5"></path></svg>Pengguna</button>
+<button onClick="{{goSettings}}" style="width:72px;height:72px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;background:{{nSet.bg}};color:{{nSet.fg}}">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg>Pengaturan</button>
 <button onClick="{{goAudit}}" style="width:72px;height:72px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;background:{{nAud.bg}};color:{{nAud.fg}}">
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l1 2h3v14H5V6h3l1-2zM9 12h6M9 16h4"></path></svg>Audit</button>
 </sc-if>
@@ -83,7 +87,7 @@ input::placeholder{color:#55625C}
 <div style="flex:1;min-width:0;display:flex;flex-direction:column">
 <header style="height:64px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#fff;border-bottom:1px solid #D5DBD7">
 <div>
-<div style="font-weight:700;font-size:16px">Kedai Pelita</div>
+<div style="font-weight:700;font-size:16px">{{shopName}}</div>
 <div style="font-size:13px;color:#55625C">{{shiftLine}}</div>
 </div>
 <div style="display:flex;align-items:center;gap:12px">
@@ -199,13 +203,6 @@ input::placeholder{color:#55625C}
 <sc-if value="{{r.showVoidBtn}}" hint-placeholder-val="{{ true }}"><button class="ghost void" onClick="{{r.askVoid}}" disabled="{{r.isVoid}}" aria-label="Void transaksi" title="Void transaksi" style="height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #C3CBC6;border-radius:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg></button></sc-if>
 <sc-if value="{{r.showDecide}}" hint-placeholder-val="{{ false }}"><span style="display:flex;gap:6px"><button onClick="{{r.approve}}" style="height:44px;flex:1;border-radius:10px;background:#0B6E4F;color:#fff;font-weight:600;font-size:13px;text-align:center">Setujui</button><button class="ghost" onClick="{{r.reject}}" style="height:44px;flex:1;border:1px solid #C3CBC6;border-radius:10px;font-weight:600;font-size:13px;text-align:center">Tolak</button></span></sc-if>
 </div>
-<sc-if value="{{false}}" hint-placeholder-val="{{ false }}">
-<div style="margin:0 20px 12px;padding:12px 16px;border-radius:10px;background:#F6F8F7;display:flex;flex-direction:column;gap:4px;font-size:14px">
-<sc-for list="{{r.items}}" as="i" hint-placeholder-count="2"><div style="display:flex;justify-content:space-between"><span>{{i.name}}</span><span class="num">{{i.amt}}</span></div></sc-for>
-<div style="color:#55625C;font-size:13px;margin-top:4px">{{r.meta}}</div>
-<sc-if value="{{r.hasVoidInfo}}" hint-placeholder-val="{{ false }}"><div style="color:#A3231B;font-size:13px;font-weight:600">{{r.voidInfo}}</div></sc-if>
-</div>
-</sc-if>
 </div>
 </sc-for>
 <sc-if value="{{noRows}}" hint-placeholder-val="{{ false }}"><div style="padding:32px;text-align:center;color:#55625C">Tidak ada transaksi untuk filter ini.</div></sc-if>
@@ -402,9 +399,62 @@ input::placeholder{color:#55625C}
 </div>
 </sc-if>
 
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;padding:24px;display:flex;flex-direction:column;gap:14px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px">
+<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Pengaturan gerai</div><div style="font-size:14px;color:#55625C">Hanya pemilik yang dapat mengubah pengaturan. Setiap perubahan tercatat di log audit.</div></div>
+<div style="display:flex;gap:10px;align-items:center">
+<button class="ghost" onClick="{{settingsReset}}" disabled="{{sNotDirty}}" style="height:48px;padding:0 18px;border:1px solid #C3CBC6;border-radius:12px;font-weight:600">Batalkan perubahan</button>
+<button onClick="{{settingsSave}}" disabled="{{sNotDirty}}" style="height:48px;padding:0 20px;border-radius:12px;background:#0B6E4F;color:#fff;font-weight:700">Simpan pengaturan</button>
+</div>
+</div>
+<div style="min-height:18px;font-size:13px;font-weight:600;color:#A3231B">{{sErr}}</div>
+
+<section style="background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px">
+<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px">Identitas gerai dan struk</div><div style="font-size:13px;color:#55625C">Tampil di layar masuk, header, dan struk.</div></div>
+<div style="display:flex;gap:16px">
+<div style="display:flex;flex-direction:column;gap:6px;flex:1"><label for="sshop" style="font-size:14px;font-weight:600">Nama gerai</label><input id="sshop" placeholder="Contoh: Kedai Pelita" value="{{sfShop}}" onInput="{{onSfShop}}" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421;min-width:0"></div><div style="display:flex;flex-direction:column;gap:6px;width:240px"><label for="sphone" style="font-size:14px;font-weight:600">Telepon</label><input id="sphone" placeholder="Contoh: 0411 555 0123" value="{{sfPhone}}" onInput="{{onSfPhone}}" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421;min-width:0"></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;"><label for="saddr" style="font-size:14px;font-weight:600">Alamat</label><input id="saddr" placeholder="Contoh: Jl. Perintis Kemerdekaan No. 12, Makassar" value="{{sfAddr}}" onInput="{{onSfAddr}}" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421;min-width:0"></div><div style="display:flex;flex-direction:column;gap:6px;"><label for="sfoot" style="font-size:14px;font-weight:600">Teks penutup struk</label><input id="sfoot" placeholder="Contoh: Terima kasih" value="{{sfFooter}}" onInput="{{onSfFooter}}" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421;min-width:0"></div>
+<div><div style="font-size:14px;font-weight:600;margin-bottom:6px">Lebar kertas struk</div><div style="display:flex;gap:8px"><sc-for list="{{sfPaper}}" as="o" hint-placeholder-count="2"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="height:44px;padding:0 20px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid {{o.bd}};background:{{o.bg}};color:{{o.fg}}">{{o.label}}</button></sc-for></div></div>
+</section>
+
+<section style="background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px">
+<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px">Pembayaran non-tunai</div><div style="font-size:13px;color:#55625C">Rekening dan kode QRIS ini ditampilkan ke kasir saat pelanggan memilih Transfer atau QRIS.</div></div>
+<div style="font-size:14px;font-weight:600">Rekening transfer bank</div>
+<div style="display:flex;gap:16px">
+<div style="display:flex;flex-direction:column;gap:6px;width:160px"><label for="sbank" style="font-size:14px;font-weight:600">Bank</label><input id="sbank" placeholder="Contoh: BCA" value="{{sfBank}}" onInput="{{onSfBank}}" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421;min-width:0"></div><div style="display:flex;flex-direction:column;gap:6px;flex:1"><label for="srek" style="font-size:14px;font-weight:600">Nomor rekening</label><input id="srek" placeholder="Contoh: 1234567890" value="{{sfRekNo}}" onInput="{{onSfRekNo}}" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421;min-width:0"></div><div style="display:flex;flex-direction:column;gap:6px;flex:1"><label for="srekn" style="font-size:14px;font-weight:600">Atas nama</label><input id="srekn" placeholder="Contoh: Kedai Pelita" value="{{sfRekName}}" onInput="{{onSfRekName}}" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421;min-width:0"></div>
+</div>
+<div style="border-top:1px solid #E3E8E5;padding-top:14px"></div>
+<div style="font-size:14px;font-weight:600">QRIS statis</div>
+<div style="display:flex;gap:20px;align-items:center">
+<div style="width:132px;height:132px;flex:none;border:1px solid #C3CBC6;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;text-align:center;font-size:12px;color:#55625C">
+<sc-if value="{{sfQrisSample}}" hint-placeholder-val="{{ true }}"><span style="display:grid;grid-template-columns:repeat(17,5px);grid-auto-rows:5px"><sc-for list="{{qr}}" as="c" hint-placeholder-count="20"><span style="width:5px;height:5px;background:{{c.bg}}"></span></sc-for></span></sc-if>
+<sc-if value="{{sfQrisImgOn}}" hint-placeholder-val="{{ false }}"><img src="{{sfQrisImg}}" alt="Kode QRIS gerai" style="width:100%;height:100%;object-fit:contain;display:block"></sc-if>
+<sc-if value="{{sfQrisNone}}" hint-placeholder-val="{{ false }}"><span style="padding:8px">QRIS belum diatur</span></sc-if>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;flex:1">
+<div style="display:flex;gap:8px"><label for="qrisfile" style="height:44px;padding:0 16px;border:1px solid #C3CBC6;border-radius:10px;display:flex;align-items:center;font-weight:600;font-size:14px;cursor:pointer;background:#fff">Unggah kode QRIS</label><sc-if value="{{sfQrisHas}}" hint-placeholder-val="{{ true }}"><button class="ghost" onClick="{{sfQrisRemove}}" style="height:44px;padding:0 16px;border:1px solid #C3CBC6;border-radius:10px;font-weight:600;font-size:14px">Hapus</button></sc-if></div>
+<input id="qrisfile" type="file" accept="image/png,image/jpeg" onChange="{{onQrisFile}}" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+<div style="font-size:13px;color:#55625C">Unggah gambar QRIS statis gerai (JPG atau PNG, maksimal 2 MB). Pelanggan memindai kode ini dan memasukkan nominal sendiri. Kasir memeriksa dana masuk di HP, lalu menekan tombol konfirmasi di layar pembayaran.</div>
+</div>
+</div>
+</section>
+
+<section style="background:#fff;border:1px solid #D5DBD7;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px">
+<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px">Keamanan akun pemilik</div><div style="font-size:13px;color:#55625C">Kode pemulihan dipakai bila pemilik lupa PIN. Simpan di tempat aman.</div></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:16px">
+<div style="display:flex;flex-direction:column;gap:6px"><span style="font-weight:600">Kode pemulihan PIN pemilik</span><span style="justify-self:start;align-self:flex-start;font-size:12px;font-weight:600;border-radius:6px;padding:3px 8px;background:{{recBg}};color:{{recFg}}">{{recStatus}}</span></div>
+<button class="ghost" onClick="{{recMake}}" style="height:48px;padding:0 18px;border:1px solid #C3CBC6;border-radius:12px;font-weight:600">{{recBtn}}</button>
+</div>
+<div style="font-size:13px;color:#55625C">Membuat kode baru membuat kode lama tidak berlaku. Jika kode hilang dan PIN terlupa, hubungi penyedia Laci untuk verifikasi dan pengaturan ulang PIN.</div>
+</section>
+</div>
+</sc-if>
+
 <sc-if value="{{isAudit}}" hint-placeholder-val="{{ false }}">
 <div style="flex:1;min-height:0;padding:24px;display:flex;flex-direction:column;gap:14px">
-<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Log audit</div><div style="font-size:14px;color:#55625C">Login, shift, kas, perubahan menu dan pengguna, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.</div></div>
+<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Log audit</div><div style="font-size:14px;color:#55625C">Login, shift, kas, perubahan menu, pengguna, dan pengaturan gerai, serta pembatalan transaksi tercatat permanen dan tidak dapat diubah.</div></div>
 <div style="flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid #D5DBD7;border-radius:12px">
 <sc-for list="{{auditRows}}" as="a" hint-placeholder-count="5">
 <div style="display:grid;grid-template-columns:64px 160px minmax(0,1fr);gap:12px;padding:12px 20px;border-bottom:1px solid #EEF0EE;font-size:14px"><span class="num" style="color:#55625C">{{a.t}}</span><span style="font-weight:600">{{a.who}}</span><span>{{a.text}}</span></div>
@@ -483,6 +533,40 @@ input::placeholder{color:#55625C}
 </div>
 </sc-if>
 
+<sc-if value="{{recFormOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center">
+<button aria-label="Tutup pemulihan PIN" onClick="{{recCancel}}" style="position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(27,36,33,.5)"></button>
+<div role="dialog" aria-label="Pulihkan akses pemilik" style="position:relative;width:520px;max-height:740px;overflow:auto;background:#fff;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:14px">
+<div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Pulihkan akses pemilik</div><div style="font-size:14px;color:#55625C">Masukkan kode pemulihan yang dibuat di layar Pengaturan, lalu buat PIN baru.</div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="rcode" style="font-size:14px;font-weight:600">Kode pemulihan</label><input id="rcode" placeholder="XXXX-XXXX-XXXX" autocomplete="off" value="{{rfCode}}" onInput="{{onRfCode}}" disabled="{{recLock}}" class="num" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;font-size:18px;letter-spacing:1px;color:#1B2421"></div>
+<div style="display:flex;gap:16px">
+<div style="flex:1;display:flex;flex-direction:column;gap:6px"><label for="rpin" style="font-size:14px;font-weight:600">PIN baru</label><input id="rpin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digit" value="{{rfPin}}" onInput="{{onRfPin}}" disabled="{{recLock}}" class="num" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421"></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:6px"><label for="rpin2" style="font-size:14px;font-weight:600">Ulangi PIN</label><input id="rpin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digit" value="{{rfPin2}}" onInput="{{onRfPin2}}" disabled="{{recLock}}" class="num" style="height:48px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 14px;font:inherit;color:#1B2421"></div>
+</div>
+<div style="font-size:13px;color:#55625C">Jika kode hilang, hubungi penyedia Laci untuk verifikasi dan pengaturan ulang PIN pemilik.</div>
+<div style="min-height:18px;font-size:13px;font-weight:600;color:#A3231B">{{recErr}}</div>
+<div style="display:flex;gap:10px">
+<button class="ghost" onClick="{{recCancel}}" style="width:120px;height:52px;border:1px solid #C3CBC6;border-radius:12px;font-weight:600">Batal</button>
+<button onClick="{{recSubmit}}" disabled="{{recLock}}" style="flex:1;height:52px;border-radius:12px;background:#0B6E4F;color:#fff;font-weight:700;font-size:16px">Pulihkan akses</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{recShowOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:rgba(27,36,33,.5)">
+<div role="dialog" aria-label="Kode pemulihan baru" style="width:500px;background:#fff;border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:14px">
+<div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px">Kode pemulihan baru</div>
+<div style="border-radius:12px;background:#F2F5F3;padding:18px;text-align:center;font-family:'Courier New',monospace;font-weight:700;font-size:30px;letter-spacing:2px">{{recShowCode}}</div>
+<div style="font-size:14px;color:#55625C">Catat atau cetak kode ini dan simpan di tempat aman. Kode hanya ditampilkan sekali dan tidak dapat dilihat lagi. Kode lama sudah tidak berlaku.</div>
+<div style="display:flex;gap:10px">
+<button class="ghost" onClick="{{recCopy}}" style="flex:1;height:52px;border:1px solid #C3CBC6;border-radius:12px;font-weight:600">Salin kode</button>
+<button onClick="{{recShowDone}}" style="flex:1;height:52px;border-radius:12px;background:#0B6E4F;color:#fff;font-weight:700">Saya sudah menyimpan kode</button>
+</div>
+</div>
+</div>
+</sc-if>
+
 <sc-if value="{{sheetOpen}}" hint-placeholder-val="{{ false }}">
 <div style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center">
 <button aria-label="Tutup pilihan" onClick="{{closeSheet}}" style="position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(27,36,33,.5)"></button>
@@ -519,11 +603,14 @@ input::placeholder{color:#55625C}
 
 <sc-if value="{{isQris}}" hint-placeholder-val="{{ false }}">
 <div style="min-height:230px;display:flex;gap:20px;align-items:center">
-<div style="flex:none;padding:10px;border:1px solid #C3CBC6;border-radius:10px;display:grid;grid-template-columns:repeat(17,8px);grid-auto-rows:8px;opacity:{{qrOpacity}}"><sc-for list="{{qr}}" as="c" hint-placeholder-count="20"><div style="width:8px;height:8px;background:{{c.bg}}"></div></sc-for></div>
-<div style="flex:1;display:flex;flex-direction:column;gap:8px">
-<sc-if value="{{online}}" hint-placeholder-val="{{ true }}"><div style="font-weight:600">Minta pelanggan memindai kode QRIS.</div><div style="font-size:14px;color:#55625C">Kode berlaku 5 menit dan hanya untuk tagihan ini. Konfirmasi setelah dana diterima.</div></sc-if>
-<sc-if value="{{offline}}" hint-placeholder-val="{{ false }}"><div style="border-radius:10px;padding:12px 14px;background:#FBEBD0;color:#7A4300;font-weight:600">QRIS memerlukan koneksi internet. Perangkat sedang offline; gunakan metode lain.</div></sc-if>
-</div>
+<sc-if value="{{qrisSample}}" hint-placeholder-val="{{ true }}"><div style="flex:none;padding:10px;border:1px solid #C3CBC6;border-radius:10px;display:grid;grid-template-columns:repeat(17,8px);grid-auto-rows:8px"><sc-for list="{{qr}}" as="c" hint-placeholder-count="20"><div style="width:8px;height:8px;background:{{c.bg}}"></div></sc-for></div></sc-if>
+<sc-if value="{{qrisImgOn}}" hint-placeholder-val="{{ false }}"><img src="{{qrisImg}}" alt="Kode QRIS gerai" style="flex:none;width:200px;height:200px;object-fit:contain;border:1px solid #C3CBC6;border-radius:10px;background:#fff"></sc-if>
+<sc-if value="{{qrisReady}}" hint-placeholder-val="{{ true }}"><div style="flex:1;display:flex;flex-direction:column;gap:8px">
+<div style="font-weight:600">Minta pelanggan memindai kode QRIS dan memasukkan nominal {{totalFmt}}.</div>
+<div style="font-size:14px;color:#55625C">Periksa dana masuk di HP atau aplikasi bank, pastikan nominalnya sama, lalu tekan tombol di bawah.</div>
+<sc-if value="{{offline}}" hint-placeholder-val="{{ false }}"><div style="border-radius:10px;padding:10px 14px;background:#FBEBD0;color:#7A4300;font-size:14px;font-weight:600">Perangkat sedang offline. Transaksi tersimpan dan disinkronkan saat koneksi tersedia.</div></sc-if>
+</div></sc-if>
+<sc-if value="{{qrisUnset}}" hint-placeholder-val="{{ false }}"><div style="flex:1;border-radius:10px;padding:12px 14px;background:#FBEBD0;color:#7A4300;font-weight:600">QRIS belum diatur. Minta pemilik mengunggah kode QRIS di layar Pengaturan, atau gunakan metode lain.</div></sc-if>
 </div>
 </sc-if>
 
@@ -531,6 +618,8 @@ input::placeholder{color:#55625C}
 <div style="min-height:230px;display:flex;flex-direction:column;gap:12px">
 <div style="font-weight:600">{{refTitle}}</div>
 <div style="font-size:14px;color:#55625C">{{refHelp}}</div>
+<sc-if value="{{showRek}}" hint-placeholder-val="{{ false }}"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-radius:10px;background:#F2F5F3;padding:12px 16px"><div><div style="font-size:13px;color:#55625C">{{rekBank}} · a.n. {{rekName}}</div><div class="num" style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:26px">{{rekNoFmt}}</div></div><button class="ghost" onClick="{{copyRek}}" style="height:44px;padding:0 16px;border:1px solid #C3CBC6;border-radius:10px;font-weight:600;font-size:14px;background:#fff;white-space:nowrap">Salin nomor</button></div></sc-if>
+<sc-if value="{{noRek}}" hint-placeholder-val="{{ false }}"><div style="border-radius:10px;padding:12px 14px;background:#FBEBD0;color:#7A4300;font-weight:600;font-size:14px">Rekening belum diatur. Minta pemilik mengisinya di layar Pengaturan.</div></sc-if>
 <label for="ref" style="font-size:14px;font-weight:600">{{refLabel}}</label>
 <input id="ref" placeholder="{{refPh}}" value="{{ref}}" onInput="{{onRef}}" style="height:52px;box-sizing:border-box;border:1px solid #C3CBC6;border-radius:10px;padding:0 16px;font:inherit;font-size:18px;color:#1B2421">
 </div>
@@ -602,7 +691,9 @@ input::placeholder{color:#55625C}
 <button aria-label="Tutup struk" onClick="{{newTrx}}" style="position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(27,36,33,.5)"></button>
 <div role="dialog" aria-label="Struk transaksi" style="position:relative;display:flex;flex-direction:column;gap:10px;align-items:center;max-height:740px">
 <div style="width:300px;box-sizing:border-box;background:#fff;padding:20px 18px;overflow:auto;font-family:'Courier New',monospace;font-size:13px;line-height:1.5;color:#1B2421;display:flex;flex-direction:column;gap:6px">
-<div style="text-align:center;font-weight:700;font-size:15px">KEDAI PELITA</div>
+<div style="text-align:center;font-weight:700;font-size:15px">{{rcShop}}</div>
+<sc-if value="{{rcHasAddr}}" hint-placeholder-val="{{ false }}"><div style="text-align:center;font-size:12px">{{rcAddr}}</div></sc-if>
+<sc-if value="{{rcHasPhone}}" hint-placeholder-val="{{ false }}"><div style="text-align:center;font-size:12px">Telp {{rcPhone}}</div></sc-if>
 <div style="border-top:1px dashed #1B2421"></div>
 <div style="display:flex;justify-content:space-between"><span>{{rcId}}</span><span>{{rcTime}}</span></div>
 <div>Kasir: {{rcBy}}</div>
@@ -614,7 +705,7 @@ input::placeholder{color:#55625C}
 <sc-if value="{{rcHasRef}}" hint-placeholder-val="{{ false }}"><div>Ref: {{rcRef}}</div></sc-if>
 <sc-if value="{{rcVoid}}" hint-placeholder-val="{{ false }}"><div style="text-align:center;font-weight:700;border:1px solid #A3231B;color:#A3231B;padding:2px">*** VOID ***</div></sc-if>
 <div style="border-top:1px dashed #1B2421"></div>
-<div style="text-align:center">Terima kasih</div>
+<sc-if value="{{rcHasFooter}}" hint-placeholder-val="{{ true }}"><div style="text-align:center">{{rcFooter}}</div></sc-if>
 </div>
 <div style="display:flex;gap:10px">
 <button onClick="{{doPrint}}" style="height:48px;padding:0 20px;border-radius:10px;background:#fff;font-weight:600">{{printLabel}}</button>
@@ -666,7 +757,7 @@ class Component extends DCLogic {
     };
     this.state = {
       user:null, loginSel:null, pin:"", pinErr:"", loginNotice:"",
-      screen:"login", cat:"Semua", q:"", photos:true, cart:[], disc:0, sheet:null, pay:false, method:"tunai", cash:0, ref:"", cust:"Bu Ratna",
+      screen:"login", cat:"Semua", q:"", photos:true, cart:[], disc:0, sheet:null, pay:false, method:"tunai", cash:0, ref:"",
       done:null, offline:false, printed:false, held:[], toast:null, lastRemoved:null,
       seq:1031, clock:14 * 60 + 52, rf:"semua", openRow:"", voidReq:null,
       txs:[
@@ -680,7 +771,9 @@ class Component extends DCLogic {
         {t:"07:30", who:"Dimas Pratama", text:"Shift dibuka dengan modal awal Rp200.000"},
         {t:"09:10", who:"Dimas Pratama", text:"Kas keluar Rp15.000: Pembelian es batu"}
       ],
-      cfAmt:"", cfWhy:"", counted:"", modalIn:"200000", mq:"", mcat:"Semua", mf:null, mErr:"", rev:0, tries:{}, pinLock:false, lockLeft:0, lockUid:null, uf:null, uErr:"", uSeq:1
+      cfAmt:"", cfWhy:"", counted:"", modalIn:"200000", mq:"", mcat:"Semua", mf:null, mErr:"", rev:0, tries:{}, pinLock:false, lockLeft:0, lockUid:null, uf:null, uErr:"", uSeq:1,
+      cfg:{shop:"Kedai Pelita", addr:"Jl. Perintis Kemerdekaan No. 12, Makassar", phone:"0411 555 0123", footer:"Terima kasih", bank:"BCA", rekNo:"1234567890", rekName:"Kedai Pelita", qris:"sample", paper:58},
+      sf:null, sErr:"", recCode:"", recAt:"", recForm:null, recErr:"", recTries:0, recLock:false, recLeft:0, recShow:null
     };
   }
   rp(n) { return (n < 0 ? "-" : "") + "Rp" + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
@@ -693,6 +786,17 @@ class Component extends DCLogic {
     this.setState({toast:{msg:msg, undo:!!undo}});
     clearTimeout(this.tt);
     this.tt = setTimeout(() => this.setState({toast:null}), 4500);
+  }
+  fmtCode(v) { const d = String(v).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); return d.replace(/(.{4})(?=.)/g, "$1-"); }
+  makeCode() { const al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let c = ""; for (let i = 0; i < 12; i++) c += al.charAt(Math.floor(Math.random() * al.length)); return this.fmtCode(c); }
+  startRecLock() {
+    this.setState({recLock:true, recLeft:900, recErr:""});
+    clearInterval(this.rk); this.rk = setInterval(() => this.tickRecLock(), 1000);
+  }
+  tickRecLock() {
+    const l = this.state.recLeft - 1;
+    if (l <= 0) { clearInterval(this.rk); this.setState({recLock:false, recLeft:0, recTries:0, recErr:""}); }
+    else this.setState({recLeft:l});
   }
   openShiftOf(s, uid) { return s.shifts.filter(x => x.uid === uid && !x.closed)[0]; }
   pressKey(ctx, k) {
@@ -821,6 +925,7 @@ class Component extends DCLogic {
     const user = s.user, isOwner = !!user && user.role === "Pemilik", isKasir = !!user && user.role === "Kasir";
     const ms = isKasir ? this.openShiftOf(s, user.id) : null;
     const mLab = {tunai:"Tunai", qris:"QRIS", debit:"Debit", transfer:"Transfer"};
+    const cfg = s.cfg;
 
     // login
     const keysFor = (ctx) => ["1","2","3","4","5","6","7","8","9","Hapus","0","Kosongkan"].map(k => ({label:k, fs:k.length > 1 ? 12 : 20, press:() => this.pressKey(ctx, k)}));
@@ -886,8 +991,8 @@ class Component extends DCLogic {
     const isRef = s.method === "debit" || s.method === "transfer";
     const refCfg = s.method === "debit"
       ? {title:"Pembayaran debit melalui mesin EDC", help:"Proses pembayaran sebesar " + rp(total) + " pada mesin EDC, lalu catat nomor referensi dari slip.", label:"Nomor referensi atau 4 digit akhir kartu", ph:"Contoh: 4821"}
-      : {title:"Pembayaran transfer bank", help:"Rekening tujuan: BCA 123 456 7890 a.n. Kedai Pelita. Konfirmasi setelah dana tercatat pada mutasi rekening.", label:"Nama pengirim atau nomor referensi", ph:"Contoh: Transfer Bu Maya"};
-    const confirmDisabled = s.method === "tunai" ? s.cash < total : s.method === "qris" ? s.offline : isRef ? s.ref.trim() === "" : false;
+      : {title:"Pembayaran transfer bank", help:"Minta pelanggan mentransfer " + rp(total) + " ke rekening di bawah. Konfirmasi setelah dana tercatat pada mutasi rekening.", label:"Nama pengirim atau nomor referensi", ph:"Contoh: Transfer Bu Maya"};
+    const confirmDisabled = s.method === "tunai" ? s.cash < total : s.method === "qris" ? cfg.qris === "" : isRef ? s.ref.trim() === "" : false;
     const confirmLabel = s.method === "tunai" ? "Terima tunai" : s.method === "qris" ? "Dana QRIS telah diterima" : s.method === "debit" ? "Pembayaran debit disetujui" : "Dana transfer telah diterima";
 
     const pendN = s.txs.filter(t => t.status === "tertunda").length;
@@ -908,7 +1013,7 @@ class Component extends DCLogic {
         approve:() => { const st = this.state; const info = "Void: " + t.pendingReason + " · disetujui " + user.name; this.setState({txs:st.txs.map(x => x.id === t.id ? Object.assign({}, x, {status:"void", pending:false, voidInfo:info}) : x), audit:this.A(st, user.name, "Menyetujui void " + t.id + " (" + rp(t.total) + "), alasan: " + t.pendingReason)}); this.toast("Void " + t.id + " disetujui."); },
         reject:() => { const st = this.state; this.setState({txs:st.txs.map(x => x.id === t.id ? Object.assign({}, x, {pending:false}) : x), audit:this.A(st, user.name, "Menolak void " + t.id + ", transaksi tetap aktif")}); this.toast("Permintaan void " + t.id + " ditolak."); }, showReceipt:() => this.setState({done:{tx:t, change:0, view:true}, printed:false}), toggle:() => this.setState({openRow:open ? "" : t.id}),
         items:t.lines.map(l => ({name:l.qty + "× " + l.name, amt:rp(l.qty * l.unit)})),
-        meta:"Kasir: " + t.by + " · Pembayaran: " + mLab[t.m] + (t.ref ? " · Ref: " + t.ref : "") + (t.cust ? " · Pelanggan: " + t.cust : ""),
+        meta:"Kasir: " + t.by + " · Pembayaran: " + mLab[t.m] + (t.ref ? " · Ref: " + t.ref : ""),
         hasVoidInfo:t.status === "void", voidInfo:t.voidInfo,
         askVoid:() => this.setState({voidReq:{id:t.id, reason:null, total:t.total}, pin:"", pinErr:""})};
     });
@@ -946,6 +1051,18 @@ class Component extends DCLogic {
     const ufScheds = [["Pagi 07:00–15:00", "pagi"], ["Siang 15:00–23:00", "siang"], ["Atur sendiri", "khusus"]].map(a => opt(a[0], !!uf && uf.sched === a[1], () => setUf({sched:a[1]})));
     const ufActive = [["Ya", true], ["Tidak", false]].map(a => opt(a[0], !!uf && uf.active === a[1], () => setUf({active:a[1]})));
     const hhmm = (v) => { const d = String(v).replace(/\D/g, "").slice(0, 4); return d.length > 2 ? d.slice(0, 2) + ":" + d.slice(2) : d; };
+
+    // pengaturan gerai (pemilik)
+    const sfd = s.sf || s.cfg;
+    const setSf = (patch) => this.setState({sf:Object.assign({}, this.state.sf || this.state.cfg, patch), sErr:""});
+    const sfPaper = [58, 80].map(w => opt(w + " mm", sfd.paper === w, () => setSf({paper:w})));
+    const sDirty = JSON.stringify(sfd) !== JSON.stringify(cfg);
+    const fmtRek = (n) => String(n).replace(/(\d{4})(?=\d)/g, "$1 ");
+    const recDone = s.recCode !== "";
+    const mmssR = (n) => this.pad(Math.floor(n / 60)) + ":" + this.pad(n % 60);
+    const rf = s.recForm;
+    const setRf = (patch) => this.setState({recForm:Object.assign({}, this.state.recForm, patch), recErr:this.state.recLock ? this.state.recErr : ""});
+    const selU = this.U.filter(u => u.id === s.loginSel)[0];
 
     // shift (kasir)
     const stx = ms ? s.txs.filter(t => t.sid === ms.id && t.status !== "void") : [];
@@ -985,18 +1102,38 @@ class Component extends DCLogic {
     const byMethod = ["tunai", "qris", "debit", "transfer"].map(m => { const a = live.filter(t => t.m === m).reduce((x, t) => x + t.total, 0); return {label:mLab[m], amt:rp(a), pct:omzet ? Math.round(a / omzet * 100) : 0}; });
 
     const d = s.done; const dt = d ? d.tx : null;
-    const info = dt ? dt.id + " · " + dt.t + " · " + mLab[dt.m] + (dt.cust ? " · " + dt.cust : "") : "";
+    const info = dt ? dt.id + " · " + dt.t + " · " + mLab[dt.m] : "";
     const vr = s.voidReq;
     const reasons = ["Salah input", "Pelanggan membatalkan", "Retur barang"].map(r => opt(r, !!vr && vr.reason === r, () => this.setState({voidReq:Object.assign({}, vr, {reason:r}), pinErr:""})));
 
     return {
       isLogin:s.screen === "login" || !user, inApp:!!user && s.screen !== "login",
       userCards:userCards, dots:dots, loginKeys:keysFor("login"), voidKeys:keysFor("void"), noSel:!sel, keysOff:!sel || this.lockedFor(s.loginSel), pinErr:this.lockedFor(s.loginSel) ? "Terlalu banyak percobaan. Coba lagi dalam " + this.pad(Math.floor(s.lockLeft / 60)) + ":" + this.pad(s.lockLeft % 60) + "." : s.pinErr,
-      pinTitle:sel ? "PIN untuk " + sel.name : "Pilih nama terlebih dahulu", hasNotice:s.loginNotice !== "", loginNotice:s.loginNotice,
+      pinTitle:sel ? "PIN untuk " + sel.name : "Pilih nama terlebih dahulu",
+      showForgotOwner:!!selU && selU.role === "Pemilik", showForgotKasir:!!selU && selU.role === "Kasir",
+      recOpen:() => this.setState({recForm:{code:"", pin:"", pin2:""}, recErr:""}),
+      recFormOpen:!!rf, rfCode:rf ? rf.code : "", rfPin:rf ? rf.pin : "", rfPin2:rf ? rf.pin2 : "", recLock:s.recLock,
+      recErr:s.recLock ? "Terlalu banyak percobaan. Coba lagi dalam " + mmssR(s.recLeft) + "." : s.recErr,
+      onRfCode:(e) => setRf({code:this.fmtCode(e.target.value)}),
+      onRfPin:(e) => setRf({pin:String(e.target.value).replace(/\D/g, "").slice(0, 4)}), onRfPin2:(e) => setRf({pin2:String(e.target.value).replace(/\D/g, "").slice(0, 4)}),
+      recCancel:() => this.setState({recForm:null, recErr:""}),
+      recSubmit:() => { const st = this.state; const f = st.recForm; const err = (m) => this.setState({recErr:m}); const ow = this.U.filter(u => u.role === "Pemilik")[0];
+        if (st.recLock) return;
+        if (st.offline) { err("Pemulihan PIN memerlukan koneksi internet."); return; }
+        if (st.recCode === "") { err("Kode pemulihan belum dibuat. Hubungi penyedia Laci untuk mengatur ulang PIN pemilik."); return; }
+        if (f.code !== st.recCode) { const t = st.recTries + 1; if (t >= 5) { this.setState({recTries:t}); this.startRecLock(); } else this.setState({recTries:t, recErr:"Kode pemulihan tidak sesuai. Sisa percobaan " + (5 - t) + "."}); return; }
+        if (f.pin.length !== 4) { err("PIN harus 4 digit."); return; }
+        if (f.pin !== f.pin2) { err("PIN dan pengulangannya tidak sama."); return; }
+        if (/^(\d)\1{3}$/.test(f.pin) || f.pin === "1234" || f.pin === "4321") { err("PIN terlalu mudah ditebak. Hindari 1234 atau empat angka yang sama."); return; }
+        ow.pin = f.pin;
+        this.setState({recForm:null, recErr:"", recCode:"", recAt:"", recTries:0, pinLock:false, lockLeft:0, lockUid:null, tries:Object.assign({}, st.tries, {[ow.id]:0}), pin:"", pinErr:"", loginSel:null,
+          loginNotice:"PIN pemilik diganti. Kode pemulihan lama sudah tidak berlaku; buat kode baru di layar Pengaturan setelah masuk.",
+          audit:this.A(st, ow.name, "PIN pemilik dipulihkan dengan kode pemulihan")});
+        clearInterval(this.lk); this.toast("PIN pemilik diganti. Masuk dengan PIN baru."); }, hasNotice:s.loginNotice !== "", loginNotice:s.loginNotice,
       isKasir:isKasir, isOwner:isOwner, lastCol:isOwner ? 150 : 76,
-      nJual:nav("jual"), nRiw:nav("riwayat"), nShift:nav("shift"), nBer:nav("beranda"), nAud:nav("audit"), nMenu:nav("menu"), nUsers:nav("pengguna"),
-      goJual:() => this.setState({screen:"jual"}), goRiwayat:() => this.setState({screen:"riwayat"}), goShift:() => this.setState({screen:"shift"}), goBeranda:() => this.setState({screen:"beranda"}), goAudit:() => this.setState({screen:"audit"}), goMenu:() => this.setState({screen:"menu"}), goUsers:() => this.setState({screen:"pengguna"}),
-      isJual:s.screen === "jual", isRiwayat:s.screen === "riwayat", isShift:s.screen === "shift", isBeranda:s.screen === "beranda", isAudit:s.screen === "audit", isMenu:s.screen === "menu", isUsers:s.screen === "pengguna",
+      nJual:nav("jual"), nRiw:nav("riwayat"), nShift:nav("shift"), nBer:nav("beranda"), nAud:nav("audit"), nMenu:nav("menu"), nUsers:nav("pengguna"), nSet:nav("pengaturan"),
+      goJual:() => this.setState({screen:"jual"}), goRiwayat:() => this.setState({screen:"riwayat"}), goShift:() => this.setState({screen:"shift"}), goBeranda:() => this.setState({screen:"beranda"}), goAudit:() => this.setState({screen:"audit"}), goMenu:() => this.setState({screen:"menu"}), goUsers:() => this.setState({screen:"pengguna"}), goSettings:() => this.setState({screen:"pengaturan", sf:Object.assign({}, this.state.cfg), sErr:""}),
+      isJual:s.screen === "jual", isRiwayat:s.screen === "riwayat", isShift:s.screen === "shift", isBeranda:s.screen === "beranda", isAudit:s.screen === "audit", isMenu:s.screen === "menu", isUsers:s.screen === "pengguna", isSettings:s.screen === "pengaturan",
       shiftLine:user ? (isOwner ? "Pemilik: " + user.name : "Kasir: " + user.name + (ms ? " · Shift " + user.sname + " sejak " + ms.start : " · Shift belum dibuka")) : "",
       clockLabel:"Jum 11 Des 2026 · " + this.timeStr(s.clock), net:net, toggleNet:() => this.toggleNet(), logout:() => this.logout(),
       q:s.q, onQ:(e) => this.setState({q:e.target.value}), cats:cats, products:products, noResult:shown.length === 0,
@@ -1015,14 +1152,17 @@ class Component extends DCLogic {
       isTunai:s.method === "tunai", isQris:s.method === "qris", isRefMethod:isRef,
       refTitle:refCfg.title, refHelp:refCfg.help, refLabel:refCfg.label, refPh:refCfg.ph, ref:s.ref, onRef:(e) => this.setState({ref:e.target.value}),
       sugs:sugs, cashStr:s.cash ? String(s.cash) : "", onCash:(e) => this.setState({cash:parseInt(String(e.target.value).replace(/\D/g, ""), 10) || 0}), chg:chg,
-      qr:qr, qrOpacity:s.offline ? 0.25 : 1, online:!s.offline, offline:s.offline,
+      qr:qr, offline:s.offline, shopName:cfg.shop,
+      qrisSample:cfg.qris === "sample", qrisImgOn:cfg.qris !== "" && cfg.qris !== "sample", qrisImg:cfg.qris, qrisReady:cfg.qris !== "", qrisUnset:cfg.qris === "",
+      showRek:cfg.rekNo !== "", noRek:cfg.rekNo === "", rekBank:cfg.bank, rekName:cfg.rekName, rekNoFmt:fmtRek(cfg.rekNo),
+      copyRek:() => this.toast("Nomor rekening disalin."),
       confirmDisabled:confirmDisabled, confirmLabel:confirmLabel, confirmPay:() => this.finish(),
       voidOpen:!!vr && !vr.sent, sentOpen:!!vr && !!vr.sent, pinShort:s.pin.length < 4,
       enterVoid:() => { const st = this.state; const v = st.voidReq; if (!v.reason) { this.setState({pinErr:"Pilih atau tulis alasan terlebih dahulu."}); return; }
         this.setState({txs:st.txs.map(t => t.id === v.id ? Object.assign({}, t, {pending:true, pendingReason:v.reason}) : t), voidReq:Object.assign({}, v, {sent:true}), pin:"", pinErr:"", audit:this.A(st, st.user.name, "Permintaan void " + v.id + " dikirim, alasan: " + v.reason + ". Menunggu persetujuan pemilik")}); }, voidId:vr ? vr.id : "", voidInfoLine:vr ? "Nilai transaksi " + rp(vr.total) + ". Transaksi tidak dihapus; statusnya menjadi Void dan tercatat di log audit." : "",
       reasonText:vr && vr.reason && ["Salah input", "Pelanggan membatalkan", "Retur barang"].indexOf(vr.reason) < 0 ? vr.reason : "", onReasonText:(e) => this.setState({voidReq:Object.assign({}, this.state.voidReq, {reason:e.target.value.trim() ? e.target.value : null}), pinErr:""}),
       reasons:reasons, needsPin:!isOwner, ownerVoid:isOwner, ownerDoVoid:() => this.doVoid(user.name), closeVoid:() => this.setState({voidReq:null, pin:"", pinErr:""}),
-      doneOpen:!!d && !d.view, receiptOpen:!!d && !!d.view, rcId:dt ? dt.id : "", rcTime:dt ? "11/12/2026 " + dt.t : "", rcBy:dt ? dt.by : "", rcLines:dt ? dt.lines.map(l => ({name:l.name, qty:l.qty, unit:rp(l.unit), amt:rp(l.qty * l.unit)})) : [], rcTotal:dt ? rp(dt.total) : "", rcMethod:dt ? mLab[dt.m].toUpperCase() : "", rcHasRef:!!dt && !!dt.ref, rcRef:dt ? dt.ref : "", rcVoid:!!dt && dt.status === "void", doneTitle:d && d.view ? "Struk transaksi" : "Pembayaran berhasil", newLabel:d && d.view ? "Tutup" : "Transaksi baru", doneInfo:info, doneKey:dt && dt.m === "tunai" ? "Kembalian" : "Total dibayar", doneVal:dt ? (dt.m === "tunai" ? rp(d.change) : rp(dt.total)) : "",
+      doneOpen:!!d && !d.view, receiptOpen:!!d && !!d.view, rcId:dt ? dt.id : "", rcShop:cfg.shop.toUpperCase(), rcHasAddr:cfg.addr !== "", rcAddr:cfg.addr, rcHasPhone:cfg.phone !== "", rcPhone:cfg.phone, rcHasFooter:cfg.footer !== "", rcFooter:cfg.footer, rcTime:dt ? "11/12/2026 " + dt.t : "", rcBy:dt ? dt.by : "", rcLines:dt ? dt.lines.map(l => ({name:l.name, qty:l.qty, unit:rp(l.unit), amt:rp(l.qty * l.unit)})) : [], rcTotal:dt ? rp(dt.total) : "", rcMethod:dt ? mLab[dt.m].toUpperCase() : "", rcHasRef:!!dt && !!dt.ref, rcRef:dt ? dt.ref : "", rcVoid:!!dt && dt.status === "void", doneTitle:d && d.view ? "Struk transaksi" : "Pembayaran berhasil", newLabel:d && d.view ? "Tutup" : "Transaksi baru", doneInfo:info, doneKey:dt && dt.m === "tunai" ? "Kembalian" : "Total dibayar", doneVal:dt ? (dt.m === "tunai" ? rp(d.change) : rp(dt.total)) : "",
       doneOffline:!!dt && dt.status === "tertunda",
       printLabel:s.printed ? "Struk dicetak" : "Cetak struk", doPrint:() => { this.setState({printed:true}); this.toast("Struk dikirim ke printer Bluetooth."); },
       doWa:() => this.toast("Tautan struk digital disiapkan untuk dikirim."), newTrx:() => this.setState({done:null}),
@@ -1073,7 +1213,7 @@ class Component extends DCLogic {
           text = "Menu " + x.name + " diubah: " + (parts.length ? parts.join(", ") : "tanpa perubahan");
           Object.assign(x, {name:name, price:price, cat:f.cat, mod:f.mod, active:f.active, photo:f.photo});
         } else {
-          const id = Math.max.apply(null, this.P.map(x => x.id)) + 1;
+          const id = Math.max.apply(null, this.P.map(x => x.id).concat([0])) + 1;
           const x = {id:id, name:name, price:price, cat:f.cat, mod:f.mod, active:f.active, photo:f.photo};
           this.P.push(x); this.byId[id] = x;
           text = "Menu ditambah: " + name + ", " + rp(price) + ", kategori " + f.cat;
@@ -1128,6 +1268,40 @@ class Component extends DCLogic {
         }
         this.setState({uf:null, uErr:"", uSeq:st.uSeq + 1, audit:this.A(st, st.user.name, text)});
         this.toast("Pengguna disimpan."); },
+      sfShop:sfd.shop, sfAddr:sfd.addr, sfPhone:sfd.phone, sfFooter:sfd.footer, sfBank:sfd.bank, sfRekNo:sfd.rekNo, sfRekName:sfd.rekName, sfPaper:sfPaper,
+      onSfShop:(e) => setSf({shop:e.target.value}), onSfAddr:(e) => setSf({addr:e.target.value}), onSfPhone:(e) => setSf({phone:e.target.value}), onSfFooter:(e) => setSf({footer:e.target.value}),
+      onSfBank:(e) => setSf({bank:e.target.value}), onSfRekNo:(e) => setSf({rekNo:String(e.target.value).replace(/\D/g, "")}), onSfRekName:(e) => setSf({rekName:e.target.value}),
+      sfQrisSample:sfd.qris === "sample", sfQrisImgOn:sfd.qris !== "" && sfd.qris !== "sample", sfQrisImg:sfd.qris, sfQrisNone:sfd.qris === "", sfQrisHas:sfd.qris !== "",
+      sfQrisRemove:() => setSf({qris:""}),
+      onQrisFile:(e) => { const f = e.target.files && e.target.files[0]; if (!f) return;
+        if (!/^image\/(png|jpeg)$/.test(f.type)) { this.setState({sErr:"Foto harus berformat JPG atau PNG."}); return; }
+        if (f.size > 2 * 1024 * 1024) { this.setState({sErr:"Ukuran foto maksimal 2 MB."}); return; }
+        const r = new FileReader(); r.onload = () => setSf({qris:String(r.result)}); r.readAsDataURL(f); },
+      sErr:s.sErr, sNotDirty:!sDirty,
+      settingsReset:() => this.setState({sf:Object.assign({}, this.state.cfg), sErr:""}),
+      settingsSave:() => { const st = this.state; const n = st.sf; const o = st.cfg; const err = (m) => this.setState({sErr:m});
+        if (n.shop.trim() === "") { err("Isi nama gerai."); return; }
+        if (n.rekNo !== "" || n.bank.trim() !== "" || n.rekName.trim() !== "") {
+          if (n.bank.trim() === "") { err("Isi nama bank."); return; }
+          if (!/^\d{5,20}$/.test(n.rekNo)) { err("Nomor rekening hanya angka, 5 sampai 20 digit."); return; }
+          if (n.rekName.trim() === "") { err("Isi nama pemilik rekening."); return; }
+        }
+        if (st.offline) { err("Pengaturan belum tersimpan. Pastikan perangkat online, lalu coba lagi."); return; }
+        const parts = [];
+        if (o.shop !== n.shop.trim()) parts.push("nama gerai " + o.shop + " menjadi " + n.shop.trim());
+        if (o.addr !== n.addr.trim()) parts.push("alamat struk");
+        if (o.phone !== n.phone.trim()) parts.push("telepon struk");
+        if (o.footer !== n.footer.trim()) parts.push("teks penutup struk");
+        if (o.paper !== n.paper) parts.push("lebar struk " + o.paper + " mm menjadi " + n.paper + " mm");
+        if (o.bank !== n.bank.trim() || o.rekNo !== n.rekNo || o.rekName !== n.rekName.trim()) parts.push(n.rekNo === "" ? "rekening transfer dihapus" : "rekening transfer diubah (" + n.bank.trim() + " ••••" + n.rekNo.slice(-4) + ")");
+        if (o.qris !== n.qris) parts.push(n.qris === "" ? "QRIS dihapus" : "kode QRIS diganti");
+        const clean = Object.assign({}, n, {shop:n.shop.trim(), addr:n.addr.trim(), phone:n.phone.trim(), footer:n.footer.trim(), bank:n.bank.trim(), rekName:n.rekName.trim()});
+        this.setState({cfg:clean, sf:Object.assign({}, clean), sErr:"", audit:this.A(st, st.user.name, "Pengaturan gerai diubah: " + (parts.length ? parts.join(", ") : "tanpa perubahan"))});
+        this.toast("Pengaturan disimpan."); },
+      recStatus:recDone ? "Dibuat " + s.recAt : "Belum dibuat", recBg:recDone ? "#DCEFE8" : "#FBEBD0", recFg:recDone ? "#0B5B42" : "#7A4300", recBtn:recDone ? "Buat kode pemulihan baru" : "Buat kode pemulihan",
+      recMake:() => { const st = this.state; if (st.offline) { this.toast("Kode pemulihan belum dibuat. Pastikan perangkat online, lalu coba lagi."); return; }
+        const code = this.makeCode(); this.setState({recCode:code, recAt:"11 Des 2026 · " + this.timeStr(st.clock), recShow:code, audit:this.A(st, st.user.name, recDone ? "Kode pemulihan PIN pemilik dibuat ulang" : "Kode pemulihan PIN pemilik dibuat")}); },
+      recShowOpen:!!s.recShow, recShowCode:s.recShow || "", recCopy:() => this.toast("Kode pemulihan disalin."), recShowDone:() => this.setState({recShow:null}),
       hours:hours, top:top, byMethod:byMethod, months:months, monthTotal:rp(mVals[11]),
       auditRows:s.audit.slice().reverse()
     };
