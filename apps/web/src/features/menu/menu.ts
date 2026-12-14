@@ -38,7 +38,7 @@ export function validateForm(f: MenuForm, items: MenuItem[]): string | null {
 export const PHOTO_TOO_BIG = "Ukuran foto maksimal 2 MB.";
 // Tambahan di luar desain (menunggu persetujuan, ARCHITECTURE 9.3): desain tidak punya teks untuk dua kegagalan ini.
 export const PHOTO_BAD_TYPE = "Foto harus berformat JPG atau PNG.";
-// Tambahan di luar desain (menunggu persetujuan, ARCHITECTURE 9.3): hapus menu.
+// Tambahan di luar desain (disetujui, ARCHITECTURE 9.3): hapus menu.
 export const DELETE_FAILED = "Menu belum terhapus. Pastikan perangkat online, lalu coba lagi.";
 export const SAVE_FAILED = "Menu belum tersimpan. Pastikan perangkat online, lalu coba lagi.";
 
