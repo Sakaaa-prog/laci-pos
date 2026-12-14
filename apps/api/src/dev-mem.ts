@@ -40,5 +40,6 @@ const dev = createDevRoutes(db, seed, { fakePush });
 dev.route("/", app);
 
 const port = Number(process.env.PORT ?? 8787);
-serve({ fetch: dev.fetch, port });
+// Rute /__dev membuat tautan aktivasi tanpa autentikasi: hanya boleh dijangkau dari mesin ini (DEV_HOST=0.0.0.0 bila sengaja dibuka).
+serve({ fetch: dev.fetch, port, hostname: process.env.DEV_HOST ?? "127.0.0.1" });
 console.log(`API dev (memori) di http://localhost:${port}`);
