@@ -79,7 +79,7 @@ function Root() {
   else if (screen === "ringkasan" && user.role !== "cashier") body = <RingkasanScreen timeZone={timeZone} />;
   else if (screen === "menu" && user.role === "owner") body = <MenuScreen user={user} />;
   else if (screen === "pengguna" && user.role === "owner") body = <UsersScreen user={user} />;
-  else if (screen === "pengaturan" && user.role === "owner") body = <SettingsScreen />;
+  else if (screen === "pengaturan" && user.role === "owner") body = <SettingsScreen timeZone={timeZone} />;
   else if (screen === "audit" && user.role !== "cashier") body = <AuditScreen timeZone={timeZone} />;
   else if (screen === "shift") body = <ShiftScreen user={user} registerId={meta.register?.id ?? null} myShift={myShift} otherShift={otherShift} timeZone={timeZone} />;
 

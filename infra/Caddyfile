@@ -15,7 +15,7 @@
 	}
 
 	# Rute API (daftar sama dengan apps/web/proxyPaths.ts; /ops dan /__dev sengaja tidak diteruskan).
-	@api path /devices /devices/* /sync /sync/* /health /payments /payments/* /reports /reports/* /menu /menu/* /media /media/* /auth /auth/* /void /void/* /push /push/* /users /users/* /settings /settings/*
+	@api path /devices /devices/* /sync /sync/* /health /payments /payments/* /reports /reports/* /menu /menu/* /media /media/* /auth /auth/* /void /void/* /push /push/* /users /users/* /settings /settings/* /recovery /recovery/*
 	handle @api {
 		reverse_proxy {$API_UPSTREAM:api:8787}
 	}

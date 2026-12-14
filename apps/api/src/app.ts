@@ -10,6 +10,7 @@ import { pullChanges } from "./modules/pull";
 import { authenticateUser, revokeToken, verifyUserPin, type AuthUser } from "./modules/auth";
 import { decideVoid, VoidError } from "./modules/void";
 import { listMenu, MenuError, saveMenu } from "./modules/menu";
+import { createRecoveryCode, recoverOwnerPin, recoveryStatus, RecoveryError } from "./modules/recovery";
 import { getSettings, saveSettings, SettingsError } from "./modules/settings";
 import { createCashier, unlockUser, updateUser, UserError } from "./modules/users";
 import { MemoryObjectStorage, type ObjectStorage } from "./storage/objectStorage";
@@ -145,7 +146,7 @@ export function createApp(deps: AppDeps) {
   authed.use("*", limited(rateLimit(deviceLimiter, (c) => (c.get("device") as DeviceContext).deviceId)));
   const ownerWrite = limited(rateLimit(ownerWriteLimiter, (c) => (c.get("device") as DeviceContext).deviceId));
   authed.use("*", async (c, next) => {
-    if (!["POST", "PUT", "DELETE"].includes(c.req.method) || !/^\/(users|menu|settings|void\/decide|push\/subscribe)(\/|$)/.test(new URL(c.req.url).pathname)) return next();
+    if (!["POST", "PUT", "DELETE"].includes(c.req.method) || !/^\/(users|menu|settings|recovery\/code|void\/decide|push\/subscribe)(\/|$)/.test(new URL(c.req.url).pathname)) return next();
     return ownerWrite(c, next);
   });
   authed.get("/sync/snapshot", async (c) => c.json(await buildSnapshot(deps.db, c.get("device"))));
@@ -188,6 +189,34 @@ export function createApp(deps: AppDeps) {
     const r = await verifyUserPin(deps.db, c.get("device"), body.data.userId, body.data.pin);
     if (r.ok) return c.json({ token: r.token, expiresAt: r.expiresAt, user: r.user });
     return r.reason === "locked" ? c.json({ error: "locked", retryAfterSec: r.retryAfterSec }, 423) : c.json({ error: "bad_pin", ...(r.reason === "bad_pin" ? { triesLeft: r.triesLeft } : {}) }, 401);
+  });
+  // Pemulihan PIN pemilik. Status dan pembuatan kode: hanya pemilik (bukti PIN, online). Pemulihan: tanpa login, tetapi lewat perangkat gerai yang sah
+  // dengan batas percobaan di server (per tenant, bukan per perangkat).
+  const recoveryFailure = (c: Context, e: unknown) => {
+    if (e instanceof RecoveryError) return c.json({ error: e.code, ...e.extra }, e.status);
+    throw e;
+  };
+  authed.get("/recovery", async (c) => {
+    const g = await gate(c, ["owner"]);
+    if (g.res) return g.res;
+    return c.json(await recoveryStatus(deps.db, c.get("device"), g.user));
+  });
+  authed.post("/recovery/code", async (c) => {
+    const g = await gate(c, ["owner"]);
+    if (g.res) return g.res;
+    try {
+      c.header("Cache-Control", "no-store");
+      return c.json(await createRecoveryCode(deps.db, c.get("device"), g.user));
+    } catch (e) {
+      return recoveryFailure(c, e);
+    }
+  });
+  authed.post("/recovery/recover", limited(rateLimit(pinLimiter, (c) => (c.get("device") as DeviceContext).deviceId)), async (c) => {
+    try {
+      return c.json(await recoverOwnerPin(deps.db, c.get("device"), await c.req.json().catch(() => null)));
+    } catch (e) {
+      return recoveryFailure(c, e);
+    }
   });
   authed.post("/auth/logout", async (c) => {
     // Keluar mencabut langganan push perangkat+pengguna ini (notifikasi berhenti sampai masuk dan mengaktifkan lagi).

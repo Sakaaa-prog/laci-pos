@@ -2,7 +2,8 @@ import { Hono, type Context } from "hono";
 import type { SqlRunner } from "./db/sql";
 import { linkDevice } from "./provisioning";
 import type { PushSender, SendResult } from "./modules/notify";
-import type { PushSubscribeRequest } from "@laci/shared";
+import { hashPin, randomSalt, type PushSubscribeRequest } from "@laci/shared";
+import { hashPinSecret } from "./lib/pinSecret";
 
 /** Alamat soket loopback (IPv4 127.x, IPv6 ::1, atau IPv4 yang dipetakan ke IPv6). */
 export function isLoopback(addr: string | undefined): boolean {
@@ -62,6 +63,17 @@ export function createDevRoutes(db: SqlRunner, seed: Seeded, opts: { remoteAddre
     await db.query("TRUNCATE audit_log, applied_mutations, void_requests, payments, transaction_item_modifiers, transaction_items, transactions, cash_movements, shifts");
     await db.query("ALTER TABLE audit_log ENABLE TRIGGER audit_no_truncate");
     await db.query("DELETE FROM tenant_settings"); // pengaturan gerai kembali ke bawaan
+    // Pemulihan PIN: kode dan kunci dihapus, PIN pemilik contoh dikembalikan ke 9999 (uji pemulihan mengubahnya).
+    await db.query("DELETE FROM owner_recovery_codes");
+    await db.query("DELETE FROM recovery_lockouts");
+    const salt = randomSalt();
+    await db.query("UPDATE users SET pin_salt = $1, pin_hash = $2, pin_secret = $3, pin_failed_count = 0, locked_until = NULL WHERE role = 'owner'", [salt, await hashPin("9999", salt), await hashPinSecret("9999")]);
+    await db.query("DELETE FROM auth_tokens");
+    return c.json({ ok: true });
+  });
+  // Majukan kunci pemulihan PIN ke masa lalu (uji e2e kunci 15 menit tanpa menunggu).
+  dev.post("/__dev/recovery-unlock", async (c) => {
+    await db.query("UPDATE recovery_lockouts SET locked_until = now() - interval '1 second', failed_count = 0");
     return c.json({ ok: true });
   });
   // Buka kunci PIN semua pengguna (uji e2e penguncian PIN di server tidak boleh mengunci uji lain).

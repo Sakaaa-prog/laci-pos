@@ -8,6 +8,8 @@ import { useNow } from "../../ui/useNow";
 import { PinDots, PinPad } from "../../ui/PinPad";
 import { attemptLogin, attemptOwnerLogin, isLocked, needsServerPin, roleLabel, scheduleLabel, TEXT, userChip, type ChipKind } from "./auth";
 import { apiFor } from "../../sync/device";
+import { RecoveryDialog } from "../recovery/RecoveryDialog";
+import { RECOVERY_TEXT } from "@laci/shared";
 
 const NO_PIN_STATES: PinState[] = [];
 const CHIP: Record<ChipKind, string> = {
@@ -19,7 +21,7 @@ const CHIP: Record<ChipKind, string> = {
 
 /** Layar masuk (Main.dc.html): pilih nama, lalu PIN 4 digit. Bekerja offline. */
 export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }: { tenantName: string; timeZone: string; openShiftUserIds: Set<string>; landing: (u: UserSnapshot) => "jual" | "shift" | "ringkasan" }) {
-  const { signIn, notice } = useSession();
+  const { signIn, signOut, notice } = useSession();
   const toast = useToast();
   const now = useNow();
   const users = useLiveQuery(() => db.users.filter((u) => u.active).toArray(), []) ?? [];
@@ -27,6 +29,7 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
   const [selId, setSelId] = useState<string | null>(null);
   const [pin, setPin] = useState("");
   const [err, setErr] = useState("");
+  const [recovering, setRecovering] = useState(false);
   const busy = useRef(false);
   const sel = users.find((u) => u.id === selId) ?? null;
   const minute = minuteOfDay(now, timeZone);
@@ -114,8 +117,27 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
           <PinDots length={pin.length} />
           <div className="min-h-5 text-center text-[13px] font-semibold text-danger">{lockedNow ? TEXT.lockedIn(lockUntil - tick) : err}</div>
           <PinPad onKey={press} disabled={!sel || lockedNow} />
+          {sel?.role === "owner" && (
+            <button onClick={() => setRecovering(true)} className="h-11 px-3 text-sm font-semibold text-accent-ink underline">
+              Lupa PIN pemilik?
+            </button>
+          )}
+          {sel?.role === "cashier" && <div className="text-center text-[13px] text-muted">Lupa PIN? Minta pemilik mengatur ulang PIN Anda di layar Pengguna.</div>}
         </div>
       </div>
+      {recovering && (
+        <RecoveryDialog
+          onCancel={() => setRecovering(false)}
+          onDone={() => {
+            setRecovering(false);
+            setSelId(null);
+            setPin("");
+            setErr("");
+            signOut(RECOVERY_TEXT.doneNotice); // catatan hijau di layar masuk
+            toast(RECOVERY_TEXT.doneToast);
+          }}
+        />
+      )}
     </main>
   );
 }

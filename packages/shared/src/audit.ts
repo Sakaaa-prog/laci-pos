@@ -17,7 +17,11 @@ export type AuditAction =
   | "user_create"
   | "user_update"
   | "pin_unlock"
-  | "settings_update";
+  | "settings_update"
+  | "recovery_code_create"
+  | "recovery_code_regenerate"
+  | "owner_pin_recover"
+  | "owner_pin_reset_provider";
 
 export type AuditMeta = Record<string, string | number | null | undefined>;
 
@@ -53,6 +57,14 @@ export function auditText(action: AuditAction, m: AuditMeta = {}): string {
       return `Pengguna ${m.name} diubah: ${m.changes ? m.changes : "tanpa perubahan"}`;
     case "pin_unlock":
       return `PIN ${m.name} dibuka kuncinya`;
+    case "recovery_code_create":
+      return "Kode pemulihan PIN pemilik dibuat";
+    case "recovery_code_regenerate":
+      return "Kode pemulihan PIN pemilik dibuat ulang";
+    case "owner_pin_recover":
+      return "PIN pemilik dipulihkan dengan kode pemulihan";
+    case "owner_pin_reset_provider":
+      return "PIN pemilik diatur ulang oleh penyedia";
     case "settings_update":
       return `Pengaturan gerai diubah: ${m.changes ? m.changes : "tanpa perubahan"}`;
   }
