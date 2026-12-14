@@ -17,7 +17,7 @@ Dokumen ini menetapkan stack, skema database, strategi sinkronisasi offline, str
 | --- | --- |
 | 1 | Utang dihapus dari v1. Metode bayar: tunai, QRIS, debit, transfer. Pelanggan dan piutang tidak dibangun. |
 | 2 | Stok keluar dari daftar paket dan dari v1. |
-| 3 | Paket Gratis tetap punya shift dan multi-kasir. Batasnya: 50 produk dan 1 perangkat. |
+| 3 | (Dicabut sesi otonom 3) Tidak ada paket atau batas pemakaian: Laci dijual sekali jadi. |
 | 4 | Satu laci terikat ke satu perangkat. |
 | 5 | Printer: spike dengan printer thermal Bluetooth 58 mm ESC/POS yang umum. Keputusan cangkang Android diambil dari uji perangkat nyata. |
 | 6 | Penyedia QRIS dan langganan belum dipilih. Antarmuka penyedia pembayaran dibuat bisa diganti, dengan mock lebih dulu. |
@@ -33,7 +33,7 @@ Dokumen ini menetapkan stack, skema database, strategi sinkronisasi offline, str
 
 | # | Keputusan |
 | --- | --- |
-| 1 | CLI provisioning (skrip seed) dipakai untuk pendaftaran, CRUD produk, kelola pengguna, dan aktivasi perangkat sampai desainnya ada. Tidak ada layar karangan. Irisan terkait berstatus "menunggu desain". |
+| 1 | CLI penyedia `pnpm admin` (dulu "provisioning") dipakai untuk pendaftaran, CRUD produk, kelola pengguna, dan aktivasi perangkat sampai desainnya ada. Tidak ada layar karangan. Irisan terkait berstatus "menunggu desain". |
 | 2 | Aktivasi perangkat lewat tautan sekali pakai yang membuka aplikasi ke layar masuk. Tanpa layar baru, kedaluwarsa singkat, hanya bisa dipakai sekali. |
 | 3 | Lebar tablet ke atas menampilkan ringkasan versi Main (satu gerai). Lebar HP menampilkan versi Owner (semua gerai). |
 | 4 | Tampilan kasir v1 hanya untuk tablet (lebar minimal 768 px). Di bawah itu tampil: "Gunakan tablet atau layar yang lebih lebar untuk kasir." |
@@ -54,7 +54,7 @@ Dokumen ini menetapkan stack, skema database, strategi sinkronisasi offline, str
 | 2 | Persetujuan void memakai layar Main (menu Riwayat). Kartu Owner di HP tetap hanya peringatan. |
 | 3 | v1 tidak punya tombol setujui di HP pemilik. Dicatat sebagai "menunggu desain": layar persetujuan void di Owner HP. |
 | 4 | Grafik omzet per jam: dari jam 07 atau jam transaksi pertama (mana yang lebih awal) sampai jam berjalan. |
-| 5 | HP pemilik tidak dihitung dalam batas 1 perangkat paket Gratis. Batas hanya untuk perangkat laci kasir. |
+| 5 | (Gugur: tidak ada batas perangkat.) Satu laci tetap terikat ke satu perangkat; HP pemilik terpisah. |
 | 6 | Peran Manajer tetap ada di enum skema, tanpa UI dan tanpa logika izin sampai ada desain. |
 
 ## 2. Gambaran sistem
@@ -71,7 +71,7 @@ Dokumen ini menetapkan stack, skema database, strategi sinkronisasi offline, str
 ┌──────────────────────────────────────────▼─────────────────────────────────────────────────┐
 │  API Hono (Node) ── modul: auth, sync, catalog, sales, shifts, void, reports, audit        │
 │  PaymentProvider (mock sekarang, penyedia nyata kemudian)                                   │
-│  PostgreSQL (RLS per tenant)  ·  CLI provisioning  ·  cadangan harian ke penyimpanan objek │
+│  PostgreSQL (RLS per tenant)  ·  CLI penyedia (`pnpm admin`)  ·  cadangan harian ke penyimpanan objek │
 └─────────────────────────────────────────────────────────────────────────────────────────────┘
         ▲
         │ HTTPS (online saja)
@@ -136,7 +136,10 @@ Aturan umum: ID berupa UUIDv7 (dibuat di klien untuk data transaksional). Uang b
 
 | Tabel | Kolom kunci | Catatan |
 | --- | --- | --- |
-| `tenants` | nama usaha, paket (`free`/`usaha`/`tumbuh`), status | Batas paket (50 produk, 1 perangkat laci untuk Gratis) ditegakkan di CLI provisioning dan saat aktivasi perangkat laci. HP pemilik tidak dihitung. |
+| `tenants` | nama usaha, status (`active`/`suspended`) | Tanpa paket atau batas (migrasi 0014 menghapus kolom `plan`). Dibuat penjual lewat `pnpm admin tenant:create`. |
+| `tenant_settings` | tenant (PK), nama gerai, alamat, telepon, teks penutup, lebar kertas (58/80), bank, nomor rekening, atas nama, `qris_key` | Satu baris per tenant, RLS. Dibawa ke perangkat lewat `GET /sync/snapshot` (bidang `settings`). Gambar QRIS di ObjectStorage (`/media/…`). |
+| `owner_recovery_codes` | tenant, pengguna pemilik, `code_hash` (argon2id), dibuat | Kode asli tidak pernah disimpan; satu kode aktif per pemilik. |
+| `recovery_lockouts` | tenant, `failed_count`, `locked_until` | 5 salah mengunci pemulihan 15 menit memakai jam basis data. |
 | `outlets` | tenant, nama, kode pendek, alamat, `timezone` | Skema multi-outlet sejak awal; outlet baru lewat CLI. |
 | `registers` (laci) | outlet, nama, kode | Satu laci terikat satu perangkat. |
 | `devices` | outlet, `kind` (`register`/`owner`), `register_id` (hanya untuk `register`), nama, `token_hash`, `last_seen_at`, `revoked_at` | Token perangkat; aktivasi lewat tautan sekali pakai. Batas perangkat paket menghitung `kind = 'register'` saja. |
@@ -236,7 +239,7 @@ Master data (katalog, pengguna) ditarik lewat snapshot (`GET /sync/snapshot`, di
 
 ### 5.5 QRIS dan jaringan
 
-Kode QRIS dibuat lewat server (`PaymentProvider.createQris`), jadi hanya online. Offline, tombol konfirmasi nonaktif, kode redup, dan tampil "QRIS memerlukan koneksi internet. Perangkat sedang offline; gunakan metode lain." Konfirmasi tetap manual oleh kasir ("Dana QRIS telah diterima"), sesuai desain. Webhook otomatis tidak dibangun sampai ada penyedia dan desainnya.
+QRIS memakai gambar QRIS statis gerai dari Pengaturan (migrasi 0011; gambar dihangatkan ke cache service worker saat sinkron), jadi tampil dan bisa dikonfirmasi juga saat offline. Konfirmasi tetap manual oleh kasir ("Dana QRIS telah diterima"); `payments.confirmed_by`/`confirmed_by_name` (migrasi 0012) mencatat kasir pengonfirmasi. Rekening transfer ikut tampil dengan tombol "Salin nomor". `POST /payments/qris` dan `PaymentProvider` mock tidak dipakai lagi (kode `payments/provider.ts` dibiarkan sebagai titik sambung penyedia nanti).
 
 ### 5.6 Pengujian kekacauan
 
@@ -275,7 +278,7 @@ laci/
 │        ├─ db/                 # skema Drizzle, migrasi SQL, kebijakan RLS, trigger
 │        ├─ payments/           # PaymentProvider, mock
 │        ├─ jobs/               # pg-boss (bila perlu)
-│        └─ cli/                # provisioning: tenant, outlet, laci, pengguna, produk, modifier,
+│        └─ cli/                # CLI penyedia (admin): tenant, outlet, laci, pengguna, produk, modifier,
 │                               # jadwal, tautan aktivasi, buka kunci PIN, cabut perangkat
 ├─ packages/
 │  ├─ shared/                   # skema zod mutasi, uang, hitung keranjang dan diskon, kas seharusnya, templat audit
@@ -331,18 +334,23 @@ Tiap irisan berjalan dari UI sampai basis data dan bisa didemokan.
 | 27 | **Pengerasan keamanan.** Header keamanan, CORS sempit, batas isi 3 MB, batas laju tulis pemilik, galat generik, `audit_log` hanya-tambah di tingkat hak akses, `SECURITY.md`. | — | `hardening.test.ts` (11 tes). |
 | 28 | **Stabilisasi tes.** Batas waktu dan paralelisme tes dibatasi, tes acak diperbaiki. | — | `pnpm check` stabil. |
 | 29 | **Kualitas lintas bidang (sesi otomatis 2).** Uji malam (`docs/UJI-MALAM.md`), tes zona waktu WITA dan tes properti uang, ketahanan sinkronisasi (2.000 transaksi, kekacauan), uji migrasi dari tiap versi (kunci penasihat), skrip kesesuaian teks desain (`docs/DESIGN-PARITY.md`), aksesibilitas axe-core (`docs/AKSESIBILITAS.md`), tes golden struk 58/80 mm, pemisahan kode dan anggaran ukuran (`docs/PERFORMA.md`), kenaikan dependensi mayor (node-server 2, vite 6, vitest 4, zod 4), operasional (`/health/ready`, ID permintaan, penutupan rapi, `docs/RUNBOOK.md`). | tanpa layar baru | Semua tes hijau; e2e penuh 62 lulus. Detail dan batas di `docs/PROGRESS.md`. |
+| 30 | **Pengaturan gerai (T1).** `tenant_settings` (0011), `GET/PUT /settings` multipart, layar Pengaturan, struk dan nama gerai dari pengaturan, audit dengan rekening dimasker. | Main: Pengaturan | Pemilik menyimpan online; perangkat lain menerima lewat snapshot; `settings.test.ts`, `e2e/pengaturan.spec.ts`. |
+| 31 | **QRIS statis dan rekening di kasir (T2).** Dialog bayar memakai gambar QRIS dan rekening dari Pengaturan, offline tetap jalan; kasir pengonfirmasi dicatat (0012). | Main: dialog pembayaran | `e2e/jual.spec.ts`. |
+| 32 | **Pemulihan PIN pemilik (T3).** Kode pemulihan (hash argon2id, 0013), pemulihan di layar masuk, kunci 15 menit di server. | Main: login dan Pengaturan | `recovery.test.ts` (11), `e2e/pemulihan.spec.ts`. |
+| 33 | **CLI penyedia (T4).** `pnpm admin` tanpa pendaftaran mandiri; paket dan batas dihapus (0014). | — | `admin.test.ts`. |
+| 34 | **Toast jaringan (T5).** Satu toast per perubahan status. | Main | `useNetworkToasts.test.tsx`, e2e offline. |
 
 ### Menunggu desain (tidak dijadwalkan)
 
-Irisan ini tetap berstatus "menunggu desain" sampai pemilik produk menyediakan desainnya. Sementara itu kebutuhannya dipenuhi CLI provisioning.
+Irisan ini tetap berstatus "menunggu desain" sampai pemilik produk menyediakan desainnya. Sementara itu kebutuhannya dipenuhi CLI penyedia (`pnpm admin`).
 
 | Area | Kebutuhan PRD | Pengganti sementara |
 | --- | --- | --- |
-| Pendaftaran dan onboarding | Daftar, percobaan 14 hari, nama usaha dan satu produk | CLI membuat tenant, gerai, dan pengguna |
+| Pendaftaran dan onboarding | Ditiadakan: tidak ada pendaftaran mandiri (produk dijual sekali jadi) | `pnpm admin tenant:create` membuat tenant, gerai, laci, pemilik, PIN awal, kode pemulihan, dan tautan aktivasi |
 | Produk | Impor CSV/Excel, kelola kategori (kelola menu, foto, nonaktifkan sudah ada: irisan 20) | CLI atau seed |
 | Pengguna dan jadwal | Kelola kasir, jadwal (dibangun di irisan 24 dari desain "Kelola pengguna"); pembatasan jadwal ketat tetap menunggu desain | Layar Pengguna; CLI untuk pemilik awal |
 | Perangkat | Aktivasi dan pencabutan | Tautan aktivasi lewat CLI; pencabutan lewat CLI |
-| Tagihan | Langganan, pembayaran, pemulihan akun | Belum ada |
+| Tagihan | Ditiadakan (penjualan sekali jadi); pemulihan akun pemilik: kode pemulihan di layar atau CLI `owner:reset-pin` | Tidak ada tagihan |
 | Kunci PIN | Pemilik membuka kunci | Layar Pengguna ("Buka kunci", irisan 24); CLI `pin:unlock` tetap ada |
 | Privasi | Ekspor dan hapus data akun | Prosedur manual |
 | Riwayat dan Audit | Filter tanggal | Hanya hari ini |
@@ -407,14 +415,17 @@ Satu tabel bersih untuk keputusan pemilik produk. "Menunggu" berarti sudah ada d
 | 5 | Baris peran Manajer dengan jadwal "-" | Usulan, menunggu persetujuan | Layar Pengguna | Setujui; tidak ada UI untuk menambah manajer |
 | 6 | Aksesibilitas papan ketik (Escape menutup formulir, `<main>`, `<h1>`, fokus wilayah gulir, `aria-modal`); tanpa teks baru | Menunggu persetujuan | Menu, Pengguna, semua layar | Setujui |
 | 7 | Catatan "Data contoh untuk prototipe." tidak ditampilkan di Owner | Dilaporkan | Owner HP | Konfirmasi |
-| 8 | Toast saat jaringan berganti ("Mode offline: transaksi disimpan…", "N transaksi berhasil disinkronkan ke server.", "Koneksi kembali online.") ada di desain (tombol simulasi) tetapi tidak di aplikasi nyata | Perbedaan desain, belum dibangun | Bilah atas | Putuskan apakah muncul pada perubahan jaringan nyata |
-| 9 | Baris merah rincian Riwayat "Void: {alasan} · disetujui {nama}" ada di desain, belum ditampilkan aplikasi | Perbedaan desain, belum dibangun | Riwayat | Putuskan; data tersedia |
-| 10 | Pilihan lebar kertas struk 58/80 mm: kode siap (`cols`), belum ada pengaturan di layar | Usulan, belum dibangun | Pengaturan printer | Putuskan perlu pengaturan atau tidak |
+| 8 (selesai T5) | Toast saat jaringan berganti ("Mode offline: transaksi disimpan…", "N transaksi berhasil disinkronkan ke server.", "Koneksi kembali online.") ada di desain (tombol simulasi) tetapi tidak di aplikasi nyata | Perbedaan desain, belum dibangun | Bilah atas | Putuskan apakah muncul pada perubahan jaringan nyata |
+| 9 | Baris merah rincian Riwayat "Void: {alasan} · disetujui {nama}" ada di desain lama; tidak ada di desain terbaru dan tidak dibangun (dijaga tes `kebersihan-desain.test.ts`) | Selesai: tidak dibangun | Riwayat | Tidak perlu tindakan |
+| 10 | Pilihan lebar kertas struk 58/80 mm | Dibangun di layar Pengaturan (T1) | Pengaturan | Tidak perlu tindakan |
 | 11 | Nama pelanggan di struk/rincian ("· Pelanggan: …") ada di prototipe desain padahal fitur pelanggan ditiadakan | Perbedaan desain, tidak dibangun | Riwayat | Konfirmasi tetap ditiadakan |
 
 
 | Tambahan | Teks atau perilaku | Alasan |
 | --- | --- | --- |
+| Layar Pengaturan (T1; desain terbaru) | Identitas gerai, rekening, QRIS statis, lebar kertas, kartu "Keamanan akun pemilik"; teks galat dan label mengikuti desain; teks yang tidak ada di desain (toast/galat simpan jaringan, audit "Pengaturan gerai diubah: …" dengan rekening dimasker ••••7890) menunggu persetujuan | Pemilik mengatur gerai sendiri dan kasir offline tetap punya data bayar |
+| Pemulihan PIN pemilik (T3) | Dialog dan layar masuk sesuai desain; audit "Kode pemulihan PIN pemilik dibuat/dibuat ulang", "PIN pemilik dipulihkan", "PIN pemilik diatur ulang oleh penyedia" (menunggu persetujuan; tanpa kode atau PIN); karena aplikasi tidak punya layar pembuatan PIN saat aktivasi, kode pertama dicetak CLI `tenant:create` | Pemilik tidak terkunci permanen |
+| CLI penyedia `pnpm admin` (T4) | Alat penjual, bukan layar; tanpa pendaftaran mandiri | Pengganti sementara bagi layar yang tidak ada di desain |
 | Pemberitahuan lebar layar | "Gunakan tablet atau layar yang lebih lebar untuk kasir." pada lebar < 768 px untuk kasir | Kasir v1 hanya tablet |
 | Penguncian PIN | 5 salah berturut-turut mengunci akun 5 menit; selama terkunci teks berubah menjadi hitung mundur "Terlalu banyak percobaan. Coba lagi dalam 04:32." (MM:SS, diperbarui tiap detik; disetujui pemilik produk) dan tombol angka dinonaktifkan dengan warna lebih gelap/abu (pemilik/manajer: sisa waktu dari server, `retryAfterSec` pada 423); pemilik dapat membuka kunci (sementara lewat CLI) | PIN 4 digit mudah ditebak |
 | Masuk pemilik hanya online (disetujui pemilik produk) | "Masuk sebagai pemilik memerlukan koneksi internet." di area galat layar masuk bila server tidak terjangkau; teks yang sama dipakai sebagai toast bila Setujui/Tolak void dikirim tanpa koneksi (disetujui pemilik produk) | PIN pemilik diverifikasi server |
@@ -433,7 +444,7 @@ Satu tabel bersih untuk keputusan pemilik produk. "Menunggu" berarti sudah ada d
 | Layar masuk di lebar < 768 px | Kolom PIN turun di bawah daftar nama (flex-wrap) | Pemilik perlu masuk di HP, sedangkan desain layar masuk hanya untuk tablet |
 | Perangkat belum diaktifkan | Layar kosong, tanpa teks | Tidak ada layar di desain; kegagalan aktivasi hanya di konsol |
 | Kegagalan unggah foto menu (disetujui pemilik produk) | "Foto harus berformat JPG atau PNG." bila berkas bukan JPG/PNG | Desain hanya punya "Ukuran foto maksimal 2 MB." |
-| Kegagalan simpan menu (disetujui pemilik produk) | "Menu belum tersimpan. Pastikan perangkat online, lalu coba lagi." (offline atau galat server); batas paket memakai pesan server "Batas paket tercapai: maksimal 50 produk." | Edit master data hanya online; desain tidak punya teks kegagalan |
+| Kegagalan simpan menu (disetujui pemilik produk) | "Menu belum tersimpan. Pastikan perangkat online, lalu coba lagi." (offline atau galat server); (batas paket sudah dihapus; pesan itu tidak dipakai lagi) "Batas paket tercapai: maksimal 50 produk." | Edit master data hanya online; desain tidak punya teks kegagalan |
 | Gagal cetak struk (disetujui pemilik produk) | Toast "Struk belum tercetak. Periksa sambungan printer Bluetooth, lalu coba lagi."; label tombol tidak berubah | Desain hanya memodelkan cetak yang selalu berhasil; kegagalan printer nyata harus diberi tahu |
 | Layar Owner tanpa catatan "Data contoh untuk prototipe." | Catatan kaki itu tidak ditampilkan | Teks itu khusus prototipe; angka di aplikasi dihitung dari data nyata (dilaporkan kepada pemilik produk) |
 | Aksesibilitas papan ketik dan semantik (menunggu persetujuan; tanpa teks baru, tanpa perubahan tampilan) | Tombol Escape menutup formulir menu dan formulir pengguna; wilayah gulir Riwayat dan Ringkasan dapat difokus; area isi memakai `<main>`; nama usaha dan judul layar masuk memakai `<h1>`; `aria-modal` pada dialog | Pemeriksaan axe-core (`docs/AKSESIBILITAS.md`) |
@@ -464,4 +475,4 @@ Tidak ada yang memblokir irisan 0 sampai 3.
 1. **Pembukaan kunci PIN oleh pemilik** tidak punya layar; sementara lewat CLI. Perlu desain bila pemilik harus membukanya sendiri.
 2. **Awalan laci pada nomor transaksi** (keputusan putaran 2 nomor 9): format awalan (misal `A1-#1031`) belum ditentukan desain.
 3. **Penyedia QRIS dan langganan** belum dipilih; berdampak pada konfirmasi otomatis dan penagihan.
-4. **Apakah paket Gratis cukup membiayai dukungan** dan **perlu PPN untuk PKP di v1** (pertanyaan terbuka PRD) tetap belum terjawab.
+4. **Harga jual sekali jadi dan pembiayaan dukungan purnajual** serta **perlu PPN untuk PKP di v1** (pertanyaan terbuka PRD) tetap belum terjawab.

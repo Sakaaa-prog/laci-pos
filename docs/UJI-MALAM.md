@@ -223,3 +223,13 @@ Tulis temuan di luar daftar di bawah ini (layar, teks, kecepatan, dan sebagainya
 | Temuan | Layar | Keparahan |
 | --- | --- | --- |
 | | | |
+
+## 15. Pengaturan, bayar statis, pemulihan PIN, CLI (sesi otonom 3)
+
+Lihat tabel lengkap di `docs/UJI-MANUAL.md` ("Uji pengaturan, pembayaran statis, dan pemulihan PIN"). Ringkas untuk uji malam:
+
+- [ ] Ubah pengaturan gerai (nama, rekening, QRIS PNG); struk ikut berubah; audit memasker rekening.
+- [ ] Bayar Transfer dan QRIS saat online dan saat offline; kasir pengonfirmasi tercatat; setelah online muncul tepat satu toast "N transaksi berhasil disinkronkan ke server.".
+- [ ] Pemulihan PIN pemilik dengan kode; salah 5 kali mengunci 15 menit dan bertahan setelah muat ulang.
+- [ ] `pnpm admin tenant:create`, `tenant:list`, `tenant:suspend/activate`, `owner:reset-pin --konfirmasi-verifikasi` (tanpa flag ditolak).
+- [ ] Tidak ada PIN atau kode pemulihan di log server, audit, atau layar Audit.

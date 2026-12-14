@@ -68,7 +68,6 @@ export function createDevRoutes(db: SqlRunner, seed: Seeded, opts: { remoteAddre
     await db.query("DELETE FROM recovery_lockouts");
     const salt = randomSalt();
     await db.query("UPDATE users SET pin_salt = $1, pin_hash = $2, pin_secret = $3, pin_failed_count = 0, locked_until = NULL WHERE role = 'owner'", [salt, await hashPin("9999", salt), await hashPinSecret("9999")]);
-    await db.query("DELETE FROM auth_tokens");
     return c.json({ ok: true });
   });
   // Majukan kunci pemulihan PIN ke masa lalu (uji e2e kunci 15 menit tanpa menunggu).

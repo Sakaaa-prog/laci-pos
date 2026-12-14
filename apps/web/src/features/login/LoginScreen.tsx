@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { minuteOfDay, type UserSnapshot } from "@laci/shared";
 import { db, type PinState } from "../../db/schema";
@@ -8,8 +8,10 @@ import { useNow } from "../../ui/useNow";
 import { PinDots, PinPad } from "../../ui/PinPad";
 import { attemptLogin, attemptOwnerLogin, isLocked, needsServerPin, roleLabel, scheduleLabel, TEXT, userChip, type ChipKind } from "./auth";
 import { apiFor } from "../../sync/device";
-import { RecoveryDialog } from "../recovery/RecoveryDialog";
 import { RECOVERY_TEXT } from "@laci/shared";
+
+// Dialog pemulihan jarang dipakai dan butuh internet: dimuat malas (tetap di-precache service worker).
+const RecoveryDialog = lazy(() => import("../recovery/RecoveryDialog").then((m) => ({ default: m.RecoveryDialog })));
 
 const NO_PIN_STATES: PinState[] = [];
 const CHIP: Record<ChipKind, string> = {
@@ -126,6 +128,7 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
         </div>
       </div>
       {recovering && (
+        <Suspense fallback={null}>
         <RecoveryDialog
           onCancel={() => setRecovering(false)}
           onDone={() => {
@@ -137,6 +140,7 @@ export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }:
             toast(RECOVERY_TEXT.doneToast);
           }}
         />
+        </Suspense>
       )}
     </main>
   );

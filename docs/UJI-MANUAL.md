@@ -355,3 +355,25 @@ Belum bisa dilakukan sampai ada printer thermal Bluetooth (58 mm dan, bila ada, 
 10. **Potong kertas dan umpan.** Setelah "Terima kasih" ada 3 baris umpan lalu potong otomatis; bila printer tanpa pemotong, kertas tetap bisa disobek dan teks terakhir tidak tertahan di dalam printer.
 11. **Gagal cetak.** Matikan printer saat cetak: toast "Struk belum tercetak. Periksa sambungan printer Bluetooth, lalu coba lagi."; transaksi tetap tersimpan; label tombol tidak berubah.
 12. **Kecepatan.** Catat waktu dari ketukan "Cetak struk" sampai kertas keluar (struk 3 item) dan apakah ada potongan data yang hilang pada struk panjang (paket dikirim 100 byte per tulis).
+
+## Uji pengaturan, pembayaran statis, dan pemulihan PIN (sesi otonom 3)
+
+Persiapan: seperti bagian "Persiapan" di atas. Untuk pelanggan baru gunakan `pnpm admin tenant:create --name "Kedai Uji" --owner-name "Pemilik Uji"` dan catat PIN awal serta kode pemulihan yang dicetak (hanya tampil sekali).
+
+| # | Langkah | Hasil yang diharapkan | Lulus/Gagal |
+| --- | --- | --- | --- |
+| 1 | Masuk sebagai pemilik, buka Pengaturan | Identitas gerai, Pembayaran (rekening, QRIS), Lebar kertas, kartu "Keamanan akun pemilik" | |
+| 2 | Kosongkan nama gerai lalu Simpan | Galat sesuai desain; tidak tersimpan | |
+| 3 | Isi nama, alamat, telepon, penutup, bank, nomor rekening, atas nama; unggah QRIS PNG; Simpan | Tersimpan; Audit mencatat perubahan dengan rekening dimasker (••••1234) | |
+| 4 | Unggah berkas bukan gambar atau di atas 2 MB | Galat ukuran/format sesuai desain | |
+| 5 | Masuk kasir (tablet), tunggu sinkron, bayar Transfer | Rekening tampil, "Salin nomor" menampilkan toast, konfirmasi memerlukan nama pengirim | |
+| 6 | Bayar QRIS online | Gambar QRIS gerai tampil; "Dana QRIS telah diterima" menyelesaikan transaksi; Riwayat/Audit mencatat kasir pengonfirmasi | |
+| 7 | Matikan jaringan, bayar QRIS dan Transfer | Keduanya tetap tampil dan jalan; pil "Offline · n tertunda"; toast "Mode offline: ..." satu kali | |
+| 8 | Nyalakan jaringan | Toast "N transaksi berhasil disinkronkan ke server." satu kali, tidak berulang | |
+| 9 | Belum ada QRIS/rekening di pengaturan | Dialog bayar memberi peringatan dan konfirmasi dinonaktifkan | |
+| 10 | Struk | Nama, alamat, telepon, penutup dari Pengaturan; lebar 58 vs 80 mm mengubah kolom | |
+| 11 | Pengaturan → buat kode pemulihan | Kode XXXX-XXXX-XXXX tampil sekali; tidak ada di Audit (hanya "Kode pemulihan PIN pemilik dibuat") | |
+| 12 | Keluar, pilih pemilik, "Lupa PIN pemilik?", masukkan kode benar dan PIN baru | PIN baru berlaku; kode lama tidak berlaku; semua sesi pemilik dicabut | |
+| 13 | Ulangi dengan kode salah 5 kali | Kunci 15 menit (hitung mundur dari server) walau aplikasi dimuat ulang; kode benar pun ditolak selama kunci | |
+| 14 | `pnpm admin tenant:list`, `tenant:suspend --tenant T` lalu `tenant:activate` | Perangkat ditolak saat nonaktif; pulih setelah aktif | |
+| 15 | Pemilik lupa PIN dan kode hilang: `owner:reset-pin --tenant T` tanpa `--konfirmasi-verifikasi` | Ditolak. Dengan flag: PIN baru tampil sekali, audit "PIN pemilik diatur ulang oleh penyedia" | |

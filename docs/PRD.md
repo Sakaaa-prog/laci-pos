@@ -2,7 +2,7 @@
 
 Dec 11, 2026 · @Saka Aditya
 
-Laci adalah aplikasi kasir berbasis langganan untuk warung kopi, toko kelontong, dan gerai kecil di Indonesia: cepat dipakai di jam sibuk, tetap jalan tanpa internet, dan laporan harian terbaca dalam satu layar. Nama "Laci" masih nama kerja.
+Laci adalah aplikasi kasir yang dijual sekali jadi (bukan langganan) untuk warung kopi, toko kelontong, dan gerai kecil di Indonesia: cepat dipakai di jam sibuk, tetap jalan tanpa internet, dan laporan harian terbaca dalam satu layar. Nama "Laci" masih nama kerja.
 
 ## Ringkasan
 
@@ -14,7 +14,7 @@ Laci menjawab dengan tiga taruhan produk:
 - **Tidak pernah berhenti karena sinyal.** Semua fungsi kasir jalan offline dan tersinkron otomatis saat online.
 - **Laporan yang langsung dijawab.** Layar ringkasan pemilik menjawab "omzet dan laba hari ini berapa, kasir mana yang selisih" tanpa membuka menu laporan.
 
-Produk dijual sebagai langganan bulanan per outlet. Perangkat utama adalah HP/tablet Android dan browser; printer thermal Bluetooth opsional.
+Produk dijual sekali jadi: tidak ada paket, tagihan, batas pemakaian, atau pendaftaran mandiri. Pelanggan baru disiapkan oleh penjual lewat CLI penyedia (bagian "Penyiapan pelanggan"). Perangkat utama adalah HP/tablet Android dan browser; printer thermal Bluetooth opsional.
 
 ## Pengguna
 
@@ -32,7 +32,7 @@ Pengguna di luar sasaran untuk versi 1: restoran dengan meja dan dapur (kitchen 
 
 **Tujuan versi 1**
 
-1. Pemilik baru bisa menjual produk pertamanya dalam 10 menit setelah mendaftar.
+1. Pemilik baru bisa menjual produk pertamanya dalam 10 menit setelah penjual menyerahkan tautan aktivasi.
 2. Kasir menyelesaikan transaksi tunai tanpa menunggu jaringan.
 3. Pemilik melihat omzet, laba kotor, rincian metode pembayaran, dan selisih kas per kasir dari satu layar ringkasan.
 
@@ -40,10 +40,10 @@ Pengguna di luar sasaran untuk versi 1: restoran dengan meja dan dapur (kitchen 
 
 | Metrik | Definisi | Target 90 hari setelah peluncuran |
 | --- | --- | --- |
-| Waktu ke penjualan pertama | Daftar sampai transaksi pertama tersimpan | Median di bawah 10 menit |
+| Waktu ke penjualan pertama | Aktivasi perangkat sampai transaksi pertama tersimpan | Median di bawah 10 menit |
 | Waktu per transaksi | Dari item pertama masuk keranjang sampai pembayaran selesai | Median di bawah 25 detik untuk 3 item |
 | Aktivasi | Outlet dengan minimal 10 transaksi dalam 7 hari pertama | 60% dari outlet baru |
-| Retensi bulan ke-3 | Outlet berbayar yang masih punya transaksi mingguan | 70% |
+| Retensi bulan ke-3 | Outlet yang masih punya transaksi mingguan | 70% |
 | Kegagalan sinkronisasi | Transaksi offline yang butuh intervensi manual | Di bawah 0,1% |
 
 Angka target adalah hipotesis awal dan perlu divalidasi dengan 10 sampai 15 pemilik usaha sebelum dikunci.
@@ -68,7 +68,7 @@ Angka target adalah hipotesis awal dan perlu divalidasi dengan 10 sampai 15 pemi
 
 1. Indikator status di pojok kasir: Online, Offline, atau Menyinkronkan (n tertunda).
 2. Transaksi offline disimpan di perangkat dengan ID unik dan tersinkron berurutan saat sinyal kembali.
-3. Pembayaran QRIS dinamis butuh jaringan; saat offline tombolnya nonaktif dengan alasan yang jelas, dan metode lain (tunai, debit, transfer) tetap tersedia.
+3. Pembayaran QRIS memakai gambar QRIS statis gerai yang disimpan di perangkat, jadi tetap jalan offline; kasir mengonfirmasi dana masuk secara manual dan transaksi tersimpan dengan nama kasir pengonfirmasi. Rekening transfer gerai juga tersedia offline.
 4. Bila dua perangkat mengubah stok yang sama, sistem menjumlahkan perubahan, bukan menimpa nilai.
 
 **Riwayat dan void transaksi**
@@ -106,8 +106,10 @@ P0 wajib ada saat rilis, P1 menyusul dalam 3 bulan, P2 setelah ada permintaan ny
 | Laporan | Ekspor CSV; laporan per kasir dan per jam | P1 |
 | Audit | Log audit permanen: login, logout, shift, kas masuk dan keluar, void, perubahan harga | P0 |
 | Multi-outlet | Banyak outlet dalam satu akun, laporan gabungan dan per outlet | P1 |
-| Pelanggan | Daftar pelanggan sederhana (nama, nomor HP) | P1 |
-| Akun dan tagihan | Pendaftaran, percobaan gratis 14 hari, pembayaran langganan, pemulihan akun | P0 |
+| Pengaturan gerai | Nama gerai, alamat, telepon, teks penutup, lebar kertas struk (58/80 mm), rekening transfer, dan gambar QRIS statis; hanya pemilik, hanya online, tercatat di audit (rekening dimasker). Dibawa ke semua perangkat agar kasir offline tetap melihatnya | P0 |
+| Pemulihan PIN pemilik | Kode pemulihan 12 karakter (XXXX-XXXX-XXXX) dibuat pemilik di Pengaturan dan ditampilkan sekali; hanya hash disimpan; pemulihan lewat layar masuk, 5 salah mengunci 15 menit di server. Bila kode hilang: penyedia mengatur ulang PIN lewat CLI setelah verifikasi identitas | P0 |
+| Pelanggan | Daftar pelanggan sederhana (nama, nomor HP). Ditiadakan dari versi 1 (tidak ada di desain) | P2 |
+| Penyiapan pelanggan (CLI penyedia) | `pnpm admin`: buat pelanggan baru (gerai, laci, pemilik, PIN awal, kode pemulihan, tautan aktivasi sekali pakai), daftar, nonaktifkan/aktifkan, atur ulang PIN pemilik. Tanpa pendaftaran mandiri, paket, kuota, atau tagihan | P0 |
 | Stok | Manajemen stok dan resep/bahan baku. Ditunda: belum dibutuhkan pada versi 1 | P2 |
 | Integrasi | Ekspor ke aplikasi akuntansi, API publik | P2 |
 
@@ -137,16 +139,17 @@ Pendekatan **offline-first**: aplikasi menulis ke basis data lokal di perangkat 
 
 | Entitas | Atribut kunci | Catatan |
 | --- | --- | --- |
-| Akun (tenant) | nama usaha, paket, status tagihan | Semua data terisolasi per akun |
+| Akun (tenant) | nama usaha, status (aktif/nonaktif) | Semua data terisolasi per akun; tanpa paket atau tagihan |
+| Pengaturan gerai | nama gerai, alamat, telepon, teks penutup struk, lebar kertas, bank, nomor rekening, atas nama, gambar QRIS | Satu baris per tenant; dibawa ke perangkat lewat sinkronisasi |
+| Kode pemulihan | hash kode, waktu dibuat | Satu kode aktif per pemilik; kode asli tidak pernah disimpan |
 | Outlet | nama, alamat, zona waktu, pengaturan struk | Satu akun punya banyak outlet |
 | Pengguna | nama, peran, PIN ter-hash, jadwal kerja, outlet yang boleh diakses | Peran: Pemilik, Manajer, Kasir |
 | Produk | nama, SKU, barcode, kategori, harga, harga modal, foto, grup modifier | Harga bisa berbeda per outlet |
 | Transaksi | ID unik klien, outlet, kasir, shift, waktu, total, status | Tidak bisa diedit setelah selesai |
 | Item transaksi | produk, harga saat itu, kuantitas, modifier, diskon | Salinan harga membuat laporan lama tetap benar |
-| Pembayaran | transaksi, metode (tunai, QRIS, debit, transfer), jumlah, referensi | Satu transaksi bisa punya banyak pembayaran |
+| Pembayaran | transaksi, metode (tunai, QRIS, debit, transfer), jumlah, referensi, kasir pengonfirmasi (QRIS) | Satu transaksi bisa punya banyak pembayaran |
 | Shift | kasir, waktu buka dan tutup, modal awal, kas masuk dan keluar, kas fisik, selisih | Satu shift aktif per laci |
 | Pembatalan (void) | transaksi, pengaju, alasan, penyetuju, waktu | Hanya bisa ditambah; transaksi asal tidak dihapus |
-| Pelanggan | nama, nomor HP | Opsional di transaksi |
 | Log audit | pelaku, aksi, objek, waktu | Hanya bisa ditambah |
 
 **Keputusan teknis yang perlu dikonfirmasi tim engineering:** aplikasi klien sebagai PWA atau native Android (usulan: PWA dulu untuk kecepatan rilis, dengan paket Android tipis untuk akses Bluetooth printer); penyelesaian konflik berbasis jurnal perubahan; ID transaksi dibuat di klien (UUID) agar aman saat offline.
@@ -158,23 +161,19 @@ Pendekatan **offline-first**: aplikasi menulis ke basis data lokal di perangkat 
 3. **Status selalu terlihat.** Jaringan, shift terbuka, dan jumlah item tertunda ada di bilah atas, tanpa pop-up.
 4. **Salah ketuk bisa dibatalkan.** Hapus item, tahan transaksi, dan void menyediakan urungkan sebelum aksi menjadi permanen.
 5. **Angka besar, kata sedikit.** Total, kembalian, dan stok memakai angka tabular besar; label singkat dalam bahasa sehari-hari ("Bayar", "Tahan", "Kas keluar").
-6. **Default yang masuk akal, setup bertahap.** Pendaftaran meminta nama usaha dan satu produk; sisanya bisa diisi sambil jualan.
+6. **Default yang masuk akal, setup bertahap.** Penjual menyiapkan nama usaha dan pemilik; menu, rekening, dan QRIS bisa diisi sambil jualan.
 7. **Kosong itu petunjuk.** Layar tanpa data menunjukkan langkah berikutnya, bukan ilustrasi dekoratif.
 8. **Tampilan tenang.** Satu warna aksen untuk aksi utama, warna status (hijau, kuning, merah) hanya untuk makna, dan status tidak pernah dibedakan hanya dengan warna.
 
 Prototipe interaktif untuk prinsip-prinsip ini tersedia di artifact desain terpisah.
 
-## Harga dan paket
+## Model penjualan
 
-Langganan per outlet per bulan, tanpa komisi transaksi. Angka di bawah adalah asumsi awal untuk diuji dengan calon pelanggan.
+Laci dijual sekali jadi, bukan langganan. Tidak ada paket, tagihan berulang, batas produk atau perangkat, percobaan gratis, maupun pendaftaran mandiri. Pelanggan baru dibuat oleh penjual (lihat "Penyiapan pelanggan"). Harga jual dan dukungan purnajual ditetapkan di luar produk.
 
-| Paket | Harga per outlet per bulan | Isi |
-| --- | --- | --- |
-| Gratis | Rp0 | 1 perangkat, 50 produk, laporan harian dasar |
-| Usaha | Rp79.000 | Produk tak terbatas, 3 perangkat, stok, shift, cetak struk, ekspor CSV |
-| Tumbuh | Rp199.000 | Semua paket Usaha, multi-outlet, laporan lintas outlet, peran dan izin lengkap, dukungan prioritas |
+## Penyiapan pelanggan
 
-Percobaan 14 hari untuk paket berbayar tanpa kartu kredit. Pembayaran langganan lewat QRIS, transfer virtual account, atau e-wallet. Paket Gratis menjadi saluran akuisisi utama; pemicu upgrade adalah batas produk dan perangkat.
+Penjual menjalankan `pnpm admin tenant:create` (hanya di mesin dengan akses basis data): hasilnya PIN awal pemilik dan kode pemulihan pertama (tampil sekali) serta tautan aktivasi HP pemilik (sekali pakai). Tablet kasir diaktifkan dengan tautan terpisah (`device:link`). Bila pemilik lupa PIN dan kode pemulihan hilang, penjual memverifikasi identitas pemilik lalu menjalankan `owner:reset-pin --konfirmasi-verifikasi` (langkah di `docs/RUNBOOK.md`).
 
 ## Roadmap dan kriteria lolos
 
@@ -182,7 +181,7 @@ Percobaan 14 hari untuk paket berbayar tanpa kartu kredit. Pembayaran langganan 
 | --- | --- | --- | --- |
 | 0. Validasi | 3 minggu | Wawancara 10 sampai 15 pemilik usaha, uji prototipe klik, kunci target metrik | Minimal 7 dari 10 penguji menyelesaikan transaksi tanpa bantuan |
 | 1. MVP tertutup | 10 minggu | Login multi-kasir dengan jadwal, kasir, produk berfoto, shift dan rekonsiliasi kas, pembayaran tunai/QRIS/debit/transfer, riwayat dengan persetujuan void, struk, offline, ringkasan pemilik | 20 outlet pilot memakai 4 minggu berturut-turut; kegagalan sinkron di bawah 0,5% |
-| 2. Rilis publik | 6 minggu | Pendaftaran mandiri, tagihan langganan, impor CSV, peran tim, onboarding | Aktivasi 50% atau lebih; tagihan berjalan tanpa intervensi manual |
+| 2. Rilis luas | 6 minggu | Impor CSV, peran tim, penyiapan pelanggan yang lebih ringan bagi penjual (tetap tanpa pendaftaran mandiri) | Aktivasi 50% atau lebih; penyiapan satu pelanggan di bawah 30 menit |
 | 3. Pertumbuhan | Berkelanjutan | Multi-outlet, pelanggan, pecah bayar, manajemen stok dan resep/bahan baku (bila terbukti dibutuhkan), laporan lanjutan | Retensi bulan ke-3 di atas 70% |
 
 Durasi adalah estimasi untuk tim kecil (2 engineer, 1 desainer, 1 product) dan perlu dikonfirmasi.
@@ -193,14 +192,14 @@ Durasi adalah estimasi untuk tim kecil (2 engineer, 1 desainer, 1 product) dan p
 | --- | --- | --- |
 | Sinkronisasi offline menghasilkan data ganda atau stok salah | Kehilangan kepercayaan pemilik | ID klien unik, jurnal perubahan, uji kekacauan jaringan sebelum pilot |
 | Printer Bluetooth beragam dan tidak stabil | Struk gagal cetak di jam sibuk | Daftar perangkat yang diuji, cetak ulang satu ketukan, struk digital sebagai cadangan |
-| Setup awal terlalu berat | Pengguna berhenti sebelum jualan pertama | Impor CSV, contoh produk, onboarding bertahap |
-| Persaingan dari aplikasi kasir gratis yang sudah besar | Akuisisi mahal | Fokus pada kecepatan kasir dan offline; paket Gratis; kemitraan dengan komunitas usaha |
+| Setup awal terlalu berat | Pengguna berhenti sebelum jualan pertama | Impor CSV, contoh produk, penyiapan awal oleh penjual |
+| Persaingan dari aplikasi kasir gratis yang sudah besar | Akuisisi mahal | Fokus pada kecepatan kasir dan offline; harga sekali jadi tanpa biaya bulanan; kemitraan dengan komunitas usaha |
 | Biaya QRIS dan regulasi pembayaran | Margin dan kepatuhan | Gunakan penyedia pembayaran berlisensi, jangan menyimpan dana pelanggan |
 
 **Pertanyaan terbuka**
 
 - [ ] Segmen mana yang dimasuki dulu: kedai kopi/makanan atau toko kelontong?
 - [ ] PWA dulu atau langsung aplikasi Android native?
-- [ ] Penyedia QRIS dan pembayaran langganan apa yang dipakai?
-- [ ] Apakah paket Gratis cukup membiayai dukungan pelanggan?
+- [ ] Berapa harga jual sekali jadi dan bagaimana dukungan purnajualnya dibiayai?
+- [ ] Perlukah QRIS dinamis dari penyedia berlisensi nanti? (v1 memakai QRIS statis gerai dengan konfirmasi manual)
 - [ ] Apakah perlu fitur faktur dan pajak (PPN) di versi 1 untuk pelanggan yang berstatus PKP?
