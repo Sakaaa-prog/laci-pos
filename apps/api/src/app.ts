@@ -151,8 +151,7 @@ export function createApp(deps: AppDeps) {
   });
   authed.get("/sync/snapshot", async (c) => c.json(await buildSnapshot(deps.db, c.get("device"))));
   authed.get("/sync/pull", async (c) => {
-    const device = c.get("device");
-    if (device.kind !== "register") return c.json({ error: "forbidden" }, 403);
+    const device = c.get("device"); // perangkat laci dan perangkat pemilik (landscape) sama-sama menarik data gerainya
     const since = Number(c.req.query("since") ?? 0);
     if (!Number.isFinite(since) || since < 0) return c.json({ error: "invalid" }, 400);
     return c.json(await pullChanges(deps.db, device, since));

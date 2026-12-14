@@ -67,12 +67,12 @@ export async function pruneOld(db: LaciDB, now = Date.now()): Promise<number> {
 }
 
 /**
- * Tarik perubahan gerai ini dari server sampai habis. Hanya perangkat laci. Kursor disimpan setelah semua halaman
+ * Tarik perubahan gerai ini dari server sampai habis. Perangkat laci dan perangkat pemilik. Kursor disimpan setelah semua halaman
  * berhasil diterapkan; tarikan berikutnya mundur `PULL_OVERLAP_MS` agar komit server yang terlambat tidak terlewat.
  */
 export async function pullChanges(db: LaciDB, api: Api, now = Date.now()): Promise<"ok" | "skipped" | "error"> {
   const device = await getDevice(db);
-  if (!device || device.kind !== "register") return "skipped";
+  if (!device) return "skipped";
   try {
     const saved = (await db.meta.get(CURSOR))?.value as number | undefined;
     let since = saved == null ? 0 : Math.max(0, saved - PULL_OVERLAP_MS);

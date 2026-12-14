@@ -115,12 +115,12 @@ describe("GET /sync/pull", () => {
     expect(r.shifts[0]!.expectedCash).not.toBeNull();
   });
 
-  it("gerai lain tidak terbaca, dan perangkat pemilik (HP) tidak boleh menarik", async () => {
+  it("gerai lain tidak terbaca, dan perangkat pemilik ikut boleh menarik data gerainya", async () => {
     const other = await ok(tokenOther);
     expect(other.transactions).toEqual([]);
     expect(other.shifts).toHaveLength(1);
     expect(other.shifts[0]!.id).not.toBe(shiftId);
-    expect((await pull(tokenOwner)).status).toBe(403);
+    expect((await pull(tokenOwner)).status).toBe(200);
     expect((await app.request("/sync/pull?since=0")).status).toBe(401);
     expect((await pull(tokenB, -5)).status).toBe(400);
   });

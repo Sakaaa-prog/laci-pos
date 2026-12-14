@@ -22,7 +22,7 @@ const CHIP: Record<ChipKind, string> = {
 };
 
 /** Layar masuk (Main.dc.html): pilih nama, lalu PIN 4 digit. Bekerja offline. */
-export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }: { tenantName: string; timeZone: string; openShiftUserIds: Set<string>; landing: (u: UserSnapshot) => "jual" | "shift" | "ringkasan" }) {
+export function LoginScreen({ tenantName, timeZone, openShiftUserIds, landing }: { tenantName: string; timeZone: string; openShiftUserIds: Set<string>; landing: (u: UserSnapshot) => "jual" | "shift" | "ringkasan" | "beranda" }) {
   const { signIn, signOut, notice } = useSession();
   const toast = useToast();
   const now = useNow();

@@ -58,12 +58,10 @@ function Root() {
   if (!ready || !meta?.tenant || !meta.outlet) return <div className="h-full" />; // perangkat belum diaktifkan: tidak ada layar di desain
   const tenantName = meta.shopName || meta.tenant.name; // nama gerai dari Pengaturan; nama tenant bila belum pernah diatur
   const { timezone: timeZone, registerCount } = meta.outlet;
-  // Perangkat pemilik tidak menarik data transaksi ke lokal (hanya laporan dari server), jadi layar tablet yang membaca data lokal akan kosong.
-  // Di perangkat ini layar Pemilik selalu dipakai, di lebar berapa pun.
-  const ownerDevice = meta.deviceKind === "owner";
-  const narrow = width < sizes.minTabletWidth || ownerDevice;
+  const ownerDevice = meta.deviceKind === "owner"; // perangkat pemilik: menu "Beranda" (laporan dari server) di depan menu lain
+  const narrow = width < sizes.minTabletWidth;
 
-  const landing = (u: { id: string; role: "owner" | "manager" | "cashier" }) => (u.role !== "cashier" ? "ringkasan" : open.some((s) => s.userId === u.id) ? "jual" : "shift");
+  const landing = (u: { id: string; role: "owner" | "manager" | "cashier" }) => (u.role !== "cashier" ? (ownerDevice ? "beranda" : "ringkasan") : open.some((s) => s.userId === u.id) ? "jual" : "shift");
   if (!user) return <LoginScreen tenantName={tenantName} timeZone={timeZone} openShiftUserIds={openIds} landing={landing} />;
 
   const myShift = open.find((s) => s.userId === user.id);
@@ -80,7 +78,8 @@ function Root() {
 
   let body: React.ReactNode = <div data-screen={screen} className="min-h-0 flex-1" />;
   if (cashierOnPhone) body = <p className="p-6 text-muted">{WIDE_ONLY}</p>;
-  else if (narrow && user.role !== "cashier") body = ownerDevice && width >= sizes.minTabletWidth ? <div className="mx-auto flex min-h-0 w-full max-w-[520px] flex-1 flex-col"><OwnerScreen timeZone={timeZone} /></div> : <OwnerScreen timeZone={timeZone} />; // perangkat pemilik: satu layar Owner (desain), dipusatkan bila jendela lebar
+  else if (narrow && user.role !== "cashier") body = <OwnerScreen timeZone={timeZone} />; // lebar < 768 px (potret di tab biasa): satu layar Owner (desain)
+  else if (screen === "beranda" && ownerDevice && user.role !== "cashier") body = <div className="mx-auto flex min-h-0 w-full max-w-[760px] flex-1 flex-col"><OwnerScreen timeZone={timeZone} /></div>;
   else if (screen === "jual" && user.role === "cashier") body = <JualScreen shift={myShift} tenantName={tenantName} timeZone={timeZone} registerCode={meta.register?.code ?? ""} registerCount={registerCount} />;
   else if (screen === "riwayat") body = <RiwayatScreen timeZone={timeZone} tenantName={tenantName} registerCode={meta.register?.code ?? ""} registerCount={registerCount} />;
   else if (screen === "ringkasan" && user.role !== "cashier") body = <RingkasanScreen timeZone={timeZone} />;
@@ -91,7 +90,7 @@ function Root() {
   else if (screen === "shift") body = <ShiftScreen user={user} registerId={meta.register?.id ?? null} myShift={myShift} otherShift={otherShift} timeZone={timeZone} />;
 
   return (
-    <Shell tenantName={tenantName} timeZone={timeZone} shiftLine={shiftLine} pending={pending} onLogout={doLogout} showNav={!narrow}>
+    <Shell tenantName={tenantName} timeZone={timeZone} shiftLine={shiftLine} pending={pending} onLogout={doLogout} showNav={!narrow} ownerDevice={ownerDevice}>
       <Suspense fallback={<div data-screen={screen} className="min-h-0 flex-1" />}>{body}</Suspense>
     </Shell>
   );

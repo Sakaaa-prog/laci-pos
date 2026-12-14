@@ -8,7 +8,7 @@ import { clearSession, restoreSession, saveSession } from "./sessionStore";
 /** Teks baru (disetujui, ARCHITECTURE 9.3): token bukti PIN pemilik habis atau ditolak server. */
 export const OWNER_SESSION_ENDED = "Sesi pemilik berakhir. Masuk kembali dengan PIN.";
 
-export type Screen = "jual" | "riwayat" | "shift" | "ringkasan" | "menu" | "pengguna" | "pengaturan" | "audit";
+export type Screen = "beranda" | "jual" | "riwayat" | "shift" | "ringkasan" | "menu" | "pengguna" | "pengaturan" | "audit";
 
 interface Session {
   /** false selama sesi kasir tersimpan masih dipulihkan saat aplikasi dibuka (hindari kilatan layar masuk). */

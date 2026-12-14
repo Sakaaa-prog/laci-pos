@@ -419,6 +419,7 @@ Satu tabel bersih untuk keputusan pemilik produk. "Menunggu" berarti sudah ada d
 | 9 | Baris merah rincian Riwayat "Void: {alasan} · disetujui {nama}" ada di desain lama; tidak ada di desain terbaru dan tidak dibangun (dijaga tes `kebersihan-desain.test.ts`) | Selesai: tidak dibangun | Riwayat | Tidak perlu tindakan |
 | 10 | Pilihan lebar kertas struk 58/80 mm | Dibangun di layar Pengaturan (T1) | Pengaturan | Tidak perlu tindakan |
 | 11 | Nama pelanggan di struk/rincian ("· Pelanggan: …") ada di prototipe desain padahal fitur pelanggan ditiadakan | Perbedaan desain, tidak dibangun | Riwayat | Konfirmasi tetap ditiadakan |
+| 12 | **Beranda dan perangkat pemilik landscape.** Perangkat pemilik (HP Android terpasang sebagai PWA, manifest `orientation: landscape`) memakai layout tablet. Menu "Beranda" (label dan ikon baru) ada paling atas dan hanya untuk pemilik/manajer di perangkat pemilik; isinya layar Owner HP (laporan dari server, void menunggu persetujuan). Perangkat pemilik kini ikut menarik data gerai (`/sync/pull` tidak lagi menolak perangkat pemilik) agar Riwayat, Ringkasan, dan Audit berisi. Lebar < 768 px di tab biasa tetap satu layar Owner. Menu samping bisa digulir di layar pendek. | Disetujui pengguna (permintaan langsung) | Seluruh aplikasi pemilik | Tidak perlu tindakan |
 
 
 | Tambahan | Teks atau perilaku | Alasan |

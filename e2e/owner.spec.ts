@@ -138,3 +138,23 @@ test("HP pemilik: void baru muncul segera saat koneksi pulih tanpa menunggu poll
   await page.evaluate(() => window.dispatchEvent(new Event("online"))); // koneksi pulih / aplikasi dibuka lagi
   await expect(page.getByText("#1 · Kedai Pelita")).toBeVisible({ timeout: 5000 });
 });
+
+test.describe("perangkat pemilik landscape (HP diputar / jendela lebar)", () => {
+  test.use({ viewport: { width: 844, height: 390 } });
+
+  test("Beranda jadi menu pertama dengan laporan dan void; menu lain memakai data hasil tarikan", async ({ page }) => {
+    await seedVoids([{ items: [{ name: "Teh Tarik", price: 15000, qty: 1 }], reason: "Salah input" }]);
+    await activateDevice(page, "owner");
+    await page.goto("/");
+    await login(page, "Hendra Wijaya", "9999");
+    const nav = page.getByRole("navigation", { name: "Menu utama" });
+    await expect(nav.getByRole("button", { name: "Beranda" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("Void menunggu persetujuan")).toBeVisible();
+    await expect(page.getByText("Omzet hari ini")).toBeVisible();
+    for (const n of ["Riwayat", "Ringkasan", "Menu", "Pengguna", "Pengaturan", "Audit"]) await expect(nav.getByRole("button", { name: n })).toBeVisible();
+    await nav.getByRole("button", { name: "Riwayat" }).click();
+    await expect(page.getByText("Riwayat transaksi")).toBeVisible();
+    await nav.getByRole("button", { name: "Beranda" }).click();
+    await expect(page.getByText("Void menunggu persetujuan")).toBeVisible();
+  });
+});

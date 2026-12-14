@@ -92,13 +92,14 @@ describe("pullChanges", () => {
     expect(await db.transactions.count()).toBe(1);
   });
 
-  it("dilewati untuk HP pemilik dan perangkat belum aktif", async () => {
-    const pull = vi.fn();
+  it("perangkat pemilik ikut menarik; perangkat belum aktif dilewati", async () => {
+    const pull = vi.fn<Api["pull"]>().mockResolvedValue(empty({ cursor: 5, more: false }));
     await db.meta.put({ key: "device", value: { token: "t", id: u(99), kind: "owner", name: "HP" } });
-    expect(await pullChanges(db, apiWith(pull))).toBe("skipped");
+    expect(await pullChanges(db, apiWith(pull))).toBe("ok");
+    expect(pull).toHaveBeenCalledTimes(1);
     await db.meta.delete("device");
     expect(await pullChanges(db, apiWith(pull))).toBe("skipped");
-    expect(pull).not.toHaveBeenCalled();
+    expect(pull).toHaveBeenCalledTimes(1);
   });
 });
 

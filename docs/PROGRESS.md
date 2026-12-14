@@ -348,3 +348,10 @@ Produk dijual sekali jadi: tanpa paket, tagihan, batas, atau pendaftaran mandiri
 ## Perbaikan: perangkat pemilik di jendela lebar
 - Temuan dari uji manual: jendela Laci Pemilik yang diperlebar (>= 768 px) pindah ke layar tablet yang membaca data lokal. Perangkat pemilik tidak menarik transaksi (hanya `register` yang menarik), jadi omzet Rp0 dan tidak ada tempat menyetujui void.
 - Perbaikan: perangkat `kind = owner` selalu memakai layar Pemilik (laporan dari server), dipusatkan dengan lebar maksimal 520 px bila jendela lebar. Tablet kasir tidak berubah.
+
+## Beranda dan perangkat pemilik landscape (persetujuan pengguna: "gas pilih A")
+- Perangkat pemilik memakai layout tablet pada lebar >= 768 px; menu "Beranda" (OwnerScreen, data server) jadi menu pertama dan layar awal setelah masuk. Lebar < 768 px tetap satu layar Owner.
+- Server: `/sync/pull` kini melayani perangkat pemilik (terbatas gerai perangkat dan tenant). Klien: `pullChanges` tidak lagi melewati perangkat pemilik. Uji unit dan API diperbarui.
+- Menu samping dapat digulir (layar landscape HP setinggi ~390 px). Uji e2e baru di owner.spec (844x390). Manifest sudah `orientation: landscape`.
+- Hasil: `pnpm check` hijau, e2e penuh 70 lulus.
+- Catatan: perangkat pemilik kini menyimpan salinan transaksi 30 hari; sarankan kunci layar HP. Belum diuji di HP sungguhan.
