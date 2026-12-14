@@ -21,11 +21,10 @@ type Row = Record<string, unknown>;
 const mediaUrl = (key: unknown) => (key ? `/media/${String(key)}` : null);
 
 const ITEM_SQL = `SELECT p.id, p.name, p.category_id, c.name AS category, p.price, p.active, p.photo_key,
-    EXISTS (SELECT 1 FROM product_modifier_groups m WHERE m.product_id = p.id) AS has_mod,
-    NOT EXISTS (SELECT 1 FROM transaction_items t WHERE t.product_id = p.id) AS deletable
+    EXISTS (SELECT 1 FROM product_modifier_groups m WHERE m.product_id = p.id) AS has_mod
   FROM products p JOIN categories c ON c.id = p.category_id`;
 
-const toItem = (r: Row) => ({ id: r.id, name: r.name, categoryId: r.category_id, category: r.category, price: Number(r.price), active: r.active, hasModifiers: r.has_mod, photoUrl: mediaUrl(r.photo_key), deletable: Boolean(r.deletable) });
+const toItem = (r: Row) => ({ id: r.id, name: r.name, categoryId: r.category_id, category: r.category, price: Number(r.price), active: r.active, hasModifiers: r.has_mod, photoUrl: mediaUrl(r.photo_key) });
 
 export async function listMenu(db: SqlRunner, ctx: DeviceContext, user: AuthUser): Promise<MenuList> {
   if (user.role !== "owner") throw new MenuError(403, "forbidden");
@@ -114,8 +113,8 @@ export async function saveMenu(db: SqlRunner, storage: ObjectStorage, ctx: Devic
 }
 
 /**
- * Hapus menu oleh pemilik. Hanya menu yang belum pernah terjual: yang sudah pernah terjual ditolak (`menu_sold`) dan cukup dinonaktifkan,
- * supaya laporan dan struk lama tetap konsisten. Produk, tautan pilihan, jurnal perubahan (op delete), dan audit dalam satu transaksi.
+ * Hapus menu oleh pemilik, termasuk menu bawaan dan menu yang pernah terjual. Transaksi lama tetap utuh karena `transaction_items`
+ * menyalin nama dan harga (`product_id` tanpa kunci asing). Produk, tautan pilihan, jurnal perubahan (op delete), dan audit dalam satu transaksi.
  */
 export async function deleteMenu(db: SqlRunner, storage: ObjectStorage, ctx: DeviceContext, user: AuthUser, id: string, rawInput: unknown): Promise<MenuDeleteResponse> {
   if (user.role !== "owner") throw new MenuError(403, "forbidden");
@@ -127,7 +126,6 @@ export async function deleteMenu(db: SqlRunner, storage: ObjectStorage, ctx: Dev
   const result = await withTenant(db, ctx.tenantId, async (tx): Promise<MenuDeleteResponse> => {
     const row = (await tx.query<Row>(`${ITEM_SQL} WHERE p.id = $1 FOR UPDATE OF p`, [id])).rows[0];
     if (!row) throw new MenuError(404, "not_found");
-    if (!row.deletable) throw new MenuError(409, "menu_sold");
 
     await tx.query("DELETE FROM product_modifier_groups WHERE product_id = $1", [id]);
     await tx.query("DELETE FROM products WHERE id = $1", [id]);

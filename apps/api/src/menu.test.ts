@@ -216,8 +216,6 @@ describe("hapus menu", () => {
   it("menu yang belum pernah terjual terhapus: hilang dari daftar, snapshot, foto, dan tautan pilihan; audit dan jurnal tercatat", async () => {
     const m = input({ name: "Menu Percobaan Hapus" });
     expect((await save(m, JPG)).status).toBe(200);
-    const item = menuListSchema.parse((await list()).body).items.find((i) => i.id === m.id)!;
-    expect(item.deletable).toBe(true);
     const objects = storage.objects.size;
     const auditId = uid();
     const r = await del(m.id, { auditId });
@@ -234,20 +232,25 @@ describe("hapus menu", () => {
     expect((await save(input({ name: "Menu Percobaan Hapus" }))).status).toBe(200);
   });
 
-  it("menu yang pernah terjual ditolak (409 menu_sold) dan tetap ada", async () => {
+  it("menu yang pernah terjual (termasuk menu bawaan) juga terhapus; transaksi lama tetap utuh", async () => {
     const m = input({ name: "Menu Sudah Terjual" });
     await save(m);
     const shiftId = uid();
+    const saleId = uid();
+    const itemId = uid();
     await push([
       mut("shift.open", { shiftId, registerId: seed.registerId, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", label: "Pagi", openedAt: Date.now(), openingCash: 0 }),
-      mut("sale.create", { id: uid(), shiftId, registerId: seed.registerId, receiptNo: 77, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", createdAt: Date.now(), discountPercent: 0, subtotal: 24000, discount: 0, total: 24000,
-        items: [{ id: uid(), productId: m.id, name: "Menu Sudah Terjual", detail: "", unitPrice: 24000, qty: 1, lineTotal: 24000, modifiers: [] }], payment: { method: "tunai", amount: 24000, tendered: 24000, reference: null } }),
+      mut("sale.create", { id: saleId, shiftId, registerId: seed.registerId, receiptNo: 77, cashierId: seed.users.dimas, cashierName: "Dimas Pratama", createdAt: Date.now(), discountPercent: 0, subtotal: 24000, discount: 0, total: 24000,
+        items: [{ id: itemId, productId: m.id, name: "Menu Sudah Terjual", detail: "", unitPrice: 24000, qty: 1, lineTotal: 24000, modifiers: [] }], payment: { method: "tunai", amount: 24000, tendered: 24000, reference: null } }),
     ]);
-    expect(menuListSchema.parse((await list()).body).items.find((i) => i.id === m.id)!.deletable).toBe(false);
-    const r = await del(m.id);
-    expect(r.status).toBe(409);
-    expect(r.body.error).toBe("menu_sold");
-    expect(await q("SELECT 1 FROM products WHERE id = $1", [m.id])).toHaveLength(1);
+    expect((await del(m.id)).status).toBe(200);
+    expect(await q("SELECT 1 FROM products WHERE id = $1", [m.id])).toHaveLength(0);
+    expect(await q("SELECT name, unit_price, line_total FROM transaction_items WHERE id = $1", [itemId])).toEqual([{ name: "Menu Sudah Terjual", unit_price: 24000, line_total: 24000 }]);
+    expect(await q("SELECT total FROM transactions WHERE id = $1", [saleId])).toEqual([{ total: 24000 }]);
+    // Menu bawaan (seed) juga bisa dihapus.
+    const bawaan = Object.values(seed.products)[0]!;
+    expect((await del(bawaan)).status).toBe(200);
+    expect((await snapshot()).products.some((p) => p.id === bawaan)).toBe(false);
   });
 
   it("kasir ditolak, tanpa bukti PIN ditolak, ID tak dikenal 404, isi tidak valid 400", async () => {

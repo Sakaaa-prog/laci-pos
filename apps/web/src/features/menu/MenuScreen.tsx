@@ -6,7 +6,7 @@ import { ApiError } from "../../sync/api";
 import { useToast } from "../../ui/Toast";
 import { styleFor } from "../jual/icons";
 import { mediaSrc } from "./media";
-import { checkPhoto, DELETE_FAILED, DELETE_SOLD, errorText, filterMenu, formFromItem, newForm, SAVE_FAILED, validateForm, type MenuForm } from "./menu";
+import { checkPhoto, DELETE_FAILED, errorText, filterMenu, formFromItem, newForm, SAVE_FAILED, validateForm, type MenuForm } from "./menu";
 
 const CATS = ["Semua", "Kopi", "Non-kopi", "Makanan", "Camilan"];
 const NO_LIST: MenuList = { categories: [], items: [] };
@@ -110,8 +110,8 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
     }
   };
 
-  const deletable = !!form?.id && !!list.items.find((i) => i.id === form.id)?.deletable;
-  // Tambahan di luar desain (ARCHITECTURE 9.3): hapus menu yang belum pernah terjual, hanya online.
+  const deletable = !!form?.id && list.items.some((i) => i.id === form.id);
+  // Tambahan di luar desain (ARCHITECTURE 9.3): hapus menu (termasuk menu bawaan), hanya online.
   const remove = async () => {
     if (!form?.id || saving) return;
     setSaving(true);
@@ -125,9 +125,9 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
       void refreshSnapshot(db, api);
       close();
       toast("Menu dihapus.");
-    } catch (e) {
+    } catch {
       setConfirmDel(false);
-      setErr(e instanceof ApiError && e.code === "menu_sold" ? DELETE_SOLD : DELETE_FAILED);
+      setErr(DELETE_FAILED);
     } finally {
       setSaving(false);
     }
@@ -237,7 +237,7 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
               <button aria-label="Batal hapus menu" onClick={() => setConfirmDel(false)} className="absolute inset-0 bg-[rgba(27,36,33,.5)]" />
               <div role="alertdialog" aria-modal="true" aria-label="Hapus menu" className="relative flex w-[420px] flex-col gap-3 rounded-2xl bg-white p-6">
                 <div className="font-display text-xl font-bold">Hapus menu?</div>
-                <div className="text-sm text-muted">{form.name.trim() || "Menu ini"} akan dihapus dari daftar menu dan layar Jual. Menu yang sudah terhapus tidak dapat dikembalikan. Penghapusan tercatat di log audit.</div>
+                <div className="text-sm text-muted">{form.name.trim() || "Menu ini"} akan dihapus dari daftar menu dan layar Jual. Riwayat transaksi lama tidak berubah. Menu yang sudah terhapus tidak dapat dikembalikan. Penghapusan tercatat di log audit.</div>
                 <div className="flex gap-2.5">
                   <button onClick={() => setConfirmDel(false)} className="ghost h-[52px] flex-1 rounded-xl border border-control font-semibold">
                     Batal

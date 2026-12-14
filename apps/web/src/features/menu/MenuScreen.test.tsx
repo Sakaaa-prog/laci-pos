@@ -8,8 +8,8 @@ const uuid = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padSt
 const LIST: MenuList = {
   categories: [{ id: uuid(1), name: "Kopi", sort: 0 }, { id: uuid(2), name: "Non-kopi", sort: 1 }, { id: uuid(3), name: "Makanan", sort: 2 }, { id: uuid(4), name: "Camilan", sort: 3 }],
   items: [
-    { id: uuid(11), name: "Kopi Susu", categoryId: uuid(1), category: "Kopi", price: 22000, active: true, hasModifiers: true, photoUrl: null, deletable: true },
-    { id: uuid(12), name: "Teh Tarik", categoryId: uuid(2), category: "Non-kopi", price: 15000, active: false, hasModifiers: false, photoUrl: "/media/t/x.jpg", deletable: false },
+    { id: uuid(11), name: "Kopi Susu", categoryId: uuid(1), category: "Kopi", price: 22000, active: true, hasModifiers: true, photoUrl: null },
+    { id: uuid(12), name: "Teh Tarik", categoryId: uuid(2), category: "Non-kopi", price: 15000, active: false, hasModifiers: false, photoUrl: "/media/t/x.jpg" },
   ],
 };
 const menuList = vi.fn();
@@ -131,12 +131,12 @@ describe("layar Kelola menu", () => {
     await waitFor(() => expect(menuSave).toHaveBeenCalled());
     expect((menuSave.mock.calls[0] as [MenuInput])[0]).toMatchObject({ id: uuid(12), removePhoto: true, active: false });
   });
-  it("hapus menu: tombol hanya untuk menu yang belum pernah terjual, ada konfirmasi, lalu hilang dari daftar dan tercatat di audit", async () => {
+  it("hapus menu: tombol ada di tiap menu yang diubah (juga menu bawaan), ada konfirmasi, lalu hilang dari daftar dan tercatat di audit", async () => {
     menuDelete.mockImplementation(async (id: string, auditId: string) => ({ id, audit: { id: auditId, at: Date.now(), actorId: owner.id, actorName: owner.name, action: "menu_delete", meta: { name: "Kopi Susu", price: 22000, category: "Kopi" } } }));
     open();
     await screen.findByText("Kopi Susu");
-    // Menu yang sudah pernah terjual (Teh Tarik): tidak ada tombol hapus.
-    fireEvent.click(screen.getAllByRole("button", { name: "Ubah menu" })[1]!);
+    // Formulir Tambah menu belum punya menu untuk dihapus.
+    fireEvent.click(screen.getByRole("button", { name: "Tambah menu" }));
     expect(screen.queryByRole("button", { name: "Hapus menu" })).toBeNull();
     fireEvent.click(within(screen.getByRole("dialog", { name: "Formulir menu" })).getByRole("button", { name: "Batal" }));
     fireEvent.click(screen.getAllByRole("button", { name: "Ubah menu" })[0]!);

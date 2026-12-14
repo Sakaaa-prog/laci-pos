@@ -15,8 +15,6 @@ export const menuItemSchema = z.object({
   /** "Pilihan ukuran, gula, dan tambahan": Ya = produk terhubung ke semua grup pilihan. */
   hasModifiers: z.boolean(),
   photoUrl: z.string().nullable(),
-  /** Menu yang belum pernah terjual boleh dihapus; yang sudah pernah terjual hanya dapat dinonaktifkan. */
-  deletable: z.boolean().default(false),
 });
 export type MenuItem = z.infer<typeof menuItemSchema>;
 

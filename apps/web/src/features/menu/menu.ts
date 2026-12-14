@@ -40,7 +40,6 @@ export const PHOTO_TOO_BIG = "Ukuran foto maksimal 2 MB.";
 export const PHOTO_BAD_TYPE = "Foto harus berformat JPG atau PNG.";
 // Tambahan di luar desain (menunggu persetujuan, ARCHITECTURE 9.3): hapus menu.
 export const DELETE_FAILED = "Menu belum terhapus. Pastikan perangkat online, lalu coba lagi.";
-export const DELETE_SOLD = "Menu ini sudah pernah terjual, jadi tidak dapat dihapus. Nonaktifkan saja.";
 export const SAVE_FAILED = "Menu belum tersimpan. Pastikan perangkat online, lalu coba lagi.";
 
 /** Periksa berkas foto sebelum dipakai: JPG atau PNG, maksimal 2 MB. Mengembalikan teks galat atau null. */
@@ -59,8 +58,6 @@ export function errorText(code: string): string {
       return PHOTO_TOO_BIG;
     case "photo_type":
       return PHOTO_BAD_TYPE;
-    case "menu_sold":
-      return DELETE_SOLD;
     default:
       return SAVE_FAILED;
   }
