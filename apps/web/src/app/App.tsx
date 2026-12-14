@@ -33,6 +33,7 @@ interface Meta {
   outlet?: { timezone: string; registerCount: number };
   register?: { id: string; code: string } | null;
   shopName?: string;
+  deviceKind?: "register" | "owner";
 }
 
 function Root() {
@@ -44,6 +45,7 @@ function Root() {
     outlet: (await db.meta.get("outlet"))?.value as Meta["outlet"],
     register: (await db.meta.get("register"))?.value as Meta["register"],
     shopName: (await readSettings())?.shopName,
+    deviceKind: ((await db.meta.get("device"))?.value as { kind?: "register" | "owner" } | undefined)?.kind,
   }), []);
   const allOpen = useLiveQuery(() => db.shifts.filter((s) => s.closedAt == null).toArray(), [], NO_SHIFTS);
   // Satu laci satu shift: shift terbuka di laci lain (hasil tarik data) tidak memengaruhi laci ini.
@@ -56,7 +58,10 @@ function Root() {
   if (!ready || !meta?.tenant || !meta.outlet) return <div className="h-full" />; // perangkat belum diaktifkan: tidak ada layar di desain
   const tenantName = meta.shopName || meta.tenant.name; // nama gerai dari Pengaturan; nama tenant bila belum pernah diatur
   const { timezone: timeZone, registerCount } = meta.outlet;
-  const narrow = width < sizes.minTabletWidth;
+  // Perangkat pemilik tidak menarik data transaksi ke lokal (hanya laporan dari server), jadi layar tablet yang membaca data lokal akan kosong.
+  // Di perangkat ini layar Pemilik selalu dipakai, di lebar berapa pun.
+  const ownerDevice = meta.deviceKind === "owner";
+  const narrow = width < sizes.minTabletWidth || ownerDevice;
 
   const landing = (u: { id: string; role: "owner" | "manager" | "cashier" }) => (u.role !== "cashier" ? "ringkasan" : open.some((s) => s.userId === u.id) ? "jual" : "shift");
   if (!user) return <LoginScreen tenantName={tenantName} timeZone={timeZone} openShiftUserIds={openIds} landing={landing} />;
@@ -75,7 +80,7 @@ function Root() {
 
   let body: React.ReactNode = <div data-screen={screen} className="min-h-0 flex-1" />;
   if (cashierOnPhone) body = <p className="p-6 text-muted">{WIDE_ONLY}</p>;
-  else if (narrow && user.role !== "cashier") body = <OwnerScreen timeZone={timeZone} />; // HP pemilik: satu layar Owner (desain)
+  else if (narrow && user.role !== "cashier") body = ownerDevice && width >= sizes.minTabletWidth ? <div className="mx-auto flex min-h-0 w-full max-w-[520px] flex-1 flex-col"><OwnerScreen timeZone={timeZone} /></div> : <OwnerScreen timeZone={timeZone} />; // perangkat pemilik: satu layar Owner (desain), dipusatkan bila jendela lebar
   else if (screen === "jual" && user.role === "cashier") body = <JualScreen shift={myShift} tenantName={tenantName} timeZone={timeZone} registerCode={meta.register?.code ?? ""} registerCount={registerCount} />;
   else if (screen === "riwayat") body = <RiwayatScreen timeZone={timeZone} tenantName={tenantName} registerCode={meta.register?.code ?? ""} registerCount={registerCount} />;
   else if (screen === "ringkasan" && user.role !== "cashier") body = <RingkasanScreen timeZone={timeZone} />;
