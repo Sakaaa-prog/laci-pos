@@ -199,17 +199,10 @@ describe("kelola menu: foto", () => {
   });
 });
 
-describe("kelola menu: batas paket", () => {
-  it("paket Gratis maksimal 50 produk aktif", async () => {
+describe("kelola menu: tanpa batas jumlah menu", () => {
+  it("lebih dari 50 menu aktif diterima", async () => {
     const active = Number((await q<{ n: number }>("SELECT count(*)::int AS n FROM products WHERE active"))[0]!.n);
-    for (let i = active; i < 50; i++) expect((await save(input({ name: `Isi ${i}` }))).status).toBe(200);
-    const over = await save(input({ name: "Kelebihan" }));
-    expect(over.status).toBe(409);
-    expect(over.body).toMatchObject({ error: "plan_limit" });
-    // menonaktifkan memberi ruang
-    const target = (await q<{ id: string }>("SELECT id FROM products WHERE name = 'Isi " + active + "'"))[0]!.id;
-    const cur = menuListSchema.parse((await list()).body).items.find((i) => i.id === target)!;
-    expect((await save({ id: target, auditId: uid(), name: cur.name, price: cur.price, categoryId: cur.categoryId, hasModifiers: cur.hasModifiers, active: false })).status).toBe(200);
-    expect((await save(input({ name: "Kelebihan" }))).status).toBe(200);
+    for (let i = active; i < 52; i++) expect((await save(input({ name: `Isi ${i}` }))).status).toBe(200);
+    expect(Number((await q<{ n: number }>("SELECT count(*)::int AS n FROM products WHERE active"))[0]!.n)).toBeGreaterThan(50);
   });
 });

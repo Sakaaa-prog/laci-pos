@@ -100,7 +100,7 @@ export function MenuScreen({ user }: { user: UserSnapshot }) {
       close();
       toast("Menu disimpan.");
     } catch (e) {
-      setErr(e instanceof ApiError ? errorText(e.code, e.detail) : SAVE_FAILED);
+      setErr(e instanceof ApiError ? errorText(e.code) : SAVE_FAILED);
     } finally {
       setSaving(false);
     }

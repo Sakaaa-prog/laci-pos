@@ -21,7 +21,6 @@ beforeAll(async () => {
   await migrate(db);
   app = createApp({ db, limits: { pinPerMin: 1000 } });
   seed = await seedKedaiPelita(db);
-  await db.query("UPDATE tenants SET plan = 'usaha'");
   const reg2 = (await createRegister(db, { tenantId: seed.tenantId, outletId: seed.outletId, name: "Laci 2", code: "L2" })) as string;
   dev = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "register", registerId: seed.registerId, name: "Tablet" })).token);
   dev2 = await activate((await linkDevice(db, { tenantId: seed.tenantId, outletId: seed.outletId, kind: "register", registerId: reg2, name: "Tablet 2" })).token);

@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "build": "tsc -p tsconfig.json",
-    "provision": "tsx src/cli/provision.ts",
+    "admin": "tsx src/cli/admin.ts",
     "dev:mem": "tsx src/dev-mem.ts",
     "load": "LOAD=1 vitest run src/load.test.ts",
     "vapid": "tsx src/cli/vapid.ts"

@@ -2,7 +2,6 @@ import { createHash, randomBytes } from "node:crypto";
 import { hashPin, randomSalt } from "@laci/shared";
 import type { SqlRunner } from "../db/sql";
 import { hashPinSecret } from "../lib/pinSecret";
-import { PLAN_LIMITS, type Plan } from "./plans";
 
 /**
  * Provisioning internal (dipakai CLI, bukan layar): tenant, outlet, laci, pengguna, produk, modifier, perangkat.
@@ -23,8 +22,8 @@ async function insertOne(tx: SqlRunner, sql: string, params: unknown[]): Promise
   return (await tx.query<{ id: string }>(sql, params)).rows[0]!.id;
 }
 
-export async function createTenant(db: SqlRunner, a: { name: string; plan?: Plan }): Promise<string> {
-  return insertOne(db, "INSERT INTO tenants (name, plan) VALUES ($1, $2) RETURNING id", [a.name, a.plan ?? "free"]);
+export async function createTenant(db: SqlRunner, a: { name: string }): Promise<string> {
+  return insertOne(db, "INSERT INTO tenants (name) VALUES ($1) RETURNING id", [a.name]);
 }
 
 export async function createOutlet(db: SqlRunner, a: { tenantId: string; name: string; code: string; timezone?: string; address?: string }) {
@@ -85,10 +84,6 @@ export interface NewProduct {
 
 export async function createProduct(db: SqlRunner, a: NewProduct): Promise<string> {
   return db.transaction(async (tx) => {
-    const plan = (await tx.query<{ plan: Plan }>("SELECT plan FROM tenants WHERE id = $1", [a.tenantId])).rows[0]?.plan;
-    if (!plan) throw new Error("Tenant tidak ditemukan.");
-    const n = Number((await tx.query<{ n: number }>("SELECT count(*)::int AS n FROM products WHERE tenant_id = $1 AND active", [a.tenantId])).rows[0]!.n);
-    if (n >= PLAN_LIMITS[plan].products) throw new Error(`Batas paket tercapai: maksimal ${PLAN_LIMITS[plan].products} produk.`);
     const id = await insertOne(tx, "INSERT INTO products (tenant_id, category_id, name, price, barcode, sku, sort) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id", [
       a.tenantId, a.categoryId, a.name, a.price, a.barcode ?? null, a.sku ?? null, a.sort ?? 0,
     ]);
@@ -124,15 +119,7 @@ export async function linkDevice(
   a: { tenantId: string; outletId: string; kind: "register" | "owner"; registerId?: string; name: string; ttlMinutes?: number },
 ): Promise<{ deviceId: string; token: string; expiresAt: Date }> {
   return db.transaction(async (tx) => {
-    const plan = (await tx.query<{ plan: Plan }>("SELECT plan FROM tenants WHERE id = $1", [a.tenantId])).rows[0]?.plan;
-    if (!plan) throw new Error("Tenant tidak ditemukan.");
-    if (a.kind === "register") {
-      if (!a.registerId) throw new Error("Perangkat laci wajib terikat ke satu laci.");
-      const n = Number(
-        (await tx.query<{ n: number }>("SELECT count(*)::int AS n FROM devices WHERE tenant_id = $1 AND outlet_id = $2 AND kind = 'register' AND revoked_at IS NULL", [a.tenantId, a.outletId])).rows[0]!.n,
-      );
-      if (n >= PLAN_LIMITS[plan].registerDevicesPerOutlet) throw new Error(`Batas paket tercapai: maksimal ${PLAN_LIMITS[plan].registerDevicesPerOutlet} perangkat laci per outlet.`);
-    }
+    if (a.kind === "register" && !a.registerId) throw new Error("Perangkat laci wajib terikat ke satu laci.");
     const deviceId = await insertOne(tx, "INSERT INTO devices (tenant_id, outlet_id, kind, register_id, name) VALUES ($1,$2,$3,$4,$5) RETURNING id", [
       a.tenantId, a.outletId, a.kind, a.kind === "register" ? a.registerId : null, a.name,
     ]);
@@ -159,7 +146,7 @@ const MIN = (h: number, m = 0) => h * 60 + m;
 
 /** Data contoh "Kedai Pelita" dari docs/design/Main.dc.html. PIN contoh: Dimas 1111, Rina 2222, Pemilik 9999 (hanya untuk pengembangan). */
 export async function seedKedaiPelita(db: SqlRunner) {
-  const tenantId = await createTenant(db, { name: "Kedai Pelita", plan: "free" });
+  const tenantId = await createTenant(db, { name: "Kedai Pelita" });
   const outletId = await createOutlet(db, { tenantId, name: "Kedai Pelita", code: "PLT", timezone: "Asia/Makassar" });
   const registerId = await createRegister(db, { tenantId, outletId, name: "Laci 1", code: "L1" });
   const users = {

@@ -48,7 +48,7 @@ export function checkPhoto(file: { size: number; type: string }): string | null 
 }
 
 /** Teks galat untuk kode galat server. */
-export function errorText(code: string, message?: string): string {
+export function errorText(code: string): string {
   switch (code) {
     case "name_taken":
       return "Nama menu sudah dipakai.";
@@ -56,8 +56,6 @@ export function errorText(code: string, message?: string): string {
       return PHOTO_TOO_BIG;
     case "photo_type":
       return PHOTO_BAD_TYPE;
-    case "plan_limit":
-      return message || SAVE_FAILED;
     default:
       return SAVE_FAILED;
   }

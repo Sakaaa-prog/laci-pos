@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MENU_PHOTO_MAX_BYTES, menuChanges, menuInputSchema, menuListSchema, menuSaveResponseSchema, type MenuInput, type MenuList, type MenuSaveResponse, type MenuState } from "@laci/shared";
 import { withTenant, type SqlRunner } from "../db/sql";
-import { PLAN_LIMITS } from "../provisioning/plans";
 import type { ObjectStorage } from "../storage/objectStorage";
 import type { AuthUser } from "./auth";
 import type { DeviceContext } from "./devices";
@@ -78,12 +77,6 @@ export async function saveMenu(db: SqlRunner, storage: ObjectStorage, ctx: Devic
 
       const existing = (await tx.query<Row>(`${ITEM_SQL} WHERE p.id = $1`, [input.id])).rows[0];
       const before: MenuState | null = existing ? { name: String(existing.name), price: Number(existing.price), category: String(existing.category), active: Boolean(existing.active), hasModifiers: Boolean(existing.has_mod), photo: existing.photo_key ? String(existing.photo_key) : null } : null;
-
-      if (input.active && !before?.active) {
-        const plan = (await tx.query<{ plan: keyof typeof PLAN_LIMITS }>("SELECT plan FROM tenants WHERE id = $1", [ctx.tenantId])).rows[0]!.plan;
-        const n = Number((await tx.query<{ n: number }>("SELECT count(*)::int AS n FROM products WHERE active AND id <> $1", [input.id])).rows[0]!.n);
-        if (n >= PLAN_LIMITS[plan].products) throw new MenuError(409, "plan_limit", `Batas paket tercapai: maksimal ${PLAN_LIMITS[plan].products} produk.`);
-      }
 
       const photoKey = newKey ?? (input.removePhoto ? null : before?.photo ?? null);
       if (before?.photo && before.photo !== photoKey) oldKeyToDelete = before.photo;

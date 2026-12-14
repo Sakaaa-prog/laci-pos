@@ -27,7 +27,7 @@ function dirWith(n: number): string {
 /** Data contoh dua tenant; hanya memakai kolom yang ada sejak 0003 dan tidak berubah sesudahnya. */
 async function seedData(db: Awaited<ReturnType<typeof createTestDb>>, n: number) {
   await db.exec(`
-    INSERT INTO tenants (id, name, plan) VALUES ('${T1}', 'Tenant Satu', 'usaha'), ('${T2}', 'Tenant Dua', 'free');
+    INSERT INTO tenants (id, name) VALUES ('${T1}', 'Tenant Satu'), ('${T2}', 'Tenant Dua');
     INSERT INTO outlets (id, tenant_id, name, code, timezone) VALUES ('${ids.o1}', '${T1}', 'Gerai 1', 'G1', 'Asia/Makassar'), ('${ids.o2}', '${T2}', 'Gerai 2', 'G2', 'Asia/Makassar');
     INSERT INTO registers (id, tenant_id, outlet_id, name, code) VALUES ('${ids.r1}', '${T1}', '${ids.o1}', 'Laci 1', 'L1'), ('${ids.r2}', '${T2}', '${ids.o2}', 'Laci 1', 'L1');
     INSERT INTO devices (id, tenant_id, outlet_id, kind, register_id, name) VALUES ('${ids.dev}', '${T1}', '${ids.o1}', 'register', '${ids.r1}', 'Tablet');

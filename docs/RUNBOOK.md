@@ -35,13 +35,41 @@ dc exec db psql -U "$POSTGRES_USER" "$POSTGRES_DB" -c \
   "UPDATE users SET pin_failed_count = 0, locked_until = NULL, pin_unlocked_at = now() WHERE name = 'Hendra Wijaya' AND role = 'owner'"
 ```
 
-Atau CLI: `dc run --rm api pnpm provision pin:unlock --user <USER_ID>` (menetapkan `pin_unlocked_at`; perangkat kasir membatalkan kunci lokal setelah sinkron berikutnya).
+Atau CLI: `dc run --rm api pnpm admin pin:unlock --user <USER_ID>` (menetapkan `pin_unlocked_at`; perangkat kasir membatalkan kunci lokal setelah sinkron berikutnya).
 
-**Pemilik lupa PIN.** Tidak ada pemulihan lewat layar. Buat PIN baru lewat CLI/SQL oleh operator: hash dibuat server; paling aman pakai layar Pengguna oleh pemilik lain, atau buat pemilik baru dengan `pnpm provision user:create ... --role owner --pin <PIN baru>` lalu nonaktifkan yang lama (`active = false`). Catat tindakan ini; audit server mencatat `pin_unlock`/`user_update` hanya bila lewat API.
+**Pemilik lupa PIN.** Jalur normal: pemilik memakai kode pemulihan sendiri (layar masuk, pilih pemilik, "Lupa PIN pemilik?"). Salah 5 kali mengunci pemulihan 15 menit untuk seluruh gerai (hitungan di server). Bila kode hilang, lihat "Pemilik lupa PIN dan kode hilang" di bawah.
 
 **Kasir terkunci di satu tablet.** Kunci kasir lokal per perangkat. Pemilik: layar Pengguna → baris kasir → "Buka kunci" (tablet membatalkan kunci setelah menarik data ±15 detik).
 
-**Perangkat dicabut/hilang.** `dc run --rm api pnpm provision device:revoke --device <DEVICE_ID>`; tautan aktivasi baru dengan `device:link`. Membuat tautan laci baru otomatis mencabut tablet laci sebelumnya.
+**Perangkat dicabut/hilang.** `dc run --rm api pnpm admin device:revoke --device <DEVICE_ID>`; tautan aktivasi baru dengan `device:link`. Membuat tautan laci baru otomatis mencabut tablet laci sebelumnya.
+
+## 2a. Pelanggan: menyiapkan dan menangani PIN pemilik hilang
+
+Semua perintah dijalankan penjual di server atau laptop dengan akses basis data (`pnpm admin ...`; di produksi `dc run --rm api pnpm admin ...`). Tidak ada pendaftaran mandiri; Laci dijual sekali jadi, jadi tidak ada paket, kuota, atau tagihan yang diatur di sini.
+
+### Menyiapkan pelanggan baru
+
+1. Buat pelanggan: `pnpm admin tenant:create --name "Kedai Pelita" --owner-name "Hendra Wijaya"` (opsional `--owner-pin 4digit`, `--outlet-name`, `--timezone Asia/Makassar`, `--ttl menit`). Keluaran memuat ID, **PIN awal pemilik**, **kode pemulihan pertama**, dan **tautan aktivasi HP pemilik** (sekali pakai, berlaku 24 jam). PIN dan kode hanya tampil sekali: serahkan langsung kepada pemilik (tatap muka atau pesan terenkripsi), jangan disimpan di berkas atau grup chat, lalu bersihkan layar/riwayat terminal.
+2. Buat tautan tablet kasir (perintah persisnya dicetak di keluaran langkah 1): `pnpm admin device:link --tenant T --outlet O --kind register --register R --name "Tablet kasir"`. Buka tautan di tablet (Chrome, lebar minimal 768 px); tautan hanya berlaku sekali. Satu laci terikat ke satu perangkat; tautan baru mencabut tablet laci sebelumnya.
+3. Pemilik membuka tautan HP pemilik di HP-nya (pasang PWA), masuk dengan PIN awal, lalu di tablet: Pengguna → ganti PIN sendiri, Pengaturan → isi identitas gerai, rekening, dan QRIS, lalu "Buat kode pemulihan baru" dan simpan kode di tempat aman (kode pertama dari CLI otomatis tidak berlaku).
+4. Periksa: `pnpm admin tenant:list` (status, perangkat aktif, pengguna).
+
+### Nonaktifkan atau aktifkan pelanggan
+
+`pnpm admin tenant:suspend --tenant T` (perangkatnya langsung ditolak server; data utuh) dan `pnpm admin tenant:activate --tenant T`. Penjualan yang sudah tersimpan di perangkat tetap aman dan terkirim setelah diaktifkan lagi.
+
+### Pemilik lupa PIN dan kode pemulihan hilang
+
+Pemulihan lewat layar hanya bila pemilik punya kode. Bila kode hilang, atur ulang lewat CLI **setelah memverifikasi identitas pemilik**. Verifikasi yang disarankan (lakukan semuanya, jangan lewat satu jalur saja):
+
+1. Hubungi lewat nomor telepon yang tercatat saat penjualan (bukan nomor baru yang diberikan penelepon), atau minta panggilan video.
+2. Minta bukti: nama usaha dan alamat gerai persis, tanggal pembelian atau bukti pembayaran, dan foto KTP pemilik dicocokkan dengan nama pemilik yang terdaftar.
+3. Tanyakan hal yang hanya diketahui pemilik di gerai (mis. nama kasir, menu terlaris, tanggal terakhir aktivasi) dan cocokkan dengan data (`tenant:list`, layar Audit lewat pemilik lain bila ada).
+4. Catat siapa yang diverifikasi dan bagaimana (di catatan penyedia, bukan di repo).
+5. Jalankan: `pnpm admin owner:reset-pin --tenant T --konfirmasi-verifikasi` (opsional `--pin 4digit` dan `--user U` bila ada lebih dari satu pemilik). Tanpa `--konfirmasi-verifikasi` perintah menolak jalan. Akibatnya: PIN baru (acak bila tanpa `--pin`) hanya tampil sekali, kode pemulihan lama dihapus, kunci PIN direset, semua sesi pemilik dicabut, dan audit mencatat "PIN pemilik diatur ulang oleh penyedia" (tanpa PIN).
+6. Serahkan PIN langsung kepada pemilik; minta pemilik masuk, mengganti PIN di layar Pengguna, dan membuat kode pemulihan baru di Pengaturan.
+
+Jangan mengatur ulang PIN atas permintaan lewat pesan, email, atau telepon yang tidak terverifikasi: itu cara pengambilalihan akun gerai.
 
 ## 3. Memutar rahasia
 

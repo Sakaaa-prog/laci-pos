@@ -46,7 +46,6 @@ describe("foto", () => {
   it("teks galat dari kode server", () => {
     expect(errorText("name_taken")).toBe("Nama menu sudah dipakai.");
     expect(errorText("photo_size")).toBe("Ukuran foto maksimal 2 MB.");
-    expect(errorText("plan_limit", "Batas paket tercapai: maksimal 50 produk.")).toBe("Batas paket tercapai: maksimal 50 produk.");
     expect(errorText("error")).toBe("Menu belum tersimpan. Pastikan perangkat online, lalu coba lagi.");
   });
 });

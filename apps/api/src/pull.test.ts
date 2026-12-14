@@ -41,7 +41,6 @@ beforeAll(async () => {
   await migrate(db);
   app = createApp({ db });
   seed = await seedKedaiPelita(db);
-  await db.query("UPDATE tenants SET plan = 'usaha'"); // beberapa perangkat laci per gerai
   reg2 = (await createRegister(db, { tenantId: seed.tenantId, outletId: seed.outletId, name: "Laci 2", code: "L2" })) as string;
   const other = await createOutlet(db, { tenantId: seed.tenantId, name: "Antang", code: "ANT", timezone: "Asia/Makassar" });
   const regOther = (await createRegister(db, { tenantId: seed.tenantId, outletId: other, name: "Laci Antang", code: "A1" })) as string;

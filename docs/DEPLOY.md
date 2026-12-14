@@ -14,7 +14,7 @@ Salin `.env.example` ke `.env` (sudah diabaikan git; jangan di-commit).
 | `DATABASE_URL` | ya | Contoh `postgres://laci:<sandi>@db:5432/laci`. Peran ini harus pemilik skema dan boleh `CREATE ROLE` serta `SET ROLE laci_app` (migrasi membuat `laci_app` untuk RLS per tenant). Sandi dengan karakter khusus harus di-URL-encode. |
 | `PORT` | tidak | Bawaan 8787 (di dalam wadah). |
 | `CORS_ORIGIN` | disarankan | Asal PWA, mis. `https://laci.contoh.id`. Bila kosong di produksi API tidak mengizinkan asal lain (PWA satu domain lewat Caddy tidak butuh CORS); di luar produksi terbuka (`*`). |
-| `APP_URL` | untuk CLI | Alamat publik PWA, dipakai tautan aktivasi dari CLI provisioning. |
+| `APP_URL` | untuk CLI | Alamat publik PWA, dipakai tautan aktivasi dari CLI penyedia (`pnpm admin`). |
 | `OPS_TOKEN` | opsional | Mengaktifkan `/ops/metrics` (`Authorization: Bearer`). Rute ini tidak diteruskan Caddy; akses dari dalam server. `openssl rand -hex 32`. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | opsional | Notifikasi push void. Ketiganya harus terisi, kalau tidak push mati. Buat: `docker compose -f infra/docker-compose.prod.yml run --rm api pnpm vapid`. Kunci privat hanya di `.env`. `VAPID_SUBJECT` berupa `mailto:` kontak operator. Mengganti kunci membuat semua langganan lama tidak berlaku (pengguna mengaktifkan ulang). |
 | `STORAGE_DRIVER`, `OBJECT_DIR`, `S3_*` | opsional | Penyimpanan foto menu: `local` (bawaan, volume `laci-objects`) atau `s3`. Untuk `s3` wajib `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`; `S3_REGION` (R2: `auto`), `S3_ENDPOINT` (R2/MinIO; kosong untuk AWS), `S3_FORCE_PATH_STYLE`. Bucket tetap privat: foto disajikan API lewat `/media`. Kunci akses cukup izin baca, tulis, hapus pada bucket itu. Konfigurasi kurang membuat API gagal start. Foto lama di folder lokal tidak dipindahkan otomatis; salin isi `OBJECT_DIR` ke bucket dengan kunci objek yang sama bila beralih. |
@@ -36,12 +36,14 @@ docker compose -f infra/docker-compose.prod.yml --env-file .env up -d --build
 
 Compose menjalankan: `db` sehat, lalu `migrate` (`pnpm migrate`, menerapkan migrasi 0000 dan seterusnya sekali dan dicatat; aman diulang), lalu `api`, lalu `web`. Cek: `curl -s https://<domain>/health` (dari dalam server juga `/health/live` dan `/health/ready`, lihat `docs/RUNBOOK.md`).
 
-Membuat tenant pertama (tanpa layar; pengganti sementara yang tercatat):
+Membuat pelanggan pertama (Laci dijual sekali jadi; tidak ada pendaftaran mandiri, paket, atau tagihan; pelanggan dibuat penjual lewat CLI):
 
 ```
-docker compose -f infra/docker-compose.prod.yml run --rm api pnpm provision tenant:create --name "Kedai Anda"
-docker compose -f infra/docker-compose.prod.yml run --rm api pnpm provision          # daftar perintah lain
+docker compose -f infra/docker-compose.prod.yml run --rm api pnpm admin tenant:create --name "Kedai Anda" --owner-name "Nama Pemilik"
+docker compose -f infra/docker-compose.prod.yml run --rm api pnpm admin          # daftar perintah lain
 ```
+
+Keluarannya memuat PIN awal dan kode pemulihan pemilik (hanya sekali) serta tautan aktivasi HP pemilik. Langkah lengkap ada di `docs/RUNBOOK.md` bagian "Menyiapkan pelanggan baru".
 
 Perintah `seed` hanya untuk pengembangan; jangan dijalankan di produksi (PIN contoh diketahui umum).
 

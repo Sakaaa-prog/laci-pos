@@ -130,30 +130,29 @@ describe("aktivasi perangkat", () => {
   });
 });
 
-describe("batas paket Gratis", () => {
-  it("1 perangkat laci per outlet, HP pemilik tidak dihitung", async () => {
-    const t = await createTenant(db, { name: "Warung Gratis", plan: "free" });
+describe("tanpa batas paket", () => {
+  it("beberapa perangkat laci per outlet dan HP pemilik", async () => {
+    const t = await createTenant(db, { name: "Warung" });
     const o = await createOutlet(db, { tenantId: t, name: "Warung", code: "WRG" });
     const r = await createRegister(db, { tenantId: t, outletId: o, name: "Laci 1", code: "L1" });
     const r2 = await createRegister(db, { tenantId: t, outletId: o, name: "Laci 2", code: "L2" });
     await linkDevice(db, { tenantId: t, outletId: o, kind: "register", registerId: r, name: "Tablet 1" });
-    await expect(linkDevice(db, { tenantId: t, outletId: o, kind: "register", registerId: r2, name: "Tablet 2" })).rejects.toThrow(/Batas paket/);
+    await expect(linkDevice(db, { tenantId: t, outletId: o, kind: "register", registerId: r2, name: "Tablet 2" })).resolves.toBeTruthy();
     await expect(linkDevice(db, { tenantId: t, outletId: o, kind: "owner", name: "HP pemilik 1" })).resolves.toBeTruthy();
-    await expect(linkDevice(db, { tenantId: t, outletId: o, kind: "owner", name: "HP pemilik 2" })).resolves.toBeTruthy();
   });
 
   it("satu laci hanya satu perangkat aktif", async () => {
-    const t = await createTenant(db, { name: "Toko Usaha", plan: "usaha" });
+    const t = await createTenant(db, { name: "Toko Usaha" });
     const o = await createOutlet(db, { tenantId: t, name: "Toko", code: "TKO" });
     const r = await createRegister(db, { tenantId: t, outletId: o, name: "Laci 1", code: "L1" });
     await linkDevice(db, { tenantId: t, outletId: o, kind: "register", registerId: r, name: "A" });
     await expect(linkDevice(db, { tenantId: t, outletId: o, kind: "register", registerId: r, name: "B" })).rejects.toThrow();
   });
 
-  it("maksimal 50 produk", async () => {
-    const t = await createTenant(db, { name: "Warung 50", plan: "free" });
+  it("tidak ada batas jumlah produk", async () => {
+    const t = await createTenant(db, { name: "Warung Banyak" });
     const c = await createCategory(db, { tenantId: t, name: "Umum" });
-    for (let i = 0; i < 50; i++) await createProduct(db, { tenantId: t, categoryId: c, name: `P${i}`, price: 1000 });
-    await expect(createProduct(db, { tenantId: t, categoryId: c, name: "P51", price: 1000 })).rejects.toThrow(/Batas paket/);
+    for (let i = 0; i < 51; i++) await createProduct(db, { tenantId: t, categoryId: c, name: `P${i}`, price: 1000 });
+    expect((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM products WHERE tenant_id = $1", [t])).rows[0]!.n).toBe(51);
   });
 });

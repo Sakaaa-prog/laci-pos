@@ -6,7 +6,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    /** Pesan dari server (mis. batas paket), bila ada. */
+    /** Pesan dari server, bila ada. */
     readonly detail?: string,
     /** Sisa waktu kunci PIN dari server (detik), bila ada. */
     readonly retryAfterSec?: number,
