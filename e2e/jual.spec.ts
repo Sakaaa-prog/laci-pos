@@ -94,9 +94,13 @@ test("penjualan saat offline tersimpan lokal dan terkirim setelah online", async
   await page.getByRole("button", { name: "Transaksi baru" }).click();
   await new Promise((r) => setTimeout(r, 1500));
   expect((await stats()).transactions).toBe(before.transactions);
+  // Satu toast saat jaringan putus (teks desain)...
+  await expect(page.getByText("Mode offline: transaksi disimpan di perangkat dan disinkronkan otomatis.")).toBeVisible({ timeout: 20_000 });
 
   await context.setOffline(false);
   await expect.poll(async () => (await stats()).transactions - before.transactions, { timeout: 45_000 }).toBe(1);
+  // ...dan satu toast setelah transaksi tertunda terkirim.
+  await expect(page.getByText("1 transaksi berhasil disinkronkan ke server.")).toBeVisible({ timeout: 45_000 });
 });
 
 test("pil jaringan mengikuti koneksi sungguhan dan antrean tahan muat ulang saat offline", async ({ page, context }) => {

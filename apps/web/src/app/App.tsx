@@ -11,6 +11,7 @@ import { kickSync } from "../sync/runner";
 import { apiFor } from "../sync/device";
 import { readSettings } from "../features/settings/settings";
 import { ToastProvider, useToast } from "../ui/Toast";
+import { useNetworkToasts } from "./useNetworkToasts";
 import { useViewportWidth } from "../ui/useNow";
 import { sizes } from "../design/tokens";
 import { Shell } from "./Shell";
@@ -50,6 +51,7 @@ function Root() {
   const open = useMemo(() => (registerId ? allOpen.filter((s) => s.registerId === registerId) : allOpen), [allOpen, registerId]);
   const pending = useLiveQuery(() => db.transactions.where("sync").equals("pending").count(), [], 0);
   const openIds = useMemo(() => new Set(open.map((s) => s.userId)), [open]);
+  useNetworkToasts(pending, toast);
 
   if (!ready || !meta?.tenant || !meta.outlet) return <div className="h-full" />; // perangkat belum diaktifkan: tidak ada layar di desain
   const tenantName = meta.shopName || meta.tenant.name; // nama gerai dari Pengaturan; nama tenant bila belum pernah diatur
