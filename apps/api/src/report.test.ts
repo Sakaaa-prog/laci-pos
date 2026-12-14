@@ -91,9 +91,7 @@ describe("GET /reports/owner", () => {
 
   it("daftar void lintas gerai: item, metode, label struk, status; pemilik memutuskan void gerai lain dari HP", async () => {
     const r1 = ownerReportSchema.parse(await (await get(ownerToken)).json());
-    const approved = r1.voids.find((v) => v.status === "approved")!;
-    expect(approved).toMatchObject({ receipt: "#3", outlet: "Kedai Pelita", cashier: "Kasir", method: "tunai", total: 252000, items: "9× Nasi Goreng", reason: "Salah input" });
-    expect(approved.decidedAt).not.toBeNull();
+    expect(r1.voids.some((v) => v.status === "approved")).toBe(false); // void yang sudah disetujui tidak lagi muncul di Beranda
     const pending = r1.voids.find((v) => v.status === "pending")!;
     expect(pending).toMatchObject({ receipt: "#4", method: "tunai", items: "1× Air Mineral", reason: "Retur barang", decidedAt: null });
 

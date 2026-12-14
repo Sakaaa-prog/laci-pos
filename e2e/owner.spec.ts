@@ -69,7 +69,7 @@ test("HP pemilik: kartu void, Setujui dan Tolak lewat lembar PIN, status keputus
   await enterPin(page, "9999");
   await expect(page.getByText("Void #1 disetujui.")).toBeVisible();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByText(/^Void disetujui · \d\d:\d\d$/)).toBeVisible();
+  await expect(page.getByText("#1 · Kedai Pelita")).toHaveCount(0); // void disetujui hilang dari Beranda
   await expect(badge).toHaveText("1");
 
   // Tolak #2
@@ -80,10 +80,11 @@ test("HP pemilik: kartu void, Setujui dan Tolak lewat lembar PIN, status keputus
   await expect(page.getByText(/^Ditolak · \d\d:\d\d · transaksi tetap aktif$/)).toBeVisible();
   await expect(badge).toHaveText("0");
 
-  // keputusan tersimpan di server: muat ulang dan masuk lagi, kartu tetap berstatus
+  // keputusan tersimpan di server: muat ulang dan masuk lagi, yang disetujui tidak muncul, yang ditolak tetap berstatus
   await page.reload();
   await login(page, "Hendra Wijaya", "9999");
-  await expect(page.getByText(/^Void disetujui · \d\d:\d\d$/)).toBeVisible();
+  await expect(page.getByText("#1 · Kedai Pelita")).toHaveCount(0);
+  await expect(page.getByText(/^Ditolak · \d\d:\d\d · transaksi tetap aktif$/)).toBeVisible();
 });
 
 test("HP pemilik: offline, Setujui/Tolak menampilkan toast dan lembar PIN tidak terbuka", async ({ page }) => {

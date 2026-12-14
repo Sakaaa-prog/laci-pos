@@ -117,7 +117,8 @@ export function OwnerScreen({ timeZone }: { timeZone: string }) {
     try {
       const res = await api.voidDecide({ requestId: sh.v.id, decision: sh.decision, auditId: crypto.randomUUID(), receipt: sh.v.receipt });
       closeSheet();
-      setReport((r) => r && { ...r, voids: r.voids.map((v) => (v.id === sh.v.id ? { ...v, status: res.status, decidedAt: res.decidedAt } : v)) });
+      // Void yang disetujui langsung hilang dari Beranda (riwayatnya ada di menu Riwayat); yang ditolak tetap tampil dengan status.
+      setReport((r) => r && { ...r, voids: r.voids.flatMap((v) => (v.id !== sh.v.id ? [v] : res.status === "approved" ? [] : [{ ...v, status: res.status, decidedAt: res.decidedAt }])) });
       if (res.applied) toast(sh.decision === "approve" ? VOID_TEXT.approved(sh.v.receipt) : VOID_TEXT.rejected(sh.v.receipt));
       void load();
     } catch (e) {

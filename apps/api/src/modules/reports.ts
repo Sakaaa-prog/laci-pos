@@ -47,7 +47,7 @@ export async function buildOwnerReport(db: SqlRunner, ctx: DeviceContext): Promi
               (SELECT string_agg(i.qty || '× ' || i.name, ', ' ORDER BY i.name, i.id) FROM transaction_items i WHERE i.transaction_id = t.id) AS items,
               (extract(epoch FROM v.requested_at) * 1000)::float8 AS requested_ms, (extract(epoch FROM v.decided_at) * 1000)::float8 AS decided_ms
          FROM void_requests v JOIN transactions t ON t.id = v.transaction_id JOIN registers r ON r.id = t.register_id
-        WHERE v.status = 'pending' OR v.decided_at > now() - interval '24 hours' ORDER BY v.requested_at, v.id`,
+        WHERE v.status = 'pending' OR (v.status = 'rejected' AND v.decided_at > now() - interval '24 hours') ORDER BY v.requested_at, v.id`,
     );
     const byId = new Map(outlets.map((o) => [o.id, o]));
     for (const v of voidRows) {
