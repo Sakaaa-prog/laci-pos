@@ -16,7 +16,7 @@ async function makeCode(page: Page): Promise<string> {
   await expect(page.getByText("Belum dibuat", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Buat kode pemulihan", exact: true }).click();
   const dlg = page.getByRole("dialog", { name: "Kode pemulihan baru" });
-  const code = (await dlg.locator("div.font-mono").textContent())!.trim();
+  const code = (await dlg.getByText(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/).textContent())!.trim();
   expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
   await page.keyboard.press("Escape");
   await expect(dlg).toBeVisible(); // tidak dapat ditutup tanpa "Saya sudah menyimpan kode"
