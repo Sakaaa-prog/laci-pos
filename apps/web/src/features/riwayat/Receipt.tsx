@@ -1,5 +1,6 @@
 import { formatRupiah } from "@laci/shared";
 import type { TxRow } from "../../db/schema";
+import type { ReceiptInfo } from "../../printing/receiptText";
 import { METHOD_LABEL } from "./filter";
 
 const dashed = <div className="border-t border-dashed border-ink" />;
@@ -11,10 +12,12 @@ export function receiptTime(ms: number, timeZone: string): string {
 }
 
 /** Tampilan struk 300 px bergaya struk termal (Main.dc.html). */
-export function Receipt({ tx, label, tenantName, timeZone }: { tx: TxRow; label: string; tenantName: string; timeZone: string }) {
+export function Receipt({ tx, label, tenantName, timeZone, info }: { tx: TxRow; label: string; tenantName: string; timeZone: string; info?: ReceiptInfo }) {
   return (
     <div className="box-border flex w-[300px] flex-col gap-1.5 overflow-auto bg-white px-[18px] py-5 font-mono text-[13px] leading-normal text-ink">
       <div className="text-center text-[15px] font-bold">{tenantName.toUpperCase()}</div>
+      {info?.address && <div className="text-center text-xs">{info.address}</div>}
+      {info?.phone && <div className="text-center text-xs">Telp {info.phone}</div>}
       {dashed}
       <div className="flex justify-between">
         <span>{label}</span>
@@ -45,7 +48,7 @@ export function Receipt({ tx, label, tenantName, timeZone }: { tx: TxRow; label:
       {tx.reference && <div>Ref: {tx.reference}</div>}
       {tx.status === "void" && <div className="border border-danger p-0.5 text-center font-bold text-danger">*** VOID ***</div>}
       {dashed}
-      <div className="text-center">Terima kasih</div>
+      {(info ? info.footer : "Terima kasih") && <div className="text-center">{info ? info.footer : "Terima kasih"}</div>}
     </div>
   );
 }

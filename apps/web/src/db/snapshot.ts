@@ -20,6 +20,7 @@ export async function applySnapshot(db: LaciDB, s: Snapshot): Promise<void> {
       { key: "register", value: s.register },
       { key: "cursor", value: s.cursor },
       { key: "snapshotAt", value: Date.now() },
+      ...(s.settings ? [{ key: "settings", value: s.settings }] : []),
       { key: "receiptCounter", value: counter },
     ]);
   });

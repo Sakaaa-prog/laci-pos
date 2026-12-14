@@ -53,7 +53,7 @@ test("daftar pengguna, validasi formulir, tambah kasir yang langsung bisa masuk,
   await expect(row(page, "Sari Dewi")).toContainText("Kasir");
 
   await nav(page).getByRole("button", { name: "Audit" }).click();
-  await expect(page.getByText("Login, shift, kas, perubahan menu dan pengguna, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.")).toBeVisible();
+  await expect(page.getByText("Login, shift, kas, perubahan menu, pengguna, dan pengaturan gerai, serta pembatalan transaksi tercatat permanen dan tidak dapat diubah.")).toBeVisible();
   await expect(page.getByText("Pengguna ditambah: Sari Dewi (Kasir, Khusus 07:30–16:00)")).toBeVisible();
   await expect(page.getByText(/2468/)).toHaveCount(0);
 

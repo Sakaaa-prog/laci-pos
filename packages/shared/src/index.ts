@@ -13,3 +13,4 @@ export * from "./pull";
 export * from "./auth";
 export * from "./push";
 export * from "./users";
+export * from "./settings";

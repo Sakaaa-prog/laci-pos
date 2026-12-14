@@ -8,6 +8,13 @@ export const COLS_58 = 32;
 export const COLS_80 = 48;
 export const COLS = COLS_58;
 
+/** Identitas struk dari Pengaturan gerai. Alamat, telepon, dan penutup bersifat opsional (disembunyikan bila kosong). Tanpa objek ini struk memakai penutup lama "Terima kasih". */
+export interface ReceiptInfo {
+  address: string;
+  phone: string;
+  footer: string;
+}
+
 export interface ReceiptLine {
   text: string;
   align?: "left" | "center";
@@ -50,7 +57,7 @@ const twoCol = (l: string, r: string, cols: number) => {
 };
 
 /** Tata letak struk sama dengan desain Main: usaha di tengah, garis putus, nomor dan waktu, Kasir, item, TOTAL, Bayar, Ref, VOID, Terima kasih. */
-export function receiptLines(tx: TxRow, label: string, tenantName: string, timeZone: string, cols: number = COLS): ReceiptLine[] {
+export function receiptLines(tx: TxRow, label: string, tenantName: string, timeZone: string, cols: number = COLS, info?: ReceiptInfo): ReceiptLine[] {
   const rule = "-".repeat(cols);
   const out: ReceiptLine[] = [];
   /** Teks panjang dibungkus per kata agar tidak terpotong tak terduga di printer. */
@@ -58,6 +65,8 @@ export function receiptLines(tx: TxRow, label: string, tenantName: string, timeZ
     for (const row of wrapText(text, cols)) out.push({ text: row, ...extra });
   };
   add(tenantName.toUpperCase(), { align: "center", bold: true });
+  if (info?.address) add(info.address, { align: "center" });
+  if (info?.phone) add(`Telp ${info.phone}`, { align: "center" });
   out.push({ text: rule });
   out.push({ text: twoCol(label, receiptTime(tx.createdAt, timeZone), cols) });
   add(`Kasir: ${tx.cashierName}`);
@@ -72,7 +81,8 @@ export function receiptLines(tx: TxRow, label: string, tenantName: string, timeZ
   if (tx.reference) add(`Ref: ${tx.reference}`);
   if (tx.status === "void") out.push({ text: "*** VOID ***", align: "center", bold: true });
   out.push({ text: rule });
-  out.push({ text: "Terima kasih", align: "center" });
+  const footer = info ? info.footer : "Terima kasih";
+  if (footer) add(footer, { align: "center" });
   return out;
 }
 

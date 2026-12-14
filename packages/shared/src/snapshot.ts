@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { storeSettingsSchema } from "./settings";
 
 const id = z.string().uuid();
 
@@ -42,6 +43,8 @@ export const snapshotSchema = z.object({
     z.object({ id, groupId: id, name: z.string(), priceDelta: z.number().int(), isDefault: z.boolean(), sort: z.number().int() }),
   ),
   productModifierGroups: z.array(z.object({ productId: id, groupId: id })),
+  /** Pengaturan gerai (identitas struk, rekening, QRIS). Dibawa ke semua perangkat agar kasir offline tetap melihatnya. */
+  settings: storeSettingsSchema.optional(),
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
 export type UserSnapshot = z.infer<typeof userSnapshotSchema>;

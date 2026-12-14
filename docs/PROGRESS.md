@@ -298,3 +298,16 @@ Catatan: pemasangan memakai `--config.strict-dep-builds=false` karena pnpm menol
 - Kunci penasihat migrasi memakai kunci tetap `0x4c414349` di dalam transaksi tiap berkas.
 - Docker `CMD` memakai `node --import tsx src/server.ts` dan `HEALTHCHECK` ke `/health/ready`; belum teruji di Docker.
 - `fast-check` tidak dipasang (tidak ada di lockfile); tes properti ditulis dengan pembangkit acak berbiji sendiri agar tanpa dependensi baru.
+
+## Sesi otonom 3 (pengaturan gerai, QRIS statis, pemulihan PIN, CLI penyedia)
+
+Produk dijual sekali jadi: tanpa paket, tagihan, batas, atau pendaftaran mandiri. Pelanggan baru dibuat penjual lewat CLI.
+
+- T1 selesai (pengaturan gerai): migrasi `0011_pengaturan_gerai.sql` (tabel `tenant_settings`, RLS); `GET /settings` (semua perangkat), `PUT /settings` (multipart: `data` JSON + `qris` opsional; hanya pemilik dengan `X-Laci-Auth`); validasi dengan teks desain; audit `settings_update` ("Pengaturan gerai diubah: ...", rekening dimasker ••••7890, isi QRIS tidak dicatat); pengaturan ikut `/sync/snapshot` (`settings`) sehingga tersimpan di IndexedDB (`meta.settings`) dan kasir offline tetap melihatnya; layar Pengaturan (lazy), nav "Pengaturan" khusus pemilik; nama gerai dipakai di layar masuk, header, struk; alamat/telepon/penutup struk opsional; lebar kertas 58/80 memilih 32/48 kolom. Gambar QRIS disimpan lewat `ObjectStorage` dan disajikan oleh rute `/media` yang sama dengan foto menu (jenis dari byte awal, maksimal 2 MB), jadi tersimpan di cache service worker. Kartu "Keamanan akun pemilik" dikerjakan di T3. Tes: shared 43, api `settings.test.ts` 8, web `settings.test.ts` 6, e2e `pengaturan.spec.ts` 3.
+
+### Keputusan otomatis (sesi 3)
+
+- Pengaturan dibawa lewat `/sync/snapshot` (yang sudah dijalankan tiap putaran sinkron untuk master data), bukan `/sync/pull` (khusus fakta transaksi dengan kursor). Alasan: master data memang lewat snapshot; hasilnya sama (tersedia offline, ikut tiap putaran sinkron).
+- Satu tombol "Simpan pengaturan" mengirim identitas, rekening, dan gambar QRIS dalam satu permintaan multipart (desain menyimpan semuanya sekaligus). Alasan: atomik, satu baris audit.
+- Penutup struk bawaan "Terima kasih" untuk gerai yang belum pernah menyimpan pengaturan (perilaku struk sebelumnya); setelah disimpan kosong berarti disembunyikan.
+- Rute `/settings` ditambahkan ke proksi Vite, Caddyfile, dan daftar tolak navigasi service worker.

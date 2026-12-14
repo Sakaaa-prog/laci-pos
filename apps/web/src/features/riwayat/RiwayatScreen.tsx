@@ -11,6 +11,7 @@ import { PRINT_FAILED } from "../jual/DoneDialog";
 import { receiptLabel } from "../jual/sales";
 import { FILTERS, METHOD_LABEL, visibleTransactions, type RiwayatFilter } from "./filter";
 import { ItemsCell } from "./ItemsCell";
+import { receiptExtras, useStoreSettings } from "../settings/settings";
 import { Receipt } from "./Receipt";
 import { decideVoid, pendingByTx } from "./void";
 import { VoidDialog } from "./VoidDialog";
@@ -22,6 +23,7 @@ const NO_REQS: VoidRequestRow[] = [];
 export function RiwayatScreen({ timeZone, tenantName, registerCode, registerCount }: { timeZone: string; tenantName: string; registerCode: string; registerCount: number }) {
   const { user } = useSession();
   const toast = useToast();
+  const extras = receiptExtras(useStoreSettings());
   const [printed, setPrinted] = useState(false);
   const [filter, setFilter] = useState<RiwayatFilter>("semua");
   const [view, setView] = useState<TxRow | null>(null);
@@ -125,11 +127,11 @@ export function RiwayatScreen({ timeZone, tenantName, registerCode, registerCoun
         <div className="fixed inset-0 z-40 flex items-center justify-center">
           <button aria-label="Tutup struk" onClick={() => setView(null)} className="absolute inset-0 bg-[rgba(27,36,33,.5)]" />
           <div role="dialog" aria-label="Struk transaksi" className="relative flex max-h-[740px] flex-col items-center gap-2.5">
-            <Receipt tx={view} label={label(view)} tenantName={tenantName} timeZone={timeZone} />
+            <Receipt tx={view} label={label(view)} tenantName={tenantName} timeZone={timeZone} info={extras.info} />
             <div className="flex gap-2.5">
               <button
                 onClick={async () => {
-                  if (await printReceipt({ tx: view, label: label(view), tenantName, timeZone })) {
+                  if (await printReceipt({ tx: view, label: label(view), tenantName, timeZone, ...extras })) {
                     setPrinted(true);
                     toast("Struk dikirim ke printer Bluetooth.");
                   } else toast(PRINT_FAILED);

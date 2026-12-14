@@ -1,4 +1,4 @@
-import { AUTH_HEADER, pushKeyResponseSchema, type PushSubscribeRequest, activateResponseSchema, pinLoginResponseSchema, voidDecideResponseSchema, type PinLoginResponse, type VoidDecideRequest, type VoidDecideResponse, pullResponseSchema, menuListSchema, menuSaveResponseSchema, userSaveResponseSchema, type UserSaveRequest, type UserSaveResponse, monthlyReportSchema, ownerReportSchema, pushResultSchema, qrisChargeSchema, snapshotSchema, type ActivateResponse, type MenuInput, type PullResponse, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type QrisCharge, type Snapshot } from "@laci/shared";
+import { AUTH_HEADER, settingsSaveResponseSchema, type SettingsInput, type SettingsSaveResponse, pushKeyResponseSchema, type PushSubscribeRequest, activateResponseSchema, pinLoginResponseSchema, voidDecideResponseSchema, type PinLoginResponse, type VoidDecideRequest, type VoidDecideResponse, pullResponseSchema, menuListSchema, menuSaveResponseSchema, userSaveResponseSchema, type UserSaveRequest, type UserSaveResponse, monthlyReportSchema, ownerReportSchema, pushResultSchema, qrisChargeSchema, snapshotSchema, type ActivateResponse, type MenuInput, type PullResponse, type MenuList, type MenuSaveResponse, type MonthlyReport, type MutationEnvelope, type OwnerReport, type PushResult, type QrisCharge, type Snapshot } from "@laci/shared";
 
 import { setOnline } from "./connectivity";
 
@@ -42,6 +42,8 @@ export interface Api {
   userCreate(input: UserSaveRequest): Promise<UserSaveResponse>;
   userUpdate(id: string, input: UserSaveRequest): Promise<UserSaveResponse>;
   userUnlock(id: string): Promise<UserSaveResponse>;
+  /** Simpan pengaturan gerai (hanya pemilik, online) beserta gambar QRIS baru bila ada. */
+  settingsSave(input: SettingsInput, qris: File | null): Promise<SettingsSaveResponse>;
   /** Simpan menu (tambah atau ubah) beserta foto baru bila ada. Hanya online. */
   menuSave(input: MenuInput, photo: File | null): Promise<MenuSaveResponse>;
 }
@@ -76,6 +78,12 @@ export function createApi(opts: { baseUrl?: string; getToken: () => Promise<stri
     userCreate: async (input) => userSaveResponseSchema.parse(await call("/users", { method: "POST", body: JSON.stringify(input) })),
     userUpdate: async (id, input) => userSaveResponseSchema.parse(await call(`/users/${id}`, { method: "PUT", body: JSON.stringify(input) })),
     userUnlock: async (id) => userSaveResponseSchema.parse(await call(`/users/${id}/unlock`, { method: "POST", body: "{}" })),
+    settingsSave: async (input, qris) => {
+      const form = new FormData();
+      form.set("data", JSON.stringify(input));
+      if (qris) form.set("qris", qris, qris.name);
+      return settingsSaveResponseSchema.parse(await call("/settings", { method: "PUT", body: form }));
+    },
     menuList: async () => menuListSchema.parse(await call("/menu")),
     menuSave: async (input, photo) => {
       const form = new FormData();

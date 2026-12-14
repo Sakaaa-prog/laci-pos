@@ -9,6 +9,7 @@ import { ShiftScreen } from "../features/shift/ShiftScreen";
 import { cashierShiftLine } from "../features/shift/shift";
 import { kickSync } from "../sync/runner";
 import { apiFor } from "../sync/device";
+import { readSettings } from "../features/settings/settings";
 import { ToastProvider, useToast } from "../ui/Toast";
 import { useViewportWidth } from "../ui/useNow";
 import { sizes } from "../design/tokens";
@@ -20,6 +21,7 @@ const AuditScreen = lazy(() => import("../features/audit/AuditScreen").then((m) 
 const MenuScreen = lazy(() => import("../features/menu/MenuScreen").then((m) => ({ default: m.MenuScreen })));
 const UsersScreen = lazy(() => import("../features/users/UsersScreen").then((m) => ({ default: m.UsersScreen })));
 const OwnerScreen = lazy(() => import("../features/owner/OwnerScreen").then((m) => ({ default: m.OwnerScreen })));
+const SettingsScreen = lazy(() => import("../features/settings/SettingsScreen").then((m) => ({ default: m.SettingsScreen })));
 const RingkasanScreen = lazy(() => import("../features/ringkasan/RingkasanScreen").then((m) => ({ default: m.RingkasanScreen })));
 
 const WIDE_ONLY = "Gunakan tablet atau layar yang lebih lebar untuk kasir."; // tambahan di luar desain (disetujui)
@@ -29,6 +31,7 @@ interface Meta {
   tenant?: { name: string };
   outlet?: { timezone: string; registerCount: number };
   register?: { id: string; code: string } | null;
+  shopName?: string;
 }
 
 function Root() {
@@ -39,6 +42,7 @@ function Root() {
     tenant: (await db.meta.get("tenant"))?.value as Meta["tenant"],
     outlet: (await db.meta.get("outlet"))?.value as Meta["outlet"],
     register: (await db.meta.get("register"))?.value as Meta["register"],
+    shopName: (await readSettings())?.shopName,
   }), []);
   const allOpen = useLiveQuery(() => db.shifts.filter((s) => s.closedAt == null).toArray(), [], NO_SHIFTS);
   // Satu laci satu shift: shift terbuka di laci lain (hasil tarik data) tidak memengaruhi laci ini.
@@ -48,7 +52,7 @@ function Root() {
   const openIds = useMemo(() => new Set(open.map((s) => s.userId)), [open]);
 
   if (!ready || !meta?.tenant || !meta.outlet) return <div className="h-full" />; // perangkat belum diaktifkan: tidak ada layar di desain
-  const tenantName = meta.tenant.name;
+  const tenantName = meta.shopName || meta.tenant.name; // nama gerai dari Pengaturan; nama tenant bila belum pernah diatur
   const { timezone: timeZone, registerCount } = meta.outlet;
   const narrow = width < sizes.minTabletWidth;
 
@@ -75,6 +79,7 @@ function Root() {
   else if (screen === "ringkasan" && user.role !== "cashier") body = <RingkasanScreen timeZone={timeZone} />;
   else if (screen === "menu" && user.role === "owner") body = <MenuScreen user={user} />;
   else if (screen === "pengguna" && user.role === "owner") body = <UsersScreen user={user} />;
+  else if (screen === "pengaturan" && user.role === "owner") body = <SettingsScreen />;
   else if (screen === "audit" && user.role !== "cashier") body = <AuditScreen timeZone={timeZone} />;
   else if (screen === "shift") body = <ShiftScreen user={user} registerId={meta.register?.id ?? null} myShift={myShift} otherShift={otherShift} timeZone={timeZone} />;
 

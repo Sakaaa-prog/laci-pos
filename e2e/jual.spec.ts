@@ -441,7 +441,7 @@ test("audit: pemilik melihat log hari ini, terbaru di atas, dan kasir tidak puny
   await page.getByRole("button", { name: "Keluar" }).click();
   await login(page, "Hendra Wijaya", "9999");
   await page.getByRole("navigation", { name: "Menu utama" }).getByRole("button", { name: "Audit" }).click();
-  await expect(page.getByText("Login, shift, kas, perubahan menu dan pengguna, dan pembatalan transaksi tercatat permanen dan tidak dapat diubah.")).toBeVisible();
+  await expect(page.getByText("Login, shift, kas, perubahan menu, pengguna, dan pengaturan gerai, serta pembatalan transaksi tercatat permanen dan tidak dapat diubah.")).toBeVisible();
   const lines = page.locator("div.grid-cols-\\[64px_160px_minmax\\(0\\,1fr\\)\\]");
   await expect(lines.first()).toContainText("Hendra Wijaya");
   await expect(lines.first()).toContainText("Login berhasil");

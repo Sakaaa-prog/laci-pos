@@ -61,6 +61,7 @@ export function createDevRoutes(db: SqlRunner, seed: Seeded, opts: { remoteAddre
     await db.query("ALTER TABLE audit_log DISABLE TRIGGER audit_no_truncate");
     await db.query("TRUNCATE audit_log, applied_mutations, void_requests, payments, transaction_item_modifiers, transaction_items, transactions, cash_movements, shifts");
     await db.query("ALTER TABLE audit_log ENABLE TRIGGER audit_no_truncate");
+    await db.query("DELETE FROM tenant_settings"); // pengaturan gerai kembali ke bawaan
     return c.json({ ok: true });
   });
   // Buka kunci PIN semua pengguna (uji e2e penguncian PIN di server tidak boleh mengunci uji lain).

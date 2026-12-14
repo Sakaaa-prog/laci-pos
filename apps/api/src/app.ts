@@ -11,6 +11,7 @@ import { pullChanges } from "./modules/pull";
 import { authenticateUser, revokeToken, verifyUserPin, type AuthUser } from "./modules/auth";
 import { decideVoid, VoidError } from "./modules/void";
 import { listMenu, MenuError, saveMenu } from "./modules/menu";
+import { getSettings, saveSettings, SettingsError } from "./modules/settings";
 import { createCashier, unlockUser, updateUser, UserError } from "./modules/users";
 import { MemoryObjectStorage, type ObjectStorage } from "./storage/objectStorage";
 import { AUTH_HEADER, pinLoginRequestSchema, pushSubscribeRequestSchema } from "@laci/shared";
@@ -147,7 +148,7 @@ export function createApp(deps: AppDeps) {
   authed.use("*", limited(rateLimit(deviceLimiter, (c) => (c.get("device") as DeviceContext).deviceId)));
   const ownerWrite = limited(rateLimit(ownerWriteLimiter, (c) => (c.get("device") as DeviceContext).deviceId));
   authed.use("*", async (c, next) => {
-    if (!["POST", "PUT", "DELETE"].includes(c.req.method) || !/^\/(users|menu|void\/decide|push\/subscribe)(\/|$)/.test(new URL(c.req.url).pathname)) return next();
+    if (!["POST", "PUT", "DELETE"].includes(c.req.method) || !/^\/(users|menu|settings|void\/decide|push\/subscribe)(\/|$)/.test(new URL(c.req.url).pathname)) return next();
     return ownerWrite(c, next);
   });
   authed.get("/sync/snapshot", async (c) => c.json(await buildSnapshot(deps.db, c.get("device"))));
@@ -313,6 +314,28 @@ export function createApp(deps: AppDeps) {
       return c.json(await saveMenu(deps.db, storage, c.get("device"), g.user, data, photo));
     } catch (e) {
       return menuFailure(c, e);
+    }
+  });
+  // Pengaturan gerai: dibaca semua perangkat (kasir juga lewat snapshot); ditulis hanya pemilik, online, dengan bukti PIN.
+  authed.get("/settings", async (c) => c.json(await getSettings(deps.db, c.get("device"))));
+  authed.put("/settings", async (c) => {
+    const g = await gate(c, ["owner"]);
+    if (g.res) return g.res;
+    try {
+      const form = await c.req.parseBody().catch(() => null);
+      if (!form || typeof form.data !== "string") return c.json({ error: "invalid" }, 400);
+      let data: unknown;
+      try {
+        data = JSON.parse(form.data);
+      } catch {
+        return c.json({ error: "invalid" }, 400);
+      }
+      const file = form.qris;
+      const qris = file instanceof File && file.size > 0 ? { bytes: new Uint8Array(await file.arrayBuffer()) } : null;
+      return c.json(await saveSettings(deps.db, storage, c.get("device"), g.user, data, qris));
+    } catch (e) {
+      if (e instanceof SettingsError) return c.json({ error: e.code, message: e.message }, e.status);
+      throw e;
     }
   });
   authed.post("/payments/qris", limited(rateLimit(qrisLimiter, (c) => (c.get("device") as DeviceContext).deviceId)), async (c) => {

@@ -4,6 +4,7 @@ import type { TxRow } from "../../db/schema";
 import { printReceipt, shareReceiptWhatsapp } from "../../printing/actions";
 import { useConnectivity } from "../../sync/connectivity";
 import { useToast } from "../../ui/Toast";
+import { receiptExtras, useStoreSettings } from "../settings/settings";
 import { METHOD_LABEL } from "../riwayat/filter";
 
 export const PRINT_FAILED = "Struk belum tercetak. Periksa sambungan printer Bluetooth, lalu coba lagi."; // tambahan di luar desain (disetujui pemilik produk, ARCHITECTURE 9.3)
@@ -14,7 +15,7 @@ export function DoneDialog({ tx, label, tenantName, timeZone, onNew }: { tx: TxR
   const toast = useToast();
   const [printed, setPrinted] = useState(false);
   const cash = tx.method === "tunai";
-  const ctx = { tx, label, tenantName, timeZone };
+  const ctx = { tx, label, tenantName, timeZone, ...receiptExtras(useStoreSettings()) };
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(27,36,33,.5)]">
       <div role="dialog" aria-label="Pembayaran berhasil" className="flex w-[480px] flex-col items-center gap-3.5 rounded-2xl bg-white p-7 text-center">

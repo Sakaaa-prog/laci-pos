@@ -1,6 +1,7 @@
 import { snapshotSchema, type Snapshot } from "@laci/shared";
 import { withTenant, type SqlRunner } from "../db/sql";
 import type { DeviceContext } from "./devices";
+import { readSettings } from "./settings";
 
 type Row = Record<string, unknown>;
 
@@ -41,6 +42,7 @@ export async function buildSnapshot(db: SqlRunner, ctx: DeviceContext): Promise<
       modifierGroups: groups.map((g) => ({ id: g.id, name: g.name, selection: g.selection, required: g.required, sort: n(g.sort) })),
       modifierOptions: options.map((o) => ({ id: o.id, groupId: o.group_id, name: o.name, priceDelta: n(o.price_delta), isDefault: o.is_default, sort: n(o.sort) })),
       productModifierGroups: pmg.map((m) => ({ productId: m.product_id, groupId: m.group_id })),
+      settings: await readSettings(tx),
     });
   });
 }

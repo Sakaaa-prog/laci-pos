@@ -16,7 +16,8 @@ export type AuditAction =
   | "menu_update"
   | "user_create"
   | "user_update"
-  | "pin_unlock";
+  | "pin_unlock"
+  | "settings_update";
 
 export type AuditMeta = Record<string, string | number | null | undefined>;
 
@@ -52,5 +53,7 @@ export function auditText(action: AuditAction, m: AuditMeta = {}): string {
       return `Pengguna ${m.name} diubah: ${m.changes ? m.changes : "tanpa perubahan"}`;
     case "pin_unlock":
       return `PIN ${m.name} dibuka kuncinya`;
+    case "settings_update":
+      return `Pengaturan gerai diubah: ${m.changes ? m.changes : "tanpa perubahan"}`;
   }
 }

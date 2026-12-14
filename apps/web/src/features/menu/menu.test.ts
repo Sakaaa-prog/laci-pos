@@ -53,7 +53,7 @@ describe("foto", () => {
 
 describe("navigasi menu", () => {
   it("hanya peran pemilik melihat Menu, di antara Ringkasan dan Audit", () => {
-    expect(navFor("owner")).toEqual(["riwayat", "shift", "ringkasan", "menu", "pengguna", "audit"]);
+    expect(navFor("owner")).toEqual(["riwayat", "shift", "ringkasan", "menu", "pengguna", "pengaturan", "audit"]);
     expect(navFor("cashier")).not.toContain("menu");
     expect(navFor("manager")).not.toContain("menu");
   });
