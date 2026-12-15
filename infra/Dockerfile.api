@@ -1,9 +1,12 @@
 # API Laci. Konteks build: akar repo (docker build -f infra/Dockerfile.api .).
 # Menjalankan TypeScript lewat tsx (sama dengan `pnpm --filter @laci/api start`), sehingga tidak ada langkah kompilasi terpisah.
 FROM node:22-slim
-RUN corepack enable
+# pnpm disiapkan SAAT BUILD di folder bersama (bukan di ~/.cache pengguna root): proses berjalan sebagai pengguna `node`
+# dan tidak boleh mengunduh pnpm lewat jaringan saat wadah dimulai (`pnpm admin`, `pnpm vapid`).
+ENV COREPACK_HOME=/opt/corepack COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN corepack enable && corepack install && chmod -R a+rX /opt/corepack
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY e2e/package.json e2e/
@@ -11,6 +14,7 @@ COPY packages/shared/package.json packages/shared/
 # Manifes semua anggota workspace disalin agar lockfile cocok; hanya paket API dan shared yang dipasang (tsx termasuk dev dependency).
 RUN pnpm install --frozen-lockfile --filter @laci/api... --config.strict-dep-builds=false
 COPY packages/shared packages/shared
+COPY packages/config packages/config
 COPY apps/api apps/api
 ENV NODE_ENV=production
 RUN mkdir -p /data/objects && chown -R node:node /data

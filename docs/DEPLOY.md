@@ -2,7 +2,9 @@
 
 Satu server (VPS) menjalankan empat wadah: `db` (PostgreSQL 16), `migrate` (sekali jalan), `api` (Hono), dan `web` (Caddy: menyajikan PWA, meneruskan rute API, HTTPS otomatis). Berkas: `infra/Dockerfile.api`, `infra/Dockerfile.web`, `infra/Caddyfile`, `infra/docker-compose.yml` (pengembangan), `infra/docker-compose.prod.yml` (produksi), `.env.example`.
 
-Status verifikasi: sintaks YAML compose dan workflow diperiksa; `pnpm install --frozen-lockfile --filter @laci/api...` pada manifes saja berhasil di luar Docker. Mesin pengembang tidak punya Docker atau Caddy, jadi **build image, `caddy validate`, dan jalan di server sungguhan belum diuji**. Lakukan di staging sebelum pilot.
+Langkah persis dari VPS kosong sampai hidup: `docs/STAGING-CHECKLIST.md`.
+
+Status verifikasi: sintaks YAML compose dan workflow diperiksa (2026-12-15: `yaml.safe_load` dan `bash -n` pada skrip; tidak ada Docker, `shellcheck`, atau `caddy` di mesin pengembang); `pnpm install --frozen-lockfile --filter @laci/api...` pada manifes saja berhasil di luar Docker. Mesin pengembang tidak punya Docker atau Caddy, jadi **build image, `caddy validate`, dan jalan di server sungguhan belum diuji**. Lakukan di staging sebelum pilot.
 
 ## 1. Variabel lingkungan
 
@@ -57,7 +59,7 @@ Migrasi hanya maju (tanpa skrip turun). Tulis migrasi yang kompatibel mundur (ta
 
 ## 5. Cadangan
 
-- `DATABASE_URL=... infra/backup.sh /jalur/cadangan` menghasilkan `laci-<UTC>.dump` dan `.sha256` (butuh `pg_dump` di mesin yang menjalankannya; dari wadah: `docker compose -f infra/docker-compose.prod.yml exec -T db pg_dump -Fc -U laci laci > laci.dump`).
+- `DATABASE_URL=... [KEEP_DAYS=14] infra/backup.sh /jalur/cadangan` (berkas berizin 0600; `KEEP_DAYS` menghapus cadangan lebih tua setelah yang baru berhasil) menghasilkan `laci-<UTC>.dump` dan `.sha256` (butuh `pg_dump` di mesin yang menjalankannya; dari wadah: `docker compose -f infra/docker-compose.prod.yml exec -T db pg_dump -Fc -U laci laci > laci.dump`).
 - Jadwalkan harian lewat cron dan salin ke luar server (objek penyimpanan terpisah). Simpan juga volume `laci-objects` (foto) bila `STORAGE_DRIVER=local`.
 - Uji pemulihan berkala: `SOURCE_URL=... ADMIN_URL=... infra/restore-check.sh laci-....dump` (memulihkan ke basis data sementara dan membandingkan jumlah baris tabel inti).
 - Pemulihan sungguhan: hentikan `api`, buat basis data kosong, `pg_restore --no-owner -d laci laci.dump`, jalankan `migrate`, nyalakan `api`.

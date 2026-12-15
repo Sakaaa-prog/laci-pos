@@ -20,7 +20,7 @@ services:
   migrate:
     profiles: ["app"]
     build: { context: .., dockerfile: infra/Dockerfile.api }
-    command: ["pnpm", "migrate"]
+    command: ["node", "--import", "tsx", "src/db/migrate-cli.ts"]
     environment:
       DATABASE_URL: postgres://laci:laci@db:5432/laci
     depends_on:
