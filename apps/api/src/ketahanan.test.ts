@@ -80,7 +80,7 @@ describe("ketahanan sinkronisasi", () => {
     const shiftId = uid();
     await push(tokenA, [open(shiftId, seed.registerId)]);
     const good = Array.from({ length: 10 }, (_, i) => mut("sale.create", sale(shiftId, seed.registerId, 100 + i)));
-    const bad = mut("sale.create", sale(uid(), seed.registerId, 999)); // shift tidak ada
+    const bad = mut("sale.create", sale(shiftId, uid(), 999)); // laci salah (register_mismatch); shift hilang kini tidak lagi ditolak
     const batch = [...good.slice(0, 5), bad, ...good.slice(5)];
     const res = await push(tokenA, batch);
     const byId = new Map(res.map((r) => [r.id, r.status])); // jawaban diurutkan menurut seq; klien mencocokkan lewat id
