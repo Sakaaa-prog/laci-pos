@@ -93,7 +93,7 @@ Buat satu penjualan untuk tiap metode (pakai Bayar).
 | --- | --- | --- | --- | --- |
 | 4.1 | Tunai: Bayar → "Uang pas" → Terima tunai | "Pembayaran berhasil", nomor `#n`, Total dibayar | | |
 | 4.2 | Tunai dengan uang lebih (pilih 50rb/100rb) | Kembalian benar | | |
-| 4.3 | QRIS: kode tampil, konfirmasi "Dana QRIS telah diterima" | Berhasil; kode berlaku 5 menit | | |
+| 4.3 | QRIS (statis): gambar QRIS gerai tampil; periksa dana lalu tekan tombol konfirmasi | Berhasil; kasir pengonfirmasi tercatat (rincian di bagian 15) | | |
 | 4.4 | Debit: tombol konfirmasi mati sampai referensi diisi | Setelah isi referensi, berhasil; referensi tampil di struk | | |
 | 4.5 | Transfer: teks rekening, referensi diisi | Berhasil; referensi tampil di Riwayat | | |
 
@@ -102,7 +102,7 @@ Buat satu penjualan untuk tiap metode (pakai Bayar).
 | # | Langkah | Hasil yang diharapkan | Lulus/Gagal | Catatan |
 | --- | --- | --- | --- | --- |
 | 5.1 | Di layar sukses, "Kirim ke WhatsApp" | Tab `wa.me` berisi teks struk; toast "Tautan struk digital disiapkan untuk dikirim." | | |
-| 5.2 | "Cetak struk" tanpa printer | Chrome meminta perangkat Bluetooth; batal menampilkan toast gagal cetak, transaksi tetap tersimpan | | |
+| 5.2 | "Cetak struk" tanpa printer | Chrome meminta perangkat Bluetooth; batal menampilkan toast gagal cetak lalu membuka dialog cetak peramban (bagian 19); transaksi tetap tersimpan | | |
 | 5.3 | Riwayat → ikon struk | Dialog "Struk transaksi": nama usaha, `#n`, waktu, Kasir, baris `qty x harga`, TOTAL, metode, "Terima kasih" | | |
 
 ## 6. Offline lalu sinkron
@@ -111,7 +111,7 @@ Buat satu penjualan untuk tiap metode (pakai Bayar).
 | --- | --- | --- | --- | --- |
 | 6.1 | DevTools → Network → Offline | Pil jaringan "Offline" dalam ±8 detik | | |
 | 6.2 | Jual tunai, debit, dan transfer | Layar sukses "Tersimpan di perangkat. Akan disinkronkan saat koneksi tersedia."; pil "Offline · n tertunda" | | |
-| 6.3 | Coba QRIS | Konfirmasi mati; "QRIS memerlukan koneksi internet. Perangkat sedang offline; gunakan metode lain." | | |
+| 6.3 | Coba QRIS saat offline | QRIS statis tetap bisa dipakai offline (gambar tersimpan di tablet); transaksi tertunda ikut terkirim saat online | | |
 | 6.4 | Muat ulang halaman saat offline | Aplikasi terbuka; antrean tertunda tidak hilang; login kasir tetap bisa | | |
 | 6.5 | Kembali Online | Pil "Online"; tertunda turun ke 0 | | |
 | 6.6 | `curl -s localhost:8787/__dev/stats` | `transactions` bertambah tepat sebanyak penjualan (tanpa ganda) | | |
@@ -166,7 +166,7 @@ Sebagai Hendra, menu **Pengguna** (rincian lengkap di `docs/UJI-MANUAL.md`, bagi
 
 | # | Langkah | Hasil yang diharapkan | Lulus/Gagal | Catatan |
 | --- | --- | --- | --- | --- |
-| 10.1 | Tablet, Hendra → Ringkasan | Omzet, Jumlah transaksi, Rata-rata, Laba kotor cocok hitungan tangan; void tidak dihitung | | |
+| 10.1 | Tablet, Hendra → Ringkasan | Omzet, Jumlah transaksi, Rata-rata cocok hitungan tangan; void tidak dihitung | | |
 | 10.2 | Omzet per jam, Produk terlaris, Metode pembayaran | Sesuai penjualan; jam berjalan lebih tua | | |
 | 10.3 | Kartu "Omzet bulanan" | Total bulan ini sama dengan jumlah penjualan non-void | | |
 | 10.4 | HP pemilik: "Hari ini" dan "7 hari", ketuk "Per gerai" | Angka sama dengan tablet; teks laci benar | | |
@@ -224,12 +224,99 @@ Tulis temuan di luar daftar di bawah ini (layar, teks, kecepatan, dan sebagainya
 | --- | --- | --- |
 | | | |
 
-## 15. Pengaturan, bayar statis, pemulihan PIN, CLI (sesi otonom 3)
+## Cara memakai bagian 15 sampai 21
 
-Lihat tabel lengkap di `docs/UJI-MANUAL.md` ("Uji pengaturan, pembayaran statis, dan pemulihan PIN"). Ringkas untuk uji malam:
+Tiap butir punya kotak centang (☐ jadi ☑ bila lulus, ☒ bila gagal), lalu tulis temuan di kolom **Temuan**. Bagian ini mencakup fitur terbaru: Pengaturan, rekening, QRIS statis, pemulihan PIN, hapus menu, perangkat pemilik landscape, penjualan yatim, cetak struk lewat peramban, dan ekspor/hapus data. Persiapan sama seperti bagian 0.
 
-- [ ] Ubah pengaturan gerai (nama, rekening, QRIS PNG); struk ikut berubah; audit memasker rekening.
-- [ ] Bayar Transfer dan QRIS saat online dan saat offline; kasir pengonfirmasi tercatat; setelah online muncul tepat satu toast "N transaksi berhasil disinkronkan ke server.".
-- [ ] Pemulihan PIN pemilik dengan kode; salah 5 kali mengunci 15 menit dan bertahan setelah muat ulang.
-- [ ] `pnpm admin tenant:create`, `tenant:list`, `tenant:suspend/activate`, `owner:reset-pin --konfirmasi-verifikasi` (tanpa flag ditolak).
-- [ ] Tidak ada PIN atau kode pemulihan di log server, audit, atau layar Audit.
+## 15. Pengaturan gerai dan struk
+
+| # | Langkah | Hasil yang diharapkan | ✔ | Temuan |
+| --- | --- | --- | --- | --- |
+| 15.1 | Hendra (pemilik, tablet, online) → Pengaturan | Kartu "Identitas gerai dan struk", rekening, "QRIS statis", lebar kertas, "Keamanan akun pemilik"; tombol "Simpan pengaturan" dan "Batalkan perubahan" | ☐ | |
+| 15.2 | Kosongkan Nama gerai, Simpan | Galat sesuai desain; tidak tersimpan | ☐ | |
+| 15.3 | Isi nama, telepon, alamat, teks penutup, pilih 80 mm, Simpan | Tersimpan; Audit "Pengaturan gerai diubah: …" tanpa nomor rekening utuh | ☐ | |
+| 15.4 | Ubah lalu "Batalkan perubahan" | Isian kembali ke nilai tersimpan | ☐ | |
+| 15.5 | Matikan jaringan, Simpan | Galat simpan jaringan; tidak ada yang berubah | ☐ | |
+| 15.6 | Kasir: Riwayat → ikon struk | Nama, alamat, telepon, penutup dari Pengaturan; bagian kosong tidak tampil | ☐ | |
+
+## 16. Rekening dan QRIS statis (online dan offline)
+
+| # | Langkah | Hasil yang diharapkan | ✔ | Temuan |
+| --- | --- | --- | --- | --- |
+| 16.1 | Pengaturan: isi Bank, Nomor rekening (angka 5 sampai 20 digit), Atas nama; unggah QRIS PNG; Simpan | Tersimpan; rekening dimasker di Audit (••••1234) | ☐ | |
+| 16.2 | Unggah berkas bukan JPG/PNG, lalu berkas > 2 MB | "Foto harus berformat JPG atau PNG." / galat ukuran; tidak tersimpan | ☐ | |
+| 16.3 | Tablet kasir (tunggu sinkron ≤15 dtk), bayar Transfer | Rekening tampil; "Salin nomor" memberi toast; konfirmasi "setelah dana tercatat pada mutasi rekening" | ☐ | |
+| 16.4 | Bayar QRIS (online) | Gambar QRIS gerai tampil dengan petunjuk periksa dana; konfirmasi menyelesaikan transaksi | ☐ | |
+| 16.5 | Matikan jaringan; bayar QRIS dan Transfer | Keduanya tetap tampil dan jalan; pil "Offline · n tertunda"; struk dan Riwayat benar | ☐ | |
+| 16.6 | Nyalakan jaringan | Terkirim; satu toast "N transaksi berhasil disinkronkan ke server." tidak berulang | ☐ | |
+| 16.7 | Riwayat/Audit | Kasir pengonfirmasi QRIS tercatat | ☐ | |
+| 16.8 | Hapus QRIS di Pengaturan lalu bayar QRIS di kasir | "QRIS belum diatur. Minta pemilik mengunggah kode QRIS di layar Pengaturan, atau gunakan metode lain." | ☐ | |
+| 16.9 | Kosongkan rekening lalu bayar Transfer | "Rekening belum diatur. Minta pemilik mengisinya di layar Pengaturan." | ☐ | |
+
+## 17. Pemulihan PIN pemilik dan kunci 15 menit
+
+Gunakan pelanggan uji: `pnpm admin tenant:create --name "Kedai Uji" --owner-name "Pemilik Uji"` (di server dev, lihat RUNBOOK); catat PIN awal dan kode pemulihan.
+
+| # | Langkah | Hasil yang diharapkan | ✔ | Temuan |
+| --- | --- | --- | --- | --- |
+| 17.1 | Pemilik → Pengaturan → "Buat kode pemulihan" | Kode `XXXX-XXXX-XXXX` tampil sekali, "Salin kode", "Saya sudah menyimpan kode" | ☐ | |
+| 17.2 | Audit | Hanya "Kode pemulihan PIN pemilik dibuat"; kode tidak tampil di mana pun | ☐ | |
+| 17.3 | Keluar → "Lupa PIN pemilik?" → kode benar + PIN baru dua kali → "Pulihkan akses" | Masuk dengan PIN baru; PIN lama gagal; kode lama tidak berlaku | ☐ | |
+| 17.4 | PIN lemah (1234, 1111) saat memulihkan | Ditolak dengan teks galat | ☐ | |
+| 17.5 | Kode salah 5 kali | Sisa percobaan turun 4, 3, 2, 1; lalu kunci 15 menit dengan hitung mundur | ☐ | |
+| 17.6 | Muat ulang halaman saat terkunci; coba kode benar | Hitung mundur lanjut dari server; kode benar pun ditolak selama kunci | ☐ | |
+| 17.7 | Ambil perangkat kasir lain: memicu kunci? | Kunci berlaku per gerai (diterima: bisa dipicu pemegang perangkat sah, pemilik tetap bisa masuk dengan PIN) | ☐ | |
+| 17.8 | `pnpm admin owner:reset-pin --tenant T` tanpa `--konfirmasi-verifikasi` | Ditolak. Dengan flag: PIN baru tampil sekali; Audit "PIN pemilik diatur ulang oleh penyedia"; semua sesi pemilik dicabut | ☐ | |
+| 17.9 | `pnpm admin tenant:suspend --tenant T`, lalu coba masuk | Perangkat ditolak; setelah `tenant:activate` pulih | ☐ | |
+
+## 18. Hapus menu, perangkat pemilik landscape, penjualan yatim
+
+| # | Langkah | Hasil yang diharapkan | ✔ | Temuan |
+| --- | --- | --- | --- | --- |
+| 18.1 | Menu → Ubah salah satu menu → "Hapus menu" (merah) | Dialog "Hapus menu?" dengan teks riwayat tidak berubah, "Batal" dan "Ya, hapus" | ☐ | |
+| 18.2 | "Ya, hapus" | Toast "Menu dihapus."; hilang dari daftar dan dari Jual setelah sinkron; transaksi lama dengan menu itu tetap utuh di Riwayat | ☐ | |
+| 18.3 | Audit | "Menu dihapus: {nama}, {harga}, kategori …" | ☐ | |
+| 18.4 | Matikan jaringan, coba hapus menu | "Menu belum terhapus. Pastikan perangkat online, lalu coba lagi." | ☐ | |
+| 18.5 | HP pemilik, jendela 844×390 (landscape), Hendra 9999 | Menu samping dapat digulir; "Beranda" paling atas dan layar awal; Riwayat, Ringkasan, Menu, Pengguna, Pengaturan, Audit terisi data gerai | ☐ | |
+| 18.6 | Beranda: kartu "Void menunggu persetujuan" | Setujui/Tolak bekerja dengan PIN; void yang disetujui langsung hilang dari kartu | ☐ | |
+| 18.7 | Putar ke portrait (390 px) | Satu layar Owner seperti semula | ☐ | |
+| 18.8 | Penjualan yatim: tablet offline, buka shift, jual satu; DevTools → Application → IndexedDB → `outbox` → hapus baris `shift.open`; nyalakan jaringan | Penjualan tetap masuk (tidak ditolak) dan masuk Riwayat/Ringkasan | ☐ | |
+| 18.9 | Audit (pemilik) | Baris "Penjualan #n (Rp…) diterima tanpa shift yang dikenal, perlu ditinjau" | ☐ | |
+| 18.10 | Sebuah shift sudah ditutup; kirim penjualan lama untuk shift itu (sama seperti 18.8 setelah tutup shift) | Diterima; Audit "…diterima setelah shiftnya ditutup, perlu ditinjau" | ☐ | |
+
+## 19. Cetak struk lewat peramban (printer non-BLE)
+
+Di Chrome desktop tanpa printer Bluetooth BLE (atau tablet dengan printer Bluetooth Classic yang dipasangkan di sistem).
+
+| # | Langkah | Hasil yang diharapkan | ✔ | Temuan |
+| --- | --- | --- | --- | --- |
+| 19.1 | Layar sukses → "Cetak struk" → batalkan dialog pilih Bluetooth | Toast "Struk belum tercetak. Periksa sambungan printer Bluetooth, lalu coba lagi." lalu dialog cetak Chrome terbuka | ☐ | |
+| 19.2 | Pratinjau cetak (Simpan sebagai PDF) lebar 58 mm | Hanya struk (tanpa header/footer Chrome, tanpa layar kasir); font monospasi; isi sama dengan struk desain; 32 kolom muat tanpa terpotong | ☐ | |
+| 19.3 | Pengaturan lebar 80 mm, ulangi | Kertas 80 mm, 48 kolom muat; garis putus selebar kertas | ☐ | |
+| 19.4 | Menu bernama sangat panjang; alamat panjang | Baris turun per kata; kata terpanjang dipotong rapi; harga tetap rata kanan | ☐ | |
+| 19.5 | Alamat, telepon, penutup dikosongkan di Pengaturan | Baris itu tidak tercetak | ☐ | |
+| 19.6 | Struk void dari Riwayat | "*** VOID ***" tebal di tengah | ☐ | |
+| 19.7 | Setelah dialog ditutup | Layar kasir normal; tidak ada sisa elemen cetak | ☐ | |
+| 19.8 | Tablet + printer Bluetooth Classic sungguhan (butuh perangkat) | Tercetak lewat dialog cetak sistem; catat jenis printer dan apakah perlu aplikasi cetak tambahan | ☐ | |
+
+## 20. Ketahanan: buka shift tertunda, penyimpanan penuh, perangkat dicabut
+
+| # | Langkah | Hasil yang diharapkan | ✔ | Temuan |
+| --- | --- | --- | --- | --- |
+| 20.1 | Jual beberapa transaksi offline, `pnpm admin device:revoke --device D`, nyalakan jaringan | Kiriman ditolak (401); transaksi tetap di tablet (pil "tertunda" tidak hilang) | ☐ | |
+| 20.2 | `device:link` untuk laci yang sama, aktifkan di tablet yang sama | Transaksi tertunda terkirim tanpa ganda (`__dev/stats`) | ☐ | |
+| 20.3 | (Opsional) DevTools → Application → Storage: batasi kuota lalu jual | Toast "Penyimpanan perangkat penuh. Penjualan belum tersimpan. Kosongkan ruang di tablet, lalu coba lagi."; keranjang tetap | ☐ | |
+
+## 21. Ekspor dan hapus data pelanggan (CLI)
+
+Gunakan pelanggan uji (bukan data nyata). Perintah dijalankan di mesin yang punya `DATABASE_URL`.
+
+| # | Langkah | Hasil yang diharapkan | ✔ | Temuan |
+| --- | --- | --- | --- | --- |
+| 21.1 | `pnpm admin tenant:export --tenant T --out ./ekspor/uji` | Folder berisi `transaksi.csv`, `transaksi.json`, `shift.csv`, `menu.csv`, `pengguna.csv`, `audit.csv`, `manifest.json`; jumlah baris di layar cocok dengan aplikasi | ☐ | |
+| 21.2 | Buka `pengguna.csv` dan cari "pin" | Tidak ada hash PIN atau PIN | ☐ | |
+| 21.3 | Jalankan ekspor lagi ke folder yang sama | Ditolak (folder tidak kosong) | ☐ | |
+| 21.4 | `tenant:delete-data --tenant T` tanpa bendera, lalu dengan nama salah | Ditolak keduanya; data utuh | ☐ | |
+| 21.5 | `tenant:delete-data --tenant T --konfirmasi-nama-tenant "NAMA PERSIS" --ya-hapus-permanen` | Data terhapus; daftar baris dihapus tampil; `tenant:list` tidak memuatnya; perangkatnya ditolak | ☐ | |
+| 21.6 | `psql "$DATABASE_URL" -c "SELECT at, action, tenant_name FROM provider_audit"` | Baris `tenant_export` dan `tenant_delete_data` ada | ☐ | |
+| 21.7 | Pastikan tidak ada PIN, kode pemulihan, atau token di log server, Audit, dan layar | Tidak ada | ☐ | |

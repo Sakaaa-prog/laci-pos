@@ -350,7 +350,7 @@ Belum bisa dilakukan sampai ada printer thermal Bluetooth (58 mm dan, bila ada, 
 1. **Sambungan.** Penjualan tunai → "Cetak struk". Chrome menampilkan daftar perangkat Bluetooth; pilih printer. Hasil: toast "Struk dikirim ke printer Bluetooth." dan label menjadi "Struk dicetak". Catat jenis printer: BLE (didukung) atau Bluetooth Classic/SPP (tidak muncul; butuh cangkang Android, lihat `docs/spikes`).
 2. **Cetak ulang** dari Riwayat → ikon struk → "Cetak struk": hasil sama dengan cetak pertama, tanpa meminta memilih printer lagi dalam sesi yang sama.
 3. **Lebar 58 mm.** Bandingkan hasil cetak dengan `apps/web/src/printing/golden/sederhana-58.txt`: nama usaha di tengah dan tebal, garis putus 32 tanda "-" tepat selebar kertas (tidak terpotong, tidak turun baris ganda), kolom jumlah rata kanan.
-4. **Lebar 80 mm** (bila ada): saat ini aplikasi mencetak 32 kolom (58 mm) untuk semua printer; di printer 80 mm struk tampil di sisi kiri dengan margin kanan lebar. Catat apakah dapat diterima. Lebar 48 kolom (`golden/*-80.txt`) sudah didukung kode (`cols` pada `receiptLines`) tetapi belum ada pengaturan di layar (butuh persetujuan karena menambah pilihan di luar desain).
+4. **Lebar 80 mm** (bila ada): pilih 80 mm di Pengaturan; aplikasi mencetak 48 kolom (bandingkan `golden/*-80.txt`). Catat apakah teks pas selebar kertas. Lebar 48 kolom (`golden/*-80.txt`) sudah didukung kode (`cols` pada `receiptLines`) tetapi belum ada pengaturan di layar (butuh persetujuan karena menambah pilihan di luar desain).
 5. **Nama panjang.** Buat menu bernama sangat panjang (±60 huruf, juga satu kata ±50 huruf tanpa spasi), jual, cetak. Hasil: nama turun baris per kata, kata sangat panjang dipotong di lebar kertas; harga tetap rata kanan (bandingkan `golden/nama-panjang-58.txt`).
 6. **Karakter Indonesia dan simbol.** Nama menu "Café Latté", "Es Kopi – Besar", "Keju & Cokelat", tanda kutip. Hasil: huruf beraksen tercetak tanpa aksen (e), tanda hubung panjang menjadi "-", simbol tanpa padanan (mis. ½) menjadi "?"; tidak ada karakter acak (mojibake).
 7. **Rupiah.** Total Rp1.234.567 dan Rp12.345.678: titik ribuan benar, rata kanan, tidak terpotong.
@@ -381,3 +381,15 @@ Persiapan: seperti bagian "Persiapan" di atas. Untuk pelanggan baru gunakan `pnp
 | 13 | Ulangi dengan kode salah 5 kali | Kunci 15 menit (hitung mundur dari server) walau aplikasi dimuat ulang; kode benar pun ditolak selama kunci | |
 | 14 | `pnpm admin tenant:list`, `tenant:suspend --tenant T` lalu `tenant:activate` | Perangkat ditolak saat nonaktif; pulih setelah aktif | |
 | 15 | Pemilik lupa PIN dan kode hilang: `owner:reset-pin --tenant T` tanpa `--konfirmasi-verifikasi` | Ditolak. Dengan flag: PIN baru tampil sekali, audit "PIN pemilik diatur ulang oleh penyedia" | |
+
+## Uji tambahan sesi otonom 4 (cetak peramban, ketahanan, ekspor data)
+
+Daftar centang lengkap dengan kolom temuan ada di `docs/UJI-MALAM.md` bagian 15 sampai 21. Ringkasan area dan cara memicunya:
+
+- **Cetak struk lewat peramban (bagian 19):** "Cetak struk" di Chrome tanpa printer BLE membuka dialog cetak setelah toast gagal. CSS cetak: `@page` selebar 58 atau 80 mm, margin 0, hanya elemen struk. Uji pratinjau "Simpan sebagai PDF"; uji printer Bluetooth Classic sungguhan menunggu perangkat. Berbagi ke aplikasi cetak (RawBT) tidak dibangun (butuh tombol baru; ARCHITECTURE 9.3 #14).
+- **Penjualan yatim (18.8 sampai 18.10):** hapus baris `shift.open` dari `outbox` di IndexedDB saat offline, lalu online. Penjualan harus tetap diterima dan Audit mencatat "perlu ditinjau". Urutan terbalik (penjualan datang sebelum buka shift) otomatis dipulihkan: shift pengganti diadopsi saat `shift.open` menyusul.
+- **Perangkat dicabut di tengah jalan (20.1, 20.2):** transaksi tertunda tidak hilang di tablet dan terkirim lewat perangkat pengganti untuk laci yang sama, tanpa ganda.
+- **Penyimpanan penuh (20.3):** teks baru menunggu persetujuan (ARCHITECTURE 9.3 #15).
+- **Uji beban:** `pnpm test:beban` (3 perangkat, 5.000 transaksi; hasil di `docs/PERFORMA.md`), tidak ikut `pnpm check`.
+- **Ekspor dan hapus data (bagian 21):** `pnpm admin tenant:export` dan `tenant:delete-data` (konfirmasi ganda), dicatat di `provider_audit`.
+- **Catatan:** pada uji manual cetak printer fisik (bagian "Uji printer fisik"), lebar 80 mm kini mengikuti Pengaturan.
