@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -35,6 +36,13 @@ export interface AppDeps {
   /** Keadaan penutupan server; bila `shuttingDown`, `/health/ready` menjawab 503. */
   lifecycle?: Lifecycle;
 }
+
+/** Perbandingan waktu-tetap untuk token statis. */
+const safeEqual = (a: string, b: string) => {
+  const x = createHash("sha256").update(a).digest();
+  const y = createHash("sha256").update(b).digest();
+  return timingSafeEqual(x, y);
+};
 
 type Env = { Variables: { device: DeviceContext; reqId: string } };
 
@@ -112,7 +120,8 @@ export function createApp(deps: AppDeps) {
   const pinLimiter = createLimiter(lim.pinPerMin ?? 30, 60_000);
   // Tindakan tulis pemilik (pengguna, menu, void, langganan push): lebih ketat daripada batas perangkat umum.
   const ownerWriteLimiter = createLimiter(lim.ownerWritePerMin ?? 120, 60_000);
-  const clientIp = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  // Entri TERAKHIR X-Forwarded-For: yang ditambahkan proxy tepercaya (Caddy). Entri pertama dikirim klien dan bisa dipalsukan untuk menghindari batas laju.
+  const clientIp = (c: Context) => c.req.header("x-forwarded-for")?.split(",").map((x) => x.trim()).filter(Boolean).at(-1) || "local";
   const limited = (mw: ReturnType<typeof rateLimit>): MiddlewareHandler => async (c, next) => {
     let hitLimit = true;
     const res = await mw(c, async () => {
@@ -124,7 +133,7 @@ export function createApp(deps: AppDeps) {
   };
 
   app.get("/ops/metrics", (c) => {
-    if (!deps.opsToken || c.req.header("Authorization") !== `Bearer ${deps.opsToken}`) return c.json({ error: "unauthorized" }, 401);
+    if (!deps.opsToken || !safeEqual(c.req.header("Authorization") ?? "", `Bearer ${deps.opsToken}`)) return c.json({ error: "unauthorized" }, 401);
     return c.text(renderMetrics(metrics));
   });
 

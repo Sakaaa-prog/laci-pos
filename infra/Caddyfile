@@ -17,6 +17,10 @@
 	# Rute API (daftar sama dengan apps/web/proxyPaths.ts; /ops dan /__dev sengaja tidak diteruskan).
 	@api path /devices /devices/* /sync /sync/* /health /payments /payments/* /reports /reports/* /menu /menu/* /media /media/* /auth /auth/* /void /void/* /push /push/* /users /users/* /settings /settings/* /recovery /recovery/*
 	handle @api {
+		# Lapis kedua di depan batas 3 MB di API: isi permintaan di atas 4 MB ditolak (413) sebelum sampai ke API.
+		request_body {
+			max_size 4MB
+		}
 		reverse_proxy {$API_UPSTREAM:api:8787}
 	}
 
