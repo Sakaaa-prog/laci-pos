@@ -38,19 +38,21 @@ function requireRegister(ctx: DeviceContext, registerId: string) {
   if (ctx.kind !== "register" || ctx.registerId !== registerId) throw new Reject("register_mismatch");
 }
 
-/** Shift pengganti untuk penjualan yatim: sudah tertutup (tidak mengganggu shift aktif laci), bertanda bentrok agar pemilik meninjau. */
+/** Kasir yang tidak dikenal server (data lama atau salah) diganti pemilik agar kunci asing shift tidak membuat server galat dan menahan antrean. */
+async function knownCashier(tx: SqlRunner, cashierId: string, cashierName: string): Promise<{ id: string; name: string; replaced: boolean }> {
+  const known = await tx.query("SELECT 1 FROM users WHERE id = $1", [cashierId]);
+  if (known.rows.length) return { id: cashierId, name: cashierName, replaced: false };
+  const owner = (await tx.query<{ id: string; name: string }>("SELECT id, name FROM users WHERE role = 'owner' ORDER BY created_at LIMIT 1")).rows[0];
+  return owner ? { ...owner, replaced: true } : { id: cashierId, name: cashierName, replaced: false };
+}
+
+/** Shift pengganti untuk penjualan atau kas yatim: sudah tertutup (tidak mengganggu shift aktif laci), bertanda bentrok agar pemilik meninjau. */
 async function createPlaceholderShift(tx: SqlRunner, ctx: DeviceContext, p: { shiftId: string; registerId: string; cashierId: string; cashierName: string; createdAt: number }) {
-  const known = await tx.query("SELECT 1 FROM users WHERE id = $1", [p.cashierId]);
-  let cashierId = p.cashierId;
-  let cashierName = p.cashierName;
-  if (!known.rows.length) {
-    const owner = (await tx.query<{ id: string; name: string }>("SELECT id, name FROM users WHERE role = 'owner' ORDER BY created_at LIMIT 1")).rows[0];
-    if (owner) ({ id: cashierId, name: cashierName } = owner);
-  }
+  const c = await knownCashier(tx, p.cashierId, p.cashierName);
   await tx.query(
     `INSERT INTO shifts (id, tenant_id, outlet_id, register_id, cashier_id, cashier_name, label, opened_at, closed_at, opening_cash, conflict, device_id)
-     VALUES ($1,$2,$3,$4,$5,$6,NULL,$7,$7,0,true,$8)`,
-    [p.shiftId, ctx.tenantId, ctx.outletId, p.registerId, cashierId, cashierName, ts(p.createdAt), ctx.deviceId],
+     VALUES ($1,$2,$3,$4,$5,$6,NULL,$7,$7,0,true,$8) ON CONFLICT (id) DO NOTHING`,
+    [p.shiftId, ctx.tenantId, ctx.outletId, p.registerId, c.id, c.name, ts(p.createdAt), ctx.deviceId],
   );
 }
 
@@ -59,11 +61,20 @@ const HANDLERS: Record<string, Handler> = {
     const p = parse(shiftOpenPayloadSchema, m.payload);
     requireRegister(ctx, p.registerId);
     const open = await tx.query("SELECT 1 FROM shifts WHERE register_id = $1 AND closed_at IS NULL AND NOT conflict", [p.registerId]);
+    const cashier = await knownCashier(tx, p.cashierId, p.cashierName);
+    const conflict = open.rows.length > 0;
+    // Penjualan datang lebih dulu (buka shift sempat tertunda): shift pengganti diganti data asli, bukan bentrok kunci.
+    const adopted = await tx.query(
+      `UPDATE shifts SET cashier_id = $2, cashier_name = $3, label = $4, opened_at = $5, closed_at = NULL, opening_cash = $6, conflict = $7, device_id = $8
+        WHERE id = $1 AND conflict AND label IS NULL AND closed_at = opened_at AND opening_cash = 0 AND expected_cash IS NULL RETURNING id`,
+      [p.shiftId, cashier.id, cashier.name, p.label, ts(p.openedAt), p.openingCash, conflict, ctx.deviceId],
+    );
+    if (adopted.rows.length) return;
     // Penjualan tidak boleh hilang: shift yang bentrok tetap diterima dan ditandai untuk ditinjau pemilik.
     await tx.query(
       `INSERT INTO shifts (id, tenant_id, outlet_id, register_id, cashier_id, cashier_name, label, opened_at, opening_cash, conflict, device_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-      [p.shiftId, ctx.tenantId, ctx.outletId, p.registerId, p.cashierId, p.cashierName, p.label, ts(p.openedAt), p.openingCash, open.rows.length > 0, ctx.deviceId],
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (id) DO NOTHING`,
+      [p.shiftId, ctx.tenantId, ctx.outletId, p.registerId, cashier.id, cashier.name, p.label, ts(p.openedAt), p.openingCash, conflict || cashier.replaced, ctx.deviceId],
     );
   },
 
@@ -71,7 +82,11 @@ const HANDLERS: Record<string, Handler> = {
     const p = parse(cashMovementPayloadSchema, m.payload);
     requireRegister(ctx, p.registerId);
     const shift = await tx.query("SELECT 1 FROM shifts WHERE id = $1", [p.shiftId]);
-    if (!shift.rows.length) throw new Reject("shift_not_found");
+    if (!shift.rows.length) {
+      // Catatan kas tidak boleh hilang hanya karena shift-nya belum dikenal: shift pengganti (pemilik sebagai kasir) ditandai untuk ditinjau.
+      const owner = (await tx.query<{ id: string; name: string }>("SELECT id, name FROM users WHERE role = 'owner' ORDER BY created_at LIMIT 1")).rows[0];
+      await createPlaceholderShift(tx, ctx, { shiftId: p.shiftId, registerId: p.registerId, cashierId: owner?.id ?? "", cashierName: owner?.name ?? "", createdAt: p.at });
+    }
     await tx.query("INSERT INTO cash_movements (id, tenant_id, shift_id, direction, amount, note, at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING", [p.id, ctx.tenantId, p.shiftId, p.direction, p.amount, p.note, ts(p.at)]);
   },
 

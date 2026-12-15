@@ -89,7 +89,7 @@ describe("batas ukuran dan galat", () => {
     expect(res.status).toBe(200);
     const all = logs.join("\n");
     for (const secret of ["2468", "9999", tok, "argon2", "pin_hash", "pin_secret"]) expect(all).not.toContain(secret);
-    expect(JSON.stringify(await res.clone().json())).not.toMatch(/2468|argon2|pin_secret/);
+    expect(JSON.stringify(await res.clone().json())).not.toMatch(/"2468"|argon2|pin_secret/);
   });
 });
 

@@ -60,3 +60,13 @@ export async function createSale(db: LaciDB, s: NewSale): Promise<TxRow> {
 
 /** "#1031", dengan awalan laci ("L2-#1031") hanya bila outlet punya lebih dari satu laci. */
 export const receiptLabel = (receiptNo: number, registerCode: string, registerCount: number) => (registerCount > 1 ? `${registerCode}-#${receiptNo}` : `#${receiptNo}`);
+
+/** Teks baru di luar desain (menunggu persetujuan, ARCHITECTURE 9.3 #15): penjualan gagal disimpan di perangkat. */
+export const SALE_STORAGE_FULL = "Penyimpanan perangkat penuh. Penjualan belum tersimpan. Kosongkan ruang di tablet, lalu coba lagi.";
+export const SALE_NOT_SAVED = "Penjualan belum tersimpan. Coba lagi.";
+
+/** Galat kuota IndexedDB (nama berbeda antar peramban; Dexie membungkusnya sebagai inner). */
+export function isStorageFull(e: unknown): boolean {
+  const x = e as { name?: string; inner?: unknown } | null;
+  return x?.name === "QuotaExceededError" || /quota/i.test(x?.name ?? "") || (x?.inner !== undefined && isStorageFull(x.inner));
+}

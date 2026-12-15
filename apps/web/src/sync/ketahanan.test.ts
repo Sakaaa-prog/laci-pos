@@ -81,3 +81,22 @@ describe("antrean 2.000 mutasi", () => {
     expect(await db.rejected.count()).toBe(5);
   }, 120_000);
 });
+
+describe("perangkat dicabut atau token ditolak", () => {
+  it("401 dari server: antrean utuh (tidak ada yang dihapus), dilaporkan gagal, lalu terkirim penuh setelah masuk lagi", async () => {
+    let revoked = true;
+    const srv = ledgerServer();
+    const api = fakeApi(async (ms) => {
+      if (revoked) throw Object.assign(new Error("API 401: unauthorized"), { status: 401 });
+      return srv.apply(ms);
+    });
+    const r1 = await flush(db, api);
+    expect(r1).toMatchObject({ sent: 0, failed: true });
+    expect(await db.outbox.count()).toBe(N);
+    revoked = false;
+    const r2 = await flush(db, api);
+    expect(r2.failed).toBe(false);
+    expect(srv.ledger.size).toBe(N);
+    expect(await db.outbox.count()).toBe(0);
+  });
+});

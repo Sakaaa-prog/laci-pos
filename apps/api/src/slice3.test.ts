@@ -86,7 +86,7 @@ describe("POST /sync/push", () => {
     expect((await q<{ flags: string[] }>("SELECT flags FROM transactions WHERE id = $1", [dup.id]))[0]?.flags).toContain("receipt_no_duplicate");
   });
 
-  it("menolak payload tidak valid, laci salah, shift tidak ada, tipe tidak dikenal, dan versi baru", async () => {
+  it("menolak payload tidak valid, laci salah, tipe tidak dikenal, dan versi baru (kas untuk shift hilang diterima)", async () => {
     const [open] = await q<{ id: string }>("SELECT id FROM shifts LIMIT 1");
     const r = await push([
       mut("sale.create", { id: "bukan-uuid" }),
@@ -95,7 +95,7 @@ describe("POST /sync/push", () => {
       mut("tipe.aneh", {}),
       { ...mut("audit.log", {}), schemaVersion: 99 },
     ]);
-    expect(r.body.results.map((x) => x.reason)).toEqual(["payload_invalid", "register_mismatch", "shift_not_found", "unknown_type", "schema_version_unsupported"]);
+    expect(r.body.results.map((x) => x.reason)).toEqual(["payload_invalid", "register_mismatch", undefined, "unknown_type", "schema_version_unsupported"]);
     // ditolak yang sama dikirim ulang: tetap rejected dengan alasan yang sama
     const again = mut("tipe.aneh", {});
     await push([again]);

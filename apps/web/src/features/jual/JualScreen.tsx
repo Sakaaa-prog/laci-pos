@@ -11,7 +11,7 @@ import { styleFor } from "./icons";
 import { mediaSrc } from "../menu/media";
 import { ModifierSheet } from "./ModifierSheet";
 import { PayDialog } from "./PayDialog";
-import { createSale, receiptLabel } from "./sales";
+import { createSale, isStorageFull, receiptLabel, SALE_NOT_SAVED, SALE_STORAGE_FULL } from "./sales";
 
 /** Layar Jual: grid produk di kiri, keranjang 392 px di kanan (Main.dc.html). */
 export function JualScreen({ shift, tenantName, timeZone, registerCode, registerCount }: { shift: ShiftRow | undefined; tenantName: string; timeZone: string; registerCode: string; registerCount: number }) {
@@ -231,7 +231,14 @@ export function JualScreen({ shift, tenantName, timeZone, registerCode, register
           total={totals.total}
           onClose={() => setPaying(false)}
           onConfirm={async (p) => {
-            const tx = await createSale(db, { shift, cashier: user, cart, discountPercent: disc, payment: p });
+            let tx;
+            try {
+              tx = await createSale(db, { shift, cashier: user, cart, discountPercent: disc, payment: p });
+            } catch (e) {
+              // Penyimpanan penuh atau galat IndexedDB: keranjang dan dialog bayar dibiarkan agar pesanan tidak hilang.
+              toast(isStorageFull(e) ? SALE_STORAGE_FULL : SALE_NOT_SAVED);
+              return;
+            }
             kickSync();
             setCart([]);
             setDisc(0);
