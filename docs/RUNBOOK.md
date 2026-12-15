@@ -77,6 +77,15 @@ Pemulihan lewat layar hanya bila pemilik punya kode. Bila kode hilang, atur ulan
 
 **Jejak audit:** setiap pengaturan ulang oleh penyedia wajib tercatat di audit. Itu sudah otomatis lewat CLI (`owner:reset-pin` menulis "PIN pemilik diatur ulang oleh penyedia", tanpa PIN); jangan mengubah PIN lewat jalur lain (mis. SQL langsung) karena tidak meninggalkan jejak.
 
+### Ekspor dan hapus data pelanggan
+
+Dipakai saat pelanggan meminta salinan datanya, berhenti memakai Laci, atau meminta penghapusan (lihat `docs/hukum/KEBIJAKAN-PRIVASI.md`). Selalu **ekspor dulu**, serahkan ke pemilik yang sudah diverifikasi (sama seperti reset PIN), baru hapus bila diminta tertulis.
+
+1. Ekspor: `DATABASE_URL=... pnpm admin tenant:export --tenant T --out ./ekspor/nama-pelanggan`. Hasil: satu CSV per tabel (gerai, laci, perangkat, pengguna, kategori, menu, shift, kas, transaksi, item, pilihan, void, audit, pengaturan), `transaksi.json` (transaksi lengkap dengan item) dan `manifest.json` (jumlah baris). PIN, hash PIN, kode pemulihan, token perangkat, dan langganan push **tidak** diekspor. Folder harus belum ada atau kosong; berkas berizin 0600. Sel teks yang diawali `=`, `+`, `-`, `@` diberi tanda kutip agar tidak dijalankan sebagai rumus di spreadsheet. Serahkan lewat kanal aman, lalu hapus salinan Anda.
+2. Hapus permanen: `DATABASE_URL=... pnpm admin tenant:delete-data --tenant T --konfirmasi-nama-tenant "NAMA PERSIS" --ya-hapus-permanen`. Kedua bendera wajib; nama harus sama persis dengan yang tampil di `tenant:list`. Satu transaksi basis data: gagal berarti tidak ada yang terhapus. Foto menu dan QRIS di penyimpanan objek ikut dihapus (`STORAGE_DRIVER` dan kunci S3 harus terpasang di lingkungan CLI; kegagalan hapus objek dilaporkan, hapus manual). **Tidak dapat dibatalkan**; cadangan lama tetap memuat data sampai habis masa simpannya (catat di kebijakan retensi).
+3. Kedua perintah tercatat di tabel `provider_audit` (waktu, id dan nama pelanggan, jumlah baris), yang tetap ada setelah data pelanggan hilang, hanya-tambah, dan tidak terbaca oleh peran aplikasi. Lihat: `psql "$DATABASE_URL" -c "SELECT at, tenant_name, action, meta FROM provider_audit ORDER BY at"`.
+4. Setelah hapus, perangkat pelanggan akan mendapat 401; tablet yang masih menyimpan transaksi belum terkirim tidak dapat mengirimnya lagi. Pastikan semua perangkat sudah sinkron **sebelum** menghapus (`/ops/metrics`, antrean tertunda).
+
 ## 3. Memutar rahasia
 
 Selalu: ubah nilai di `.env` (jangan di-commit), `dc up -d api` (compose membuat ulang wadah), cek `/health/ready`.

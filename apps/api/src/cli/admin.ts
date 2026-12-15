@@ -1,5 +1,6 @@
 import { createPgRunner } from "../db/pg";
 import { migrate } from "../db/migrate";
+import { createStorage } from "../storage/factory";
 import { HELP, runCommand } from "./commands";
 
 async function main() {
@@ -13,7 +14,7 @@ async function main() {
   const db = createPgRunner(url);
   try {
     await migrate(db);
-    console.log(await runCommand(db, cmd, rest, process.env.APP_URL ?? "http://localhost:5173"));
+    console.log(await runCommand(db, cmd, rest, process.env.APP_URL ?? "http://localhost:5173", cmd === "tenant:delete-data" ? createStorage(process.env) : undefined));
   } finally {
     await db.close();
   }

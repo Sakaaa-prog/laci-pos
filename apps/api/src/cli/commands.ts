@@ -1,5 +1,7 @@
 import type { SqlRunner } from "../db/sql";
 import { createOutlet, createRegister, createUser, linkDevice, revokeDevice, seedKedaiPelita, unlockPin } from "../provisioning";
+import { deleteTenantData, exportTenantData } from "../provisioning/dataExport";
+import type { ObjectStorage } from "../storage/objectStorage";
 import { createCustomer, listTenants, resetOwnerPin, setTenantStatus } from "../provisioning/admin";
 
 export const HELP = `Alat penyedia Laci (hanya dijalankan penjual di mesin dengan akses basis data; bukan layar pelanggan). Butuh DATABASE_URL.
@@ -11,6 +13,11 @@ export const HELP = `Alat penyedia Laci (hanya dijalankan penjual di mesin denga
   tenant:list                                 Daftar pelanggan (status, jumlah perangkat aktif dan pengguna)
   tenant:suspend --tenant T                   Nonaktifkan pelanggan (perangkatnya langsung ditolak; data utuh)
   tenant:activate --tenant T                  Aktifkan kembali
+  tenant:export  --tenant T [--out FOLDER]    Ekspor SELURUH data satu pelanggan ke folder (CSV per tabel, transaksi.json, manifest.json).
+                 PIN, hash PIN, kode pemulihan, dan token tidak diekspor. Folder harus belum ada atau kosong. Dicatat di audit penyedia.
+  tenant:delete-data --tenant T --konfirmasi-nama-tenant "NAMA PERSIS" --ya-hapus-permanen
+                 Hapus PERMANEN seluruh data pelanggan (transaksi, shift, menu, pengguna, audit, foto). Tidak dapat dibatalkan.
+                 Ekspor dulu dan serahkan ke pelanggan. Dicatat di audit penyedia (tabel provider_audit) yang tetap ada.
   owner:reset-pin --tenant T [--user U] [--pin 4digit] --konfirmasi-verifikasi
                  Atur ulang PIN pemilik bila kode pemulihan hilang. Verifikasi identitas pemilik DULU.
 
@@ -43,7 +50,7 @@ const need = (f: Record<string, string>, k: string) => {
 
 
 /** Jalankan satu perintah dan kembalikan keluarannya (teks). Dipisah dari `admin.ts` agar dapat diuji tanpa PostgreSQL sungguhan. */
-export async function runCommand(db: SqlRunner, cmd: string, rest: string[], appUrl: string): Promise<string> {
+export async function runCommand(db: SqlRunner, cmd: string, rest: string[], appUrl: string, storage?: ObjectStorage): Promise<string> {
   const f = flags(rest);
   const lines: string[] = [];
   const out = (x: unknown) => void lines.push(String(x));
@@ -75,6 +82,20 @@ export async function runCommand(db: SqlRunner, cmd: string, rest: string[], app
       case "tenant:list": {
         const rows = await listTenants(db);
         out(rows.length ? rows.map((t) => `${t.id}  ${t.status.padEnd(9)} ${t.name}  (perangkat aktif ${t.activeDevices}, pengguna ${t.users}, dibuat ${t.createdAt.slice(0, 10)})`).join("\n") : "Belum ada pelanggan.");
+        break;
+      }
+      case "tenant:export": {
+        const tenant = need(f, "tenant");
+        const dir = f.out ?? `./ekspor/${tenant}-${new Date().toISOString().slice(0, 10)}`;
+        const r = await exportTenantData(db, tenant, dir);
+        out([`Ekspor selesai: ${r.dir}`, ...Object.entries(r.counts).map(([k, n]) => `  ${k}: ${n} baris`), "Berkas berisi data usaha pelanggan: simpan dengan aman dan serahkan hanya kepada pemilik."].join("\n"));
+        break;
+      }
+      case "tenant:delete-data": {
+        const tenant = need(f, "tenant");
+        if (f["ya-hapus-permanen"] !== "true") throw new Error("Penghapusan permanen menolak jalan tanpa --ya-hapus-permanen (dan --konfirmasi-nama-tenant \"NAMA PERSIS\"). Ekspor data dulu dengan tenant:export.");
+        const r = await deleteTenantData(db, tenant, { confirmName: need(f, "konfirmasi-nama-tenant"), storage });
+        out(["Data pelanggan dihapus permanen.", ...Object.entries(r.deleted).map(([k, n]) => `  ${k}: ${n} baris`), `Objek penyimpanan dihapus: ${r.objectsDeleted}${r.objectErrors ? ` (gagal: ${r.objectErrors}, hapus manual)` : ""}`, "Tercatat di audit penyedia."].join("\n"));
         break;
       }
       case "tenant:suspend":
