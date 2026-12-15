@@ -14,6 +14,7 @@ import {
   type MutationEnvelope,
   type PushResult,
 } from "@laci/shared";
+import { randomUUID } from "node:crypto";
 import { withTenant, type SqlRunner } from "../db/sql";
 import type { DeviceContext } from "./devices";
 import type { Notifier } from "./notify";
@@ -35,6 +36,22 @@ function parse<T>(schema: { safeParse: (v: unknown) => { success: true; data: T 
 
 function requireRegister(ctx: DeviceContext, registerId: string) {
   if (ctx.kind !== "register" || ctx.registerId !== registerId) throw new Reject("register_mismatch");
+}
+
+/** Shift pengganti untuk penjualan yatim: sudah tertutup (tidak mengganggu shift aktif laci), bertanda bentrok agar pemilik meninjau. */
+async function createPlaceholderShift(tx: SqlRunner, ctx: DeviceContext, p: { shiftId: string; registerId: string; cashierId: string; cashierName: string; createdAt: number }) {
+  const known = await tx.query("SELECT 1 FROM users WHERE id = $1", [p.cashierId]);
+  let cashierId = p.cashierId;
+  let cashierName = p.cashierName;
+  if (!known.rows.length) {
+    const owner = (await tx.query<{ id: string; name: string }>("SELECT id, name FROM users WHERE role = 'owner' ORDER BY created_at LIMIT 1")).rows[0];
+    if (owner) ({ id: cashierId, name: cashierName } = owner);
+  }
+  await tx.query(
+    `INSERT INTO shifts (id, tenant_id, outlet_id, register_id, cashier_id, cashier_name, label, opened_at, closed_at, opening_cash, conflict, device_id)
+     VALUES ($1,$2,$3,$4,$5,$6,NULL,$7,$7,0,true,$8)`,
+    [p.shiftId, ctx.tenantId, ctx.outletId, p.registerId, cashierId, cashierName, ts(p.createdAt), ctx.deviceId],
+  );
 }
 
 const HANDLERS: Record<string, Handler> = {
@@ -74,11 +91,17 @@ const HANDLERS: Record<string, Handler> = {
   "sale.create": async (tx, ctx, m) => {
     const p = parse(salePayloadSchema, m.payload);
     requireRegister(ctx, p.registerId);
-    const shift = await tx.query("SELECT 1 FROM shifts WHERE id = $1", [p.shiftId]);
-    if (!shift.rows.length) throw new Reject("shift_not_found");
     const tz = (await tx.query<{ timezone: string }>("SELECT timezone FROM outlets WHERE id = $1", [ctx.outletId])).rows[0]!.timezone;
 
     const flags: string[] = [];
+    // Penjualan yang sudah terjadi tidak pernah ditolak: shift hilang (mis. buka shift ditolak) atau sudah tertutup tetap diterima, ditandai "perlu ditinjau".
+    const shift = (await tx.query<{ closed_ms: string | null }>("SELECT (extract(epoch FROM closed_at) * 1000)::bigint AS closed_ms FROM shifts WHERE id = $1", [p.shiftId])).rows[0];
+    if (!shift) {
+      await createPlaceholderShift(tx, ctx, p);
+      flags.push("shift_missing");
+    } else if (shift.closed_ms !== null && Number(shift.closed_ms) < p.createdAt) {
+      flags.push("shift_closed");
+    }
     const t = cartTotals(p.items.map((i) => ({ unitPrice: i.unitPrice, qty: i.qty })), p.discountPercent);
     if (t.subtotal !== p.subtotal || t.discount !== p.discount || t.total !== p.total || p.payment.amount !== p.total) flags.push("total_mismatch");
     if (p.items.some((i) => i.lineTotal !== i.unitPrice * i.qty)) flags.push("total_mismatch");
@@ -92,6 +115,11 @@ const HANDLERS: Record<string, Handler> = {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
       [p.id, ctx.tenantId, ctx.outletId, p.registerId, p.shiftId, p.cashierId, p.cashierName, ctx.deviceId, p.receiptNo, p.discountPercent, p.subtotal, p.discount, p.total, businessDate(ts(p.createdAt), tz), ts(p.createdAt), [...new Set(flags)]],
     );
+    if (flags.includes("shift_missing") || flags.includes("shift_closed")) {
+      await tx.query("INSERT INTO audit_log (id, tenant_id, actor_id, actor_name, action, meta, at, device_id) VALUES ($1,$2,$3,$4,'sale_review',$5,$6,$7)", [
+        randomUUID(), ctx.tenantId, p.cashierId, p.cashierName, JSON.stringify({ receipt: `#${p.receiptNo}`, total: p.total, reason: flags.includes("shift_missing") ? "shift_missing" : "shift_closed" }), ts(p.createdAt), ctx.deviceId,
+      ]);
+    }
     for (const i of p.items) {
       await tx.query("INSERT INTO transaction_items (id, tenant_id, transaction_id, product_id, name, detail, unit_price, qty, line_total) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [
         i.id, ctx.tenantId, p.id, i.productId, i.name, i.detail, i.unitPrice, i.qty, i.lineTotal,

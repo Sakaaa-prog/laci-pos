@@ -122,7 +122,7 @@ Prosedur lengkap di `docs/DEPLOY.md` bagian 5. Ringkas:
 1. Tablet: pil menunjukkan jumlah tertunda. Cek jaringan tablet ke alamat PWA.
 2. Server: `/health/ready` 200? Metrik `laci_sync_batches_total` naik saat tablet mengirim? Log `sync.push.rejected` dengan alasan.
 3. `401 unauthorized` di log klien/proxy = perangkat dicabut atau token salah: aktivasi ulang (bagian 2).
-4. `shift_not_found`: `shift.open` ditolak/hilang; mutasi penjualan shift itu masuk "perlu tindakan" di tablet. Jangan hapus data tablet; kumpulkan `payload` dari tabel `rejected` (IndexedDB) lewat dukungan, atau minta pemilik menutup shift manual lalu input ulang. Transaksi yang sudah terjadi tidak boleh hilang: simpan salinan data tablet dulu.
+4. `shift_not_found` (kini hanya untuk `cash.movement`): shift tidak ada di server. Penjualan (`sale.create`) tidak pernah ditolak karena shift hilang: server membuat shift pengganti tertutup (`conflict = true`), menandai transaksi `shift_missing` (atau `shift_closed` bila shift sudah tertutup) dan mencatat audit `sale_review`. Tinjau lewat `SELECT * FROM transactions WHERE flags && ARRAY['shift_missing','shift_closed']`. Kas masuk/keluar yang ditolak tetap perlu tindakan di tablet: jangan hapus data tablet, simpan salinannya dulu.
 5. Antrean sangat besar (ribuan): biarkan; klien mengirim 50 per kumpulan, server menerima maks 100, laju terukur ±180 trx/dtk pada PGlite.
 
 ### Foto gagal unggah

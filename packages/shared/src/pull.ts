@@ -6,7 +6,7 @@ const ms = z.number();
 const int = z.number().int();
 
 /** Aksi audit yang dikenali klien; baris lain (versi lebih baru) diabaikan saat ditarik. */
-export const PULLED_AUDIT_ACTIONS = ["login", "login_outside_schedule", "logout", "shift_open", "shift_close", "cash_in", "cash_out", "void_request", "void_approve", "void_reject", "menu_create", "menu_update", "menu_delete", "user_create", "user_update", "pin_unlock", "settings_update", "recovery_code_create", "recovery_code_regenerate", "owner_pin_recover", "owner_pin_reset_provider"] as const;
+export const PULLED_AUDIT_ACTIONS = ["login", "login_outside_schedule", "logout", "shift_open", "shift_close", "cash_in", "cash_out", "void_request", "void_approve", "void_reject", "menu_create", "menu_update", "menu_delete", "user_create", "user_update", "pin_unlock", "settings_update", "recovery_code_create", "recovery_code_regenerate", "owner_pin_recover", "owner_pin_reset_provider", "sale_review"] as const;
 
 /**
  * Perubahan fakta dari server untuk satu gerai sejak kursor: transaksi (termasuk status void), permintaan dan keputusan void,

@@ -91,7 +91,7 @@ describe("POST /sync/push", () => {
     const r = await push([
       mut("sale.create", { id: "bukan-uuid" }),
       mut("sale.create", sale(open!.id, { registerId: uid() })),
-      mut("sale.create", sale(uid(), { receiptNo: 1300 })),
+      mut("cash.movement", { id: uid(), shiftId: uid(), registerId: seed.registerId, direction: "out", amount: 5000, note: "Es batu", at: Date.now() }),
       mut("tipe.aneh", {}),
       { ...mut("audit.log", {}), schemaVersion: 99 },
     ]);
@@ -100,6 +100,35 @@ describe("POST /sync/push", () => {
     const again = mut("tipe.aneh", {});
     await push([again]);
     expect((await push([again])).body.results[0]).toMatchObject({ status: "rejected", reason: "unknown_type" });
+  });
+
+  it("penjualan dengan shift hilang tetap diterima: shift pengganti tertutup, ditandai, dan masuk audit", async () => {
+    const lost = uid();
+    const s = sale(lost, { receiptNo: 1400 });
+    const r = await push([mut("sale.create", s)]);
+    expect(r.body.results[0]?.status).toBe("applied");
+    expect((await q<{ flags: string[]; shift_id: string }>("SELECT flags, shift_id FROM transactions WHERE id = $1", [s.id]))[0]).toMatchObject({ flags: ["shift_missing"], shift_id: lost });
+    expect((await q<{ conflict: boolean; closed: boolean; opening_cash: number }>("SELECT conflict, closed_at IS NOT NULL AS closed, opening_cash FROM shifts WHERE id = $1", [lost]))[0]).toEqual({ conflict: true, closed: true, opening_cash: 0 });
+    // penjualan berikutnya di shift yatim yang sama memakai shift pengganti itu
+    const s2 = sale(lost, { receiptNo: 1401 });
+    expect((await push([mut("sale.create", s2)])).body.results[0]?.status).toBe("applied");
+    expect(await q("SELECT 1 FROM shifts WHERE id = $1", [lost])).toHaveLength(1);
+    const audit = await q<{ meta: { receipt: string; reason: string } }>("SELECT meta FROM audit_log WHERE action = 'sale_review' AND meta->>'receipt' = '#1400'");
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.meta.reason).toBe("shift_missing");
+    // tidak mengganggu shift aktif laci
+    expect((await push([mut("shift.open", shiftOpen(uid(), { cashierId: seed.users.rina, cashierName: "Rina Lestari" }))])).body.results[0]?.status).toBe("applied");
+  });
+
+  it("penjualan setelah shiftnya ditutup tetap diterima dan ditandai shift_closed", async () => {
+    const sh = uid();
+    const t0 = Date.now() - 60_000;
+    await push([mut("shift.open", shiftOpen(sh, { cashierId: seed.users.rina, cashierName: "Rina Lestari", openedAt: t0 - 1000 }))]);
+    await push([mut("shift.close", { shiftId: sh, registerId: seed.registerId, closedAt: t0, countedCash: 200000, expectedCash: 200000 })]);
+    const s = sale(sh, { receiptNo: 1500, createdAt: t0 + 30_000 });
+    expect((await push([mut("sale.create", s)])).body.results[0]?.status).toBe("applied");
+    expect((await q<{ flags: string[] }>("SELECT flags FROM transactions WHERE id = $1", [s.id]))[0]?.flags).toEqual(["shift_closed"]);
+    expect(await q("SELECT 1 FROM audit_log WHERE action = 'sale_review' AND meta->>'receipt' = '#1500' AND meta->>'reason' = 'shift_closed'")).toHaveLength(1);
   });
 
   it("shift kedua di laci yang sama diterima tetapi ditandai bentrok", async () => {

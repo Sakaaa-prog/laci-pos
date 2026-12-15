@@ -355,3 +355,7 @@ Produk dijual sekali jadi: tanpa paket, tagihan, batas, atau pendaftaran mandiri
 - Menu samping dapat digulir (layar landscape HP setinggi ~390 px). Uji e2e baru di owner.spec (844x390). Manifest sudah `orientation: landscape`.
 - Hasil: `pnpm check` hijau, e2e penuh 70 lulus.
 - Catatan: perangkat pemilik kini menyimpan salinan transaksi 30 hari; sarankan kunci layar HP. Belum diuji di HP sungguhan.
+
+## Sesi tugas 1 sampai 4 (2026-12-15)
+
+- Tugas 1 selesai (penjualan tidak pernah ditolak): `sale.create` tidak lagi ditolak bila shift hilang (mis. `shift.open` ditolak). Server membuat shift pengganti (tertutup, `conflict = true`, modal 0, tidak mengganggu satu shift aktif per laci), menandai transaksi `shift_missing`, atau `shift_closed` bila penjualan lebih baru dari penutupan shift, dan mencatat audit `sale_review`. Penanda di Riwayat/Beranda tidak dibangun (tidak ada di desain; ARCHITECTURE 9.3 #13). Batas tersisa: `cash.movement` untuk shift hilang tetap ditolak (`shift_not_found`). Tes: api `slice3.test.ts` (2 baru), e2e `penjualan-yatim.spec.ts`.

@@ -22,7 +22,8 @@ export type AuditAction =
   | "recovery_code_create"
   | "recovery_code_regenerate"
   | "owner_pin_recover"
-  | "owner_pin_reset_provider";
+  | "owner_pin_reset_provider"
+  | "sale_review";
 
 export type AuditMeta = Record<string, string | number | null | undefined>;
 
@@ -68,6 +69,10 @@ export function auditText(action: AuditAction, m: AuditMeta = {}): string {
       return "PIN pemilik dipulihkan dengan kode pemulihan";
     case "owner_pin_reset_provider":
       return "PIN pemilik diatur ulang oleh penyedia";
+    case "sale_review":
+      return m.reason === "shift_closed"
+        ? `Penjualan ${m.receipt} (${formatRupiah(Number(m.total))}) diterima setelah shiftnya ditutup, perlu ditinjau`
+        : `Penjualan ${m.receipt} (${formatRupiah(Number(m.total))}) diterima tanpa shift yang dikenal, perlu ditinjau`;
     case "settings_update":
       return `Pengaturan gerai diubah: ${m.changes ? m.changes : "tanpa perubahan"}`;
   }
