@@ -112,6 +112,29 @@ describe("pengaturan gerai", () => {
     expect(texts.at(-1)).toBe("Pengaturan gerai diubah: QRIS dihapus");
   });
 
+  it("transaksi basis data gagal setelah unggah: objek QRIS baru dihapus, QRIS lama dan baris pengaturan tetap", async () => {
+    const ok = settingsSaveResponseSchema.parse(await (await put({}, PNG)).json());
+    const keepKey = ok.settings.qrisUrl!.replace("/media/", "");
+    const keysBefore = [...storage.objects.keys()].sort();
+    expect(keysBefore).toEqual([keepKey]);
+    const rowBefore = await q("SELECT shop_name, footer, qris_key FROM tenant_settings");
+    await db.query("CREATE FUNCTION uji_gagal() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'gagal sengaja'; END $$");
+    await db.query("CREATE TRIGGER uji_gagal BEFORE INSERT OR UPDATE ON tenant_settings FOR EACH ROW EXECUTE FUNCTION uji_gagal()");
+    try {
+      const r = await put({ footer: "Tidak boleh tersimpan" }, JPG);
+      expect(r.status).toBeGreaterThanOrEqual(500);
+      expect([...storage.objects.keys()].sort()).toEqual(keysBefore); // objek yang baru diunggah sudah dihapus, yang lama utuh
+      expect(await q("SELECT shop_name, footer, qris_key FROM tenant_settings")).toEqual(rowBefore);
+      expect(await q("SELECT 1 FROM audit_log WHERE action = 'settings_update' AND meta->>'changes' LIKE '%Tidak boleh%'")).toHaveLength(0);
+    } finally {
+      await db.query("DROP TRIGGER uji_gagal ON tenant_settings");
+      await db.query("DROP FUNCTION uji_gagal()");
+    }
+    // pulih: simpan berikutnya berjalan normal
+    expect((await put({}, PNG)).status).toBe(200);
+    expect(storage.objects.size).toBe(1);
+  });
+
   it("rekening boleh dikosongkan seluruhnya dan dicatat 'rekening transfer dihapus'", async () => {
     const r = await put({ bank: "", accountNo: "", accountName: "" });
     expect(r.status).toBe(200);
