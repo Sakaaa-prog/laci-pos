@@ -404,7 +404,7 @@ Desain menang. Tabel berikut harus dilaporkan kepada pemilik produk.
 
 #### Ringkasan: teks menunggu persetujuan pemilik
 
-Satu tabel bersih untuk keputusan pemilik produk. "Menunggu" berarti sudah ada di aplikasi tetapi belum disetujui; "Usulan/Perbedaan" berarti belum dibangun atau hanya dilaporkan. Rincian teks ada di tabel di bawahnya.
+**Keputusan 2026-12-15:** pemilik produk menyetujui teks butir 1 sampai 4 dan 6 serta teks Pengaturan, pemulihan PIN, audit, dan hapus menu; butir 5 (Manajer) ditunda; butir 13 belum ditinjau. Satu tabel bersih untuk keputusan pemilik produk. "Menunggu" berarti sudah ada di aplikasi tetapi belum disetujui; "Usulan/Perbedaan" berarti belum dibangun atau hanya dilaporkan. Rincian teks ada di tabel di bawahnya.
 
 | # | Butir | Status | Di mana | Tindakan yang dimohon |
 | --- | --- | --- | --- | --- |
