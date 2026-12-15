@@ -14,6 +14,7 @@
     "dev:mem": "tsx src/dev-mem.ts",
     "dev:demo": "DEV_DATA_DIR=../../.data/demo DEMO_HISTORY=1 tsx src/dev-mem.ts",
     "load": "LOAD=1 vitest run src/load.test.ts",
+    "beban": "BEBAN=1 vitest run src/beban.test.ts",
     "vapid": "tsx src/cli/vapid.ts"
   },
   "dependencies": {

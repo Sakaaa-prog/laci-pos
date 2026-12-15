@@ -5,6 +5,7 @@ import { migrate } from "./db/migrate";
 import { withTenant } from "./db/sql";
 import { linkDevice, seedKedaiPelita } from "./provisioning";
 import { createTestDb } from "./test-db";
+import { AUTH, userToken } from "./test-auth";
 
 /**
  * Uji beban kesiapan pilot: 5.000 transaksi dalam satu hari untuk satu outlet, dikirim dalam kumpulan 50 seperti klien.
@@ -61,7 +62,7 @@ describe.skipIf(!process.env.LOAD)("uji beban", () => {
     expect(Number(n.s)).toBe(N * 20000);
 
     const r0 = performance.now();
-    const rep = ownerReportSchema.parse(await (await app.request("/reports/owner", { headers: { Authorization: `Bearer ${owner}` } })).json());
+    const rep = ownerReportSchema.parse(await (await app.request("/reports/owner", { headers: { Authorization: `Bearer ${owner}`, [AUTH]: await userToken(app, owner, seed.users.hendra, "9999") } })).json());
     const reportMs = performance.now() - r0;
     expect(rep.outlets[0]!.today.trx).toBe(N);
 

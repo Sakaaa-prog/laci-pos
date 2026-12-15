@@ -17,6 +17,7 @@
     "screens": "pnpm --filter @laci/e2e exec playwright test -c screens.config.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "admin": "pnpm --filter @laci/api admin",
+    "test:beban": "pnpm --filter @laci/api beban",
     "dev:api:mem": "pnpm --filter @laci/api dev:mem",
     "demo": "node scripts/demo.mjs",
     "demo:reset": "node scripts/demo.mjs --reset",
