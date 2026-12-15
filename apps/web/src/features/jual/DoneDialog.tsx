@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { formatClock, formatRupiah } from "@laci/shared";
 import type { TxRow } from "../../db/schema";
-import { printReceipt, shareReceiptWhatsapp } from "../../printing/actions";
+import { printReceiptWithFallback, shareReceiptWhatsapp } from "../../printing/actions";
 import { useConnectivity } from "../../sync/connectivity";
 import { useToast } from "../../ui/Toast";
 import { receiptExtras, useStoreSettings } from "../settings/settings";
@@ -36,7 +36,7 @@ export function DoneDialog({ tx, label, tenantName, timeZone, onNew }: { tx: TxR
         <div className="flex w-full gap-2.5">
           <button
             onClick={async () => {
-              if (await printReceipt(ctx)) {
+              if ((await printReceiptWithFallback(ctx)) === "bluetooth") {
                 setPrinted(true);
                 toast("Struk dikirim ke printer Bluetooth.");
               } else toast(PRINT_FAILED);

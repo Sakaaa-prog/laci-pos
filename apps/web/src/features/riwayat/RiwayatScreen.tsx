@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { formatClock, formatRupiah } from "@laci/shared";
 import { db, type TxRow, type VoidRequestRow } from "../../db/schema";
 import { useSession } from "../../app/session";
-import { printReceipt } from "../../printing/actions";
+import { printReceiptWithFallback } from "../../printing/actions";
 import { useToast } from "../../ui/Toast";
 import { apiFor } from "../../sync/device";
 import { TEXT } from "../login/auth";
@@ -131,7 +131,7 @@ export function RiwayatScreen({ timeZone, tenantName, registerCode, registerCoun
             <div className="flex gap-2.5">
               <button
                 onClick={async () => {
-                  if (await printReceipt({ tx: view, label: label(view), tenantName, timeZone, ...extras })) {
+                  if ((await printReceiptWithFallback({ tx: view, label: label(view), tenantName, timeZone, ...extras })) === "bluetooth") {
                     setPrinted(true);
                     toast("Struk dikirim ke printer Bluetooth.");
                   } else toast(PRINT_FAILED);

@@ -361,3 +361,11 @@ Produk dijual sekali jadi: tanpa paket, tagihan, batas, atau pendaftaran mandiri
 - Tugas 1 selesai (penjualan tidak pernah ditolak): `sale.create` tidak lagi ditolak bila shift hilang (mis. `shift.open` ditolak). Server membuat shift pengganti (tertutup, `conflict = true`, modal 0, tidak mengganggu satu shift aktif per laci), menandai transaksi `shift_missing`, atau `shift_closed` bila penjualan lebih baru dari penutupan shift, dan mencatat audit `sale_review`. Penanda di Riwayat/Beranda tidak dibangun (tidak ada di desain; ARCHITECTURE 9.3 #13). Batas tersisa: `cash.movement` untuk shift hilang tetap ditolak (`shift_not_found`). Tes: api `slice3.test.ts` (2 baru), e2e `penjualan-yatim.spec.ts`.
 - Tugas 2 selesai: `docs/DAFTAR-MENUNGGU.md` ditulis ulang (nomor unik 1 sampai 29, status per 2026-12-15, butir usang dibuang, keputusan pengguna ditandai).
 - Tugas 3 selesai (file QRIS yatim): pembersihan sudah ada di `saveSettings` (objek baru dihapus bila transaksi basis data gagal); yang belum ada adalah tesnya. Tes baru di `settings.test.ts` memaksa kegagalan lewat pemicu basis data setelah unggah: objek baru hilang, QRIS lama dan baris pengaturan utuh, audit tidak tercatat; terbukti gagal bila pembersihan dimatikan. Catatan "risiko diterima: file QRIS lama bisa tersisa" pada tinjauan C tidak berlaku lagi untuk jalur ini (sisa risiko hanya bila proses mati antara unggah dan transaksi).
+
+## Sesi otonom 4 (2026-12-15)
+
+### Keputusan otomatis
+- A: jalur cadangan cetak memakai tombol "Cetak struk" yang sudah ada (tanpa tombol/teks baru): BLE dulu, bila gagal dialog cetak peramban. Opsi berbagi ke RawBT tidak dibangun karena butuh tombol baru di luar desain; dicatat di ARCHITECTURE 9.3 #14.
+
+### Checkpoint
+- A selesai: `printing/browserPrint.ts` (dimuat malas lewat `import()`), `printReceiptWithFallback`, tes unit (58/80 mm, baris panjang, bagian opsional kosong, tunai/transfer/ref). Batas: bergantung pada printer yang terpasang di sistem operasi tablet; belum diuji pada printer nyata.
