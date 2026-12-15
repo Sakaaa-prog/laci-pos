@@ -69,7 +69,13 @@ Pemulihan lewat layar hanya bila pemilik punya kode. Bila kode hilang, atur ulan
 5. Jalankan: `pnpm admin owner:reset-pin --tenant T --konfirmasi-verifikasi` (opsional `--pin 4digit` dan `--user U` bila ada lebih dari satu pemilik). Tanpa `--konfirmasi-verifikasi` perintah menolak jalan. Akibatnya: PIN baru (acak bila tanpa `--pin`) hanya tampil sekali, kode pemulihan lama dihapus, kunci PIN direset, semua sesi pemilik dicabut, dan audit mencatat "PIN pemilik diatur ulang oleh penyedia" (tanpa PIN).
 6. Serahkan PIN langsung kepada pemilik; minta pemilik masuk, mengganti PIN di layar Pengguna, dan membuat kode pemulihan baru di Pengaturan.
 
-Jangan mengatur ulang PIN atas permintaan lewat pesan, email, atau telepon yang tidak terverifikasi: itu cara pengambilalihan akun gerai.
+**Aturan wajib (disetujui pemilik produk 2026-12-15):**
+
+- PIN pemilik **tidak pernah** diatur ulang hanya berdasarkan chat atau pesan teks (WhatsApp, SMS, email, atau sejenisnya), apa pun alasannya.
+- Verifikasi minimal mencocokkan tiga hal: nama pemilik, nomor HP yang terdaftar, dan bukti identitas atau kedai (foto KTP atau foto kedai). Lebih baik lewat panggilan video atau telepon ke nomor yang terdaftar.
+- Bila salah satu tidak cocok atau tidak bisa dibuktikan, tolak dan jangan jalankan `owner:reset-pin`.
+
+**Jejak audit:** setiap pengaturan ulang oleh penyedia wajib tercatat di audit. Itu sudah otomatis lewat CLI (`owner:reset-pin` menulis "PIN pemilik diatur ulang oleh penyedia", tanpa PIN); jangan mengubah PIN lewat jalur lain (mis. SQL langsung) karena tidak meninggalkan jejak.
 
 ## 3. Memutar rahasia
 
