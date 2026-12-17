@@ -6,14 +6,15 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const dist = join(root, "dist");
 const budget = JSON.parse(readFileSync(join(root, "bundle-budget.json"), "utf8"));
 
 const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
-const files = walk(dist);
+const files = walk(dist).map((f) => f.replaceAll("\\", "/"));
 const gz = (f) => gzipSync(readFileSync(f)).length;
 
 const html = readFileSync(join(dist, "index.html"), "utf8");

@@ -83,7 +83,7 @@ describe("ekspor", () => {
     expect(tx[0]!.item[0]!.pilihan[0]!.opsi).toBe('Besar, "jumbo"');
     expect(await readFile(join(dir, "transaksi.csv"), "utf8")).not.toMatch(/^=HYPERLINK/m); // sel rumus dinetralkan di CSV item
     expect(await readFile(join(dir, "item-transaksi.csv"), "utf8")).toContain("'=HYPERLINK");
-    expect(((await stat(join(dir, "manifest.json"))).mode & 0o077)).toBe(0); // hanya pemilik berkas
+    if (process.platform !== "win32") expect(((await stat(join(dir, "manifest.json"))).mode & 0o077)).toBe(0); // hanya pemilik berkas (Windows tidak punya izin POSIX)
     const log = (await db.query<{ action: string; tenant_name: string }>("SELECT action, tenant_name FROM provider_audit WHERE tenant_id = $1", [A.tenantId])).rows;
     expect(log.map((l) => l.action)).toContain("tenant_export");
   });
