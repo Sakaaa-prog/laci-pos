@@ -41,6 +41,7 @@ Data contoh (hanya pengembangan): kasir Dimas (PIN 1111), Rina (2222), pemilik H
 ```
 apps/api        Hono + PostgreSQL (RLS), modul sinkron, auth PIN, push, penyimpanan foto
 apps/web        PWA React + Vite + Tailwind + Dexie
+apps/landing    halaman pemasaran statis (Vite + React), diterapkan terpisah di Vercel
 packages/shared skema zod, aturan bersama (uang, audit, PIN, pengguna)
 packages/config konfigurasi bersama
 e2e             uji Playwright
@@ -60,3 +61,7 @@ Lihat `SECURITY.md`.
 ## Lisensi
 
 Belum dipilih (menunggu keputusan pemilik). Sampai lisensi ditetapkan, semua hak dicadangkan dan berkas ini tidak memberi izin pakai ulang.
+
+## Halaman pemasaran (Vercel)
+
+`apps/landing` adalah situs statis terpisah dari PWA. Di Vercel: impor repositori, atur **Root Directory** ke `apps/landing` (biarkan berkas di luar Root Directory ikut disertakan), pilih Node.js 22.x, lalu deploy. Perintah pasang, build, keluaran, rute, dan header cache sudah ada di `apps/landing/vercel.json`. Lokal: `pnpm --filter @laci/landing dev` (port 5174). Rincian di `docs/ARCHITECTURE.md` bagian 7.

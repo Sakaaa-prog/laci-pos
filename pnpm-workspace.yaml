@@ -4,6 +4,8 @@ packages:
   - "e2e"
 onlyBuiltDependencies:
   - esbuild
+allowBuilds:
+  esbuild: true
 overrides:
   glob: ">=14.0.6"
   minimatch: ">=11.0.8"

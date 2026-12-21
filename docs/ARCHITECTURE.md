@@ -272,6 +272,7 @@ laci/
 │  │     ├─ sync/               # outbox, mesin push/pull, penerap perubahan
 │  │     ├─ printing/           # encoder ESC/POS, transport
 │  │     └─ i18n/               # teks Indonesia, format Rupiah
+│  ├─ landing/                  # halaman pemasaran statis (Vite + React), bukan bagian PWA; vercel.json
 │  └─ api/
 │     └─ src/
 │        ├─ modules/            # auth, sync, catalog, sales, shifts, void, reports, audit
@@ -288,7 +289,15 @@ laci/
 └─ docs/                        # PRD.md, ARCHITECTURE.md, design/ (termasuk screens/), catatan keputusan
 ```
 
-Folder `apps/android` dibuat hanya bila spike printer mewajibkannya. `apps/web` dan `apps/api` tidak saling mengimpor; keduanya hanya mengimpor `packages/shared`.
+Folder `apps/android` dibuat hanya bila spike printer mewajibkannya. `apps/web` dan `apps/api` tidak saling mengimpor; keduanya hanya mengimpor `packages/shared`. Satu pengecualian tercatat: `apps/landing` mengimpor `apps/web/src/features/jual/cart.ts` (berkas murni tanpa dependensi) agar pratinjau kasir memakai logika keranjang yang sama dengan aplikasi; berkas itu harus tetap bebas impor.
+
+**Penerapan `apps/landing` di Vercel** (situs statis, terpisah dari PWA dan API; konfigurasi di `apps/landing/vercel.json`):
+
+1. Impor repositori di Vercel, lalu atur **Root Directory** ke `apps/landing`. Biarkan "Include source files outside of the Root Directory" aktif, karena build memerlukan `packages/shared` dan `apps/web/src/features/jual/cart.ts`.
+2. **Node.js Version** 22.x. Preset framework Vite; perintah pasang, build, dan folder keluaran (`dist`) sudah diatur di `vercel.json` (`cd ../.. && pnpm install --frozen-lockfile`, lalu `cd ../.. && pnpm --filter @laci/landing build`). `@laci/shared` dipakai langsung dari sumbernya sehingga tidak perlu dibangun terpisah.
+3. Deploy. Berkas di `/assets` di-cache setahun (nama berkas ber-hash); semua rute lain diarahkan ke `index.html`.
+
+Perintah yang sama secara lokal dari `apps/landing`: `sh -c "cd ../.. && pnpm --filter @laci/landing build"`.
 
 ## 8. Urutan pengerjaan (irisan vertikal)
 
