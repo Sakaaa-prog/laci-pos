@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@import "@fontsource/plus-jakarta-sans/latin-400.css";
+@import "@fontsource/plus-jakarta-sans/latin-500.css";
+@import "@fontsource/plus-jakarta-sans/latin-600.css";
+@import "@fontsource/plus-jakarta-sans/latin-700.css";
+@import "@fontsource/plus-jakarta-sans/latin-800.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "@fontsource/jetbrains-mono/latin-700.css";
+
+/* Warna aplikasi (apps/web/src/design/tokens.ts) di atas latar alabaster khusus halaman ini. */
+@theme {
+  --color-paper: #F5F3EE;
+  --color-card: #FFFFFF;
+  --color-ink: #141C19;
+  --color-muted: #55625C;
+  --color-rule: #DCE2DE;
+  --color-rule-strong: #C3CBC6;
+  --color-accent: #0B6E4F;
+  --color-accent-ink: #0B5B42;
+  --color-accent-soft: #DCEFE8;
+  --color-danger: #A3231B;
+  --color-danger-soft: #FBE3E1;
+  --color-warn: #7A4300;
+  --color-warn-soft: #FBEBD0;
+  --color-bar: #5F8F7E;
+  --color-amber: #B45309;
+  --color-amber-ink: #92400E;
+  --color-amber-soft: #FEF3C7;
+  --color-sand: #EFECE6;
+  --color-forest: #13221D;
+  --color-emerald-hi: #10B981;
+  --color-cream: #F7F6F2;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --ease-craft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  button:disabled { cursor: not-allowed; opacity: .4; }
+  ::selection { background: var(--color-accent-soft); }
+}
+
+.num { font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent); }
+.card-shadow { box-shadow: 0 1px 2px rgba(19,34,29,.05), 0 12px 28px -16px rgba(19,34,29,.22); }
+.t { transition: background-color 180ms var(--ease-craft), border-color 180ms var(--ease-craft), color 180ms var(--ease-craft), transform 150ms var(--ease-craft), box-shadow 200ms var(--ease-craft); }
+.press:active { transform: translateY(1px) scale(.985); }
+.tile:hover { border-color: var(--color-accent); }
+
+/* Kertas struk: tepi bergerigi di bawah. */
+.paper-edge { --s: 8px; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--s) 100%; }
+
+@keyframes feed { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.feed { animation: feed 200ms var(--ease-craft); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .t, .feed { transition: none; animation: none; }
+}
