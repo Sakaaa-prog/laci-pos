@@ -13,11 +13,11 @@ function NetPill({ dark = true }: { dark?: boolean }) {
 }
 
 /** Tablet kasir lanskap tanpa chrome peramban: bezel tipis, bayangan lembut. */
-export function TabletFrame({ children, subtitle = "Dimas · Shift berjalan", tall = false }: { children: ReactNode; subtitle?: string; tall?: boolean }) {
+export function TabletFrame({ children, subtitle = "Dimas · Shift berjalan", tall = false, glass = false }: { children: ReactNode; subtitle?: string; tall?: boolean; glass?: boolean }) {
   return (
-    <div className="rounded-[26px] bg-[#1B2421] p-2 shadow-[0_2px_0_rgba(255,255,255,.08)_inset,0_40px_70px_-30px_rgba(20,28,25,.55),0_12px_24px_-12px_rgba(20,28,25,.3)] sm:p-2.5">
+    <div className={glass ? "device-glass rounded-[26px] p-2" : "rounded-[26px] bg-[#1B2421] p-2 shadow-[0_2px_0_rgba(255,255,255,.08)_inset,0_40px_70px_-30px_rgba(20,28,25,.55),0_12px_24px_-12px_rgba(20,28,25,.3)] sm:p-2.5"}>
       <div className={`flex flex-col overflow-hidden rounded-[18px] bg-[#EEF0EE] text-ink ${tall ? "sm:h-[500px]" : "sm:h-[440px]"}`}>
-        <div className="flex h-11 flex-none items-center justify-between gap-3 bg-[#1B2421] px-4 text-white">
+        <div className={`flex h-11 flex-none items-center justify-between gap-3 px-4 text-white ${glass ? "bg-[#13221D]" : "bg-[#1B2421]"}`}>
           <div className="min-w-0 truncate text-[13px] font-semibold">Usaha Anda <span className="font-normal text-[#C9D3CE]">· {subtitle}</span></div>
           <NetPill />
         </div>

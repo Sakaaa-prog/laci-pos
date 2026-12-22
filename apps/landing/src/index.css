@@ -57,7 +57,8 @@
 
 /* Latar: pola titik, cahaya lembut di belakang tablet, dan bingkai tekstur bagian tersemat. */
 .dot-grid { background-image: radial-gradient(circle, rgba(95,143,126,.28) 1.1px, transparent 1.3px); background-size: 22px 22px; }
-.ambient-glow { background: radial-gradient(closest-side, rgba(16,185,129,.20), rgba(184,199,190,.14) 55%, transparent 100%); }
+.ambient-glow { background: radial-gradient(48% 50% at 62% 42%, rgba(16,185,129,.22), transparent 72%), radial-gradient(52% 55% at 36% 66%, rgba(11,110,79,.14), transparent 72%), radial-gradient(40% 26% at 55% 84%, rgba(16,185,129,.22), transparent 75%); }
+.device-glass { background: linear-gradient(145deg, rgba(255,255,255,.92), rgba(226,235,230,.78)); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 32px 70px -16px rgba(11,110,79,.22), 0 12px 28px -8px rgba(20,28,25,.08); }
 .steps-bg { background-image: radial-gradient(circle, rgba(95,143,126,.22) 1.1px, transparent 1.3px), linear-gradient(to right, transparent, rgba(184,199,190,.22) 12%, rgba(184,199,190,.22) 88%, transparent); background-size: 22px 22px, 100% 100%; }
 
 /* Emerald Liquid Glass */
