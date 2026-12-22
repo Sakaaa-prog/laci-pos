@@ -4,7 +4,7 @@ import { addLine, changeQty, defaultSelection, optionLabel, resolveSelection, to
 export { addLine, changeQty, cartTotals, defaultSelection, formatRupiah, optionLabel, resolveSelection, toggleOption };
 export type { CartLine, ModifierGroupView, PayMethod, SheetSelection };
 
-/** Menu contoh Kedai Pelita (harga sama dengan data demo di apps/api/src/demoData.ts). */
+/** Menu contoh (harga sama dengan data demo di apps/api/src/demoData.ts). */
 export interface DemoProduct {
   id: string;
   name: string;

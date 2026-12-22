@@ -26,7 +26,7 @@ export function useReceipt(cols: number) {
   const lines = sample
     ? [{ name: "Kopi Susu", detail: "Besar · gula kurang", qty: 2, unit: 26000 }, { name: "Croissant", qty: 1, unit: 20000 }]
     : d.cart.map((l) => ({ name: l.name, detail: l.detail, qty: l.qty, unit: l.unit }));
-  const rows = receiptRows({ shop: "Kedai Pelita", number: d.number, time: clock(), cashier: "Dimas", lines, discountPercent: sample ? 0 : d.discountPercent, method: d.method, cols });
+  const rows = receiptRows({ shop: "Usaha Anda", number: d.number, time: clock(), cashier: "Dimas", lines, discountPercent: sample ? 0 : d.discountPercent, method: d.method, cols });
   return { rows, sample };
 }
 

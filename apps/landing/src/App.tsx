@@ -1,6 +1,6 @@
 import { Compare } from "./Compare";
 import { Configurator } from "./Configurator";
-import { Hero, pillPrimary } from "./Hero";
+import { Hero, pillGhost, pillPrimary } from "./Hero";
 import { Steps } from "./Steps";
 import { DemoProvider, useDemo } from "./store";
 
@@ -17,7 +17,7 @@ function Nav() {
       <nav aria-label="Utama" className="flex items-center gap-3 text-sm font-semibold sm:gap-6">
         <a href="#fitur" className="t hidden text-muted hover:text-ink md:inline">Fitur</a>
         <a href="#cara" className="t hidden text-muted hover:text-ink md:inline">Cara Kerja</a>
-        <a href="#spesifikasi" className="t hidden text-muted hover:text-ink md:inline">Spesifikasi</a>
+        <a href="#kontak" className="t hidden text-muted hover:text-ink md:inline">Kontak</a>
         <span className="flex h-8 items-center gap-2 rounded-full border border-rule bg-white px-3 text-[12px]">
           <span className="h-2 w-2 rounded-full bg-accent" />
           Versi pratinjau
@@ -34,14 +34,33 @@ function Nav() {
   );
 }
 
-const SPECS: [string, string][] = [
-  ["Perangkat", "Tablet untuk kasir. Pemilik memantau dari HP."],
-  ["Tanpa internet", "Pesanan tetap bisa dicatat, dibayar, dan dicetak. Datanya terkirim sendiri saat internet kembali."],
-  ["Pembayaran", "Tunai, QRIS, debit, dan transfer"],
-  ["Struk", "Kertas 58 mm atau 80 mm, lewat printer Bluetooth"],
-  ["Untuk pemilik", "Ringkasan penjualan, kelola menu dan karyawan, catatan perubahan, dan pemberitahuan di HP"],
-  ["Belum ada", "Stok barang, data pelanggan, dan catatan utang"],
-];
+const WA_NUMBER = (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined)?.replace(/\D/g, "") || "628XXXXXXXXXX";
+const WA_TEXT = encodeURIComponent("Halo Saka, saya tertarik coba aplikasi kasir Laci POS.");
+const WA_HREF = `https://wa.me/${WA_NUMBER}?text=${WA_TEXT}`;
+
+function Closing() {
+  return (
+    <section id="kontak" className="relative scroll-mt-4 overflow-hidden">
+      <div aria-hidden className="dot-grid absolute inset-0 -z-10 opacity-70" />
+      <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8">
+        <div className="relative overflow-hidden rounded-[28px] border border-rule bg-white px-6 py-12 text-center card-shadow sm:px-12 sm:py-16">
+          <div aria-hidden className="ambient-glow pointer-events-none absolute inset-0" />
+          <div className="relative">
+            <div className="eyebrow mb-3">Mulai dari sini</div>
+            <h2 className="m-0 text-3xl font-extrabold tracking-[-0.03em] text-balance sm:text-5xl">Siap rapikan meja kasir Anda?</h2>
+            <p className="mx-auto mt-4 mb-0 max-w-[52ch] text-[17px] text-muted">
+              Hubungi kami lewat WhatsApp, lalu coba Laci POS langsung di tablet usaha Anda.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <a href={WA_HREF} target="_blank" rel="noopener noreferrer" className={pillPrimary}>Chat via WhatsApp <span aria-hidden>↗</span></a>
+              <a href="#demo" className={pillGhost}>Coba Demo di Atas <span aria-hidden>↑</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function App() {
   return (
@@ -52,30 +71,11 @@ export function App() {
         <Steps />
         <Compare />
         <Configurator />
-        <section id="spesifikasi" className="mx-auto max-w-[1280px] scroll-mt-4 px-5 pb-16 sm:px-8">
-          <div className="grid gap-8 border-t border-rule pt-10 md:grid-cols-[1fr_2fr]">
-            <div>
-              <div className="eyebrow mb-2">Spesifikasi</div>
-              <h2 className="m-0 text-3xl font-extrabold tracking-[-0.03em]">Apa adanya.</h2>
-              <p className="mt-4 mb-0 max-w-[34ch] text-[15px] text-muted">
-                Versi pratinjau aplikasi kasir Laci POS — dirancang khusus untuk tablet kasir kedai kopi, rumah makan, dan toko ritel.
-              </p>
-              <a href="#demo" className={`${pillPrimary} mt-6`}>Coba Demo <span aria-hidden>↘</span></a>
-            </div>
-            <dl className="m-0 divide-y divide-rule border-y border-rule">
-              {SPECS.map(([k, v]) => (
-                <div key={k} className="grid gap-1 py-3.5 sm:grid-cols-[150px_1fr]">
-                  <dt className="text-[12px] font-semibold tracking-[0.08em] text-muted uppercase">{k}</dt>
-                  <dd className="m-0 text-[15px]">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
+        <Closing />
       </main>
       <footer className="border-t border-rule">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-5 py-6 text-[13px] text-muted sm:px-8">
-          <span>Laci POS · kasir untuk UMKM Indonesia</span>
+          <span>Laci POS · kasir untuk toko, warung, dan kedai UMKM Indonesia</span>
           <span>Versi pratinjau · 2026</span>
         </div>
       </footer>

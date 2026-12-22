@@ -40,7 +40,8 @@ export function Steps() {
   };
 
   return (
-    <section id="fitur" className="scroll-mt-4">
+    <section id="fitur" className="relative isolate scroll-mt-4 py-4">
+      <div aria-hidden className="steps-bg absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,transparent,#000_10%,#000_90%,transparent)]" />
       <div className="mx-auto max-w-[1280px] px-5 pb-10 sm:px-8">
         <div className="eyebrow mb-2">Fitur</div>
         <h2 className="m-0 max-w-[18ch] text-3xl font-extrabold tracking-[-0.03em] sm:text-5xl">Yang Anda kerjakan tiap hari di meja kasir.</h2>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addLine, changeQty, COLS_58, COLS_80, defaultSelection, MODIFIER_GROUPS, PRODUCTS, receiptRows, resolveSelection, toggleOption, twoCol, type CartLine } from "./demo";
 
-const base = (qty: number) => ({ shop: "Kedai Pelita", number: 42, time: "09:14", cashier: "Dimas", lines: [{ name: "Kopi Susu", qty, unit: 22000 }], discountPercent: 0, method: "qris" as const });
+const base = (qty: number) => ({ shop: "Usaha Anda", number: 42, time: "09:14", cashier: "Dimas", lines: [{ name: "Kopi Susu", qty, unit: 22000 }], discountPercent: 0, method: "qris" as const });
 
 describe("struk contoh", () => {
   it("setiap baris tidak melebihi lebar kolom", () => {

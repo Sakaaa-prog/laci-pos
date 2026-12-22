@@ -38,8 +38,8 @@ export function Contours({ className = "" }: { className?: string }) {
       const ch = h / gy;
       for (let j = 0; j <= gy; j++) for (let i = 0; i <= GX; i++) vals[j * (GX + 1) + i] = field((i / GX) * 6.2, (j / gy) * (6.2 * h) / w, t);
       ctx.clearRect(0, 0, w, h);
-      ctx.lineWidth = 0.9;
-      ctx.strokeStyle = "rgba(11,110,79,0.55)";
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = "rgba(184,199,190,1)";
       ctx.beginPath();
       for (const L of LEVELS) {
         for (let j = 0; j < gy; j++) {
@@ -96,5 +96,5 @@ export function Contours({ className = "" }: { className?: string }) {
     };
   }, []);
 
-  return <canvas ref={ref} aria-hidden="true" className={`pointer-events-none block h-full w-full opacity-[0.16] ${className}`} />;
+  return <canvas ref={ref} aria-hidden="true" className={`pointer-events-none block h-full w-full opacity-[0.26] ${className}`} />;
 }

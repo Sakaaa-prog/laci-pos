@@ -55,10 +55,20 @@
 /* Kertas struk: tepi bergerigi di bawah. */
 .paper-edge { --s: 8px; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--s) 100%; }
 
+/* Latar: pola titik, cahaya lembut di belakang tablet, dan bingkai tekstur bagian tersemat. */
+.dot-grid { background-image: radial-gradient(circle, rgba(95,143,126,.28) 1.1px, transparent 1.3px); background-size: 22px 22px; }
+.ambient-glow { background: radial-gradient(closest-side, rgba(16,185,129,.20), rgba(184,199,190,.14) 55%, transparent 100%); }
+.steps-bg { background-image: radial-gradient(circle, rgba(95,143,126,.22) 1.1px, transparent 1.3px), linear-gradient(to right, transparent, rgba(184,199,190,.22) 12%, rgba(184,199,190,.22) 88%, transparent); background-size: 22px 22px, 100% 100%; }
+
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.float-badge { animation: float 5.5s ease-in-out infinite; transition: box-shadow 200ms var(--ease-craft), border-color 200ms var(--ease-craft); }
+.float-badge:hover { border-color: var(--color-accent); }
+.float-b { animation-delay: -2.6s; }
+
 @keyframes feed { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .feed { animation: feed 200ms var(--ease-craft); }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .t, .feed { transition: none; animation: none; }
+  .t, .feed, .float-badge { transition: none; animation: none; }
 }
