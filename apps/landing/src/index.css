@@ -60,6 +60,21 @@
 .ambient-glow { background: radial-gradient(closest-side, rgba(16,185,129,.20), rgba(184,199,190,.14) 55%, transparent 100%); }
 .steps-bg { background-image: radial-gradient(circle, rgba(95,143,126,.22) 1.1px, transparent 1.3px), linear-gradient(to right, transparent, rgba(184,199,190,.22) 12%, rgba(184,199,190,.22) 88%, transparent); background-size: 22px 22px, 100% 100%; }
 
+/* Emerald Liquid Glass */
+.glass-cap { background: rgba(255,255,255,.72); -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); border: 1px solid rgba(255,255,255,.85); box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 10px 24px -12px rgba(11,110,79,.28); }
+.btn-emerald { background: linear-gradient(135deg, #0E8A63 0%, #095C42 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 24px -8px rgba(11,110,79,.55); }
+.btn-emerald:hover { background: linear-gradient(135deg, #0C7C58 0%, #084F39 100%); }
+.btn-glass { background: rgba(255,255,255,.55); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); border: 1px solid rgba(255,255,255,.85); box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 8px 20px -12px rgba(11,110,79,.3); }
+.btn-glass:hover { background: rgba(255,255,255,.8); border-color: var(--color-accent); }
+.glass-card { background: linear-gradient(135deg, rgba(255,255,255,.78) 0%, rgba(236,247,242,.62) 100%); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); border: 1px solid rgba(255,255,255,.85); box-shadow: inset 0 1px 1px rgba(255,255,255,.95), 0 24px 60px -15px rgba(11,110,79,.16); }
+.orb { position: absolute; border-radius: 9999px; filter: blur(64px); pointer-events: none; }
+.step-on { background: linear-gradient(135deg, rgba(255,255,255,.86) 0%, rgba(220,239,232,.65) 100%); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); border: 1px solid rgba(11,110,79,.25); box-shadow: inset 0 1px 1px rgba(255,255,255,.9), 0 14px 32px -10px rgba(11,110,79,.14); }
+.step-off { background: rgba(255,255,255,.42); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.6); }
+.step-off:hover { background: rgba(255,255,255,.65); }
+.glass-halo { background: rgba(255,255,255,.35); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 0 0 1px rgba(255,255,255,.75), 0 0 0 7px rgba(255,255,255,.22), 0 30px 70px -30px rgba(11,110,79,.35); }
+.mist { background: radial-gradient(circle at 72% 45%, rgba(16,185,129,.16), rgba(11,110,79,.06) 45%, transparent 72%); }
+.mesh { background: radial-gradient(40% 35% at 78% 40%, rgba(52,211,153,.28), transparent 70%), radial-gradient(36% 40% at 14% 30%, rgba(11,110,79,.16), transparent 70%), radial-gradient(45% 40% at 40% 90%, rgba(209,250,229,.8), transparent 70%); }
+
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 .float-badge { animation: float 5.5s ease-in-out infinite; transition: box-shadow 200ms var(--ease-craft), border-color 200ms var(--ease-craft); }
 .float-badge:hover { border-color: var(--color-accent); }

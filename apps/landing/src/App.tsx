@@ -18,7 +18,7 @@ function Nav() {
         <a href="#fitur" className="t hidden text-muted hover:text-ink md:inline">Fitur</a>
         <a href="#cara" className="t hidden text-muted hover:text-ink md:inline">Cara Kerja</a>
         <a href="#kontak" className="t hidden text-muted hover:text-ink md:inline">Kontak</a>
-        <span className="flex h-8 items-center gap-2 rounded-full border border-rule bg-white px-3 text-[12px]">
+        <span className="flex h-8 items-center gap-2 rounded-full glass-cap px-3 text-[12px]">
           <span className="h-2 w-2 rounded-full bg-accent" />
           Versi pratinjau
         </span>
@@ -42,10 +42,12 @@ function Closing() {
   return (
     <section id="kontak" className="relative scroll-mt-4 overflow-hidden">
       <div aria-hidden className="dot-grid absolute inset-0 -z-10 opacity-70" />
+      <div aria-hidden className="orb -z-10 top-[12%] left-[16%] h-[320px] w-[320px] bg-[#0B6E4F]/[0.18]" />
+      <div aria-hidden className="orb -z-10 right-[14%] bottom-[10%] h-[300px] w-[300px] bg-[#10B981]/[0.14]" />
+      <div aria-hidden className="orb -z-10 top-[38%] left-[46%] h-[220px] w-[220px] bg-[#10B981]/[0.14]" />
       <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8">
-        <div className="relative overflow-hidden rounded-[28px] border border-rule bg-white px-6 py-12 text-center card-shadow sm:px-12 sm:py-16">
-          <div aria-hidden className="ambient-glow pointer-events-none absolute inset-0" />
-          <div className="relative">
+        <div className="relative overflow-hidden rounded-[28px] glass-card px-6 py-12 text-center sm:px-12 sm:py-16">
+                    <div className="relative">
             <div className="eyebrow mb-3">Mulai dari sini</div>
             <h2 className="m-0 text-3xl font-extrabold tracking-[-0.03em] text-balance sm:text-5xl">Siap rapikan meja kasir Anda?</h2>
             <p className="mx-auto mt-4 mb-0 max-w-[52ch] text-[17px] text-muted">

@@ -41,7 +41,7 @@ export function Steps() {
 
   return (
     <section id="fitur" className="relative isolate scroll-mt-4 py-4">
-      <div aria-hidden className="steps-bg absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,transparent,#000_10%,#000_90%,transparent)]" />
+      <div aria-hidden className="steps-bg mesh absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,transparent,#000_10%,#000_90%,transparent)]" />
       <div className="mx-auto max-w-[1280px] px-5 pb-10 sm:px-8">
         <div className="eyebrow mb-2">Fitur</div>
         <h2 className="m-0 max-w-[18ch] text-3xl font-extrabold tracking-[-0.03em] sm:text-5xl">Yang Anda kerjakan tiap hari di meja kasir.</h2>
@@ -67,7 +67,7 @@ export function Steps() {
             <ol className="m-0 grid list-none grid-cols-3 gap-2 p-0 lg:block lg:space-y-2">
               {STEPS.map((s, i) => (
                 <li key={s.title}>
-                  <button onClick={() => goto(i)} aria-current={active === i ? "step" : undefined} className={`t block h-full w-full rounded-2xl border p-3.5 text-left lg:p-5 ${active === i ? "border-rule bg-white card-shadow" : "border-transparent opacity-55 hover:opacity-90"}`}>
+                  <button onClick={() => goto(i)} aria-current={active === i ? "step" : undefined} className={`t block h-full w-full rounded-2xl border p-3.5 text-left lg:p-5 ${active === i ? "step-on" : "step-off"}`}>
                     <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-accent uppercase lg:text-[12px]">
                       <span className={`t h-2 w-2 rounded-full ${active === i ? "bg-accent" : "bg-rule-strong"}`} />
                       {s.kicker}
@@ -85,7 +85,7 @@ export function Steps() {
             <div className="relative min-w-0">
               {STEPS.map((s, i) => (
                 <div key={s.title} aria-hidden={active !== i} className={`t ${i === 0 ? "relative" : "absolute inset-0"} ${active === i ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`} style={{ transitionDuration: "320ms" }}>
-                  <TabletFrame subtitle={s.sub} tall>{s.panel()}</TabletFrame>
+                  <div className="glass-halo rounded-[34px] p-2"><TabletFrame subtitle={s.sub} tall>{s.panel()}</TabletFrame></div>
                 </div>
               ))}
             </div>
